@@ -244,6 +244,8 @@ B24UI.stagePicker(el, { stages: [{ id: 'new', title: 'Отклик', color: '#2f
 B24UI.createFilter(el, { fields, presets, submit: 'get' });  // 'get' → ?filter[STAGE_ID]=NEW… для $_GET
 ```
 
+Зоны сброса для стадий, которых нет на доске (скрытые «Выполнен», «Отменён»): `enableKanbanDnd(board, { dropZones: [{ id: 'F', title: 'Выполнен', color: '#29AD49' }, { id: 'C', title: 'Отменён', variant: 'danger' }], onMove })`. Полоса зон появляется внизу видимой части доски только во время перетаскивания, зона под курсором подсвечивается; на узком экране зоны переносятся на несколько строк. Бросок вызывает тот же `onMove({ id, from, to: 'C', index: 0, zone: true })`; `false` возвращает карточку, при успехе в vanilla-режиме карточка убирается с доски. С клавиатуры (Alt+стрелки) зоны недоступны. React: `<Kanban dropZones={…} />`.
+
 ### Расписание: время запуска
 
 ```html

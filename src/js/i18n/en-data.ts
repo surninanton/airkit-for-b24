@@ -265,6 +265,7 @@ export const enData: Record<string, string> = {
   'Удалить': 'Delete',
   'нет за период': 'none for the period',
   'Ещё окна чата: {n}': 'More chat windows: {n}',
+  'Перенести в стадию': 'Move to stage',
   'Участники': 'Members',
   'вы': 'you',
   'в сети': 'online',

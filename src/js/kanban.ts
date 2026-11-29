@@ -21,6 +21,17 @@ export interface KanbanMove {
   /** позиция в целевой колонке (без учёта самой карточки) */
   index: number;
   fromIndex: number;
+  /** карточку бросили на зону сброса (стадии нет на доске); index = 0 */
+  zone?: boolean;
+}
+
+export interface KanbanDropZone {
+  /** id стадии: попадёт в move.to */
+  id: string;
+  title: string;
+  /** цвет зоны (#hex); текст подбирается по контрасту */
+  color?: string;
+  variant?: 'danger' | 'success';
 }
 
 export interface KanbanDndOptions {
@@ -29,6 +40,8 @@ export interface KanbanDndOptions {
   mutateDom?: boolean;
   /** задержка старта перетаскивания пальцем, мс */
   touchDelay?: number;
+  /** зоны сброса для стадий, которых нет на доске: полоса внизу появляется только во время перетаскивания; onMove({to: zone.id, zone: true}) */
+  dropZones?: KanbanDropZone[];
 }
 
 const CARD = '.b24-kanban-card[data-id]';
@@ -73,6 +86,8 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
     y: number;
     raf: number;
     column: HTMLElement | null;
+    bar: HTMLElement | null;
+    zone: string | null;
   } | null = null;
 
   const preventTouchScroll = (e: TouchEvent) => { if (drag) e.preventDefault(); };
@@ -97,8 +112,9 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
       offsetX: x - rect.left, offsetY: y - rect.top,
       fromColumn, fromIndex: cardsOf(items).indexOf(card),
       origNext: card.nextSibling,
-      x, y, raf: 0, column: fromColumn,
+      x, y, raf: 0, column: fromColumn, bar: null, zone: null,
     };
+    drag.bar = buildZones();
     card.before(placeholder);
     card.classList.add('is-drag-source');
     fromColumn.classList.add('is-drop-target');
@@ -107,11 +123,41 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
     drag.raf = requestAnimationFrame(tick);
   }
 
+  /** Полоса зон сброса: прилипает к низу видимой части доски, живёт только на время перетаскивания. */
+  function buildZones(): HTMLElement | null {
+    const zones = state.options.dropZones;
+    if (!zones?.length) return null;
+    const bar = h('div', { class: 'b24-kanban-dropzones b24-root', role: 'group', 'aria-label': t('Перенести в стадию') });
+    zones.forEach((z) => {
+      const el = h('div', { class: `b24-kanban-dropzone${z.variant ? ` b24-kanban-dropzone--${z.variant}` : ''}`, 'data-zone': z.id }, z.title);
+      if (z.color) { el.style.setProperty('--zone-color', z.color); el.style.setProperty('--zone-text', readableTextColor(z.color)); }
+      bar.append(el);
+    });
+    const b = board.getBoundingClientRect();
+    const left = Math.max(0, b.left);
+    bar.style.left = `${left}px`;
+    bar.style.width = `${Math.max(0, Math.min(b.right, window.innerWidth) - left)}px`;
+    bar.style.bottom = `${Math.max(0, window.innerHeight - Math.min(b.bottom, window.innerHeight)) + 12}px`;
+    document.body.append(bar);
+    return bar;
+  }
+
   function locate(x: number, y: number) {
     if (!drag) return;
     const el = document.elementFromPoint(x, y);
+    const zoneEl = drag.bar ? el?.closest<HTMLElement>('.b24-kanban-dropzone') : null;
+    drag.bar?.querySelectorAll('.is-over').forEach((n) => n !== zoneEl && n.classList.remove('is-over'));
+    drag.zone = zoneEl?.dataset.zone ?? null;
+    if (zoneEl) {
+      zoneEl.classList.add('is-over');
+      drag.column?.classList.remove('is-drop-target');
+      drag.column = null;
+      drag.placeholder.remove();
+      return;
+    }
     const column = el?.closest<HTMLElement>(COLUMN);
     if (!column || !board.contains(column)) return;
+    if (!drag.placeholder.isConnected) drag.card.before(drag.placeholder);
     const items = column.querySelector<HTMLElement>(ITEMS);
     if (!items) return;
     if (column !== drag.column) {
@@ -160,6 +206,7 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
   function cleanup(d: NonNullable<typeof drag>) {
     cancelAnimationFrame(d.raf);
     d.ghost.remove();
+    d.bar?.remove();
     d.card.classList.remove('is-drag-source');
     board.querySelectorAll('.is-drop-target').forEach((c) => c.classList.remove('is-drop-target'));
     document.body.classList.remove('b24-dragging');
@@ -171,20 +218,22 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
     const d = drag;
     drag = null;
     cleanup(d);
+    const zone = !cancel ? d.zone : null;
     const toColumn = d.placeholder.closest<HTMLElement>(COLUMN);
     const items = d.placeholder.parentElement;
-    const index = items ? Array.from(items.children).filter((n) => n === d.placeholder || (n.matches(CARD) && n !== d.card)).indexOf(d.placeholder) : -1;
+    const index = zone ? 0 : items ? Array.from(items.children).filter((n) => n === d.placeholder || (n.matches(CARD) && n !== d.card)).indexOf(d.placeholder) : -1;
     const move: KanbanMove = {
       id: d.card.dataset.id!,
       from: d.fromColumn.dataset.column!,
-      to: toColumn?.dataset.column ?? d.fromColumn.dataset.column!,
+      to: zone ?? toColumn?.dataset.column ?? d.fromColumn.dataset.column!,
       index,
       fromIndex: d.fromIndex,
+      ...(zone ? { zone: true } : null),
     };
-    const unchanged = move.from === move.to && move.index === move.fromIndex;
-    const allowed = !cancel && !unchanged && toColumn && (state.options.canDrop?.(move) ?? true);
+    const unchanged = !zone && move.from === move.to && move.index === move.fromIndex;
+    const allowed = !cancel && !unchanged && (zone || toColumn) && (state.options.canDrop?.(move) ?? true);
 
-    if (allowed && mutateDomOf()) d.placeholder.replaceWith(d.card);
+    if (allowed && mutateDomOf()) { if (zone) { d.placeholder.remove(); d.card.remove(); } else d.placeholder.replaceWith(d.card); }
     else d.placeholder.remove();
     if (!allowed) return;
 

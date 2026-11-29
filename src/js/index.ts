@@ -11,7 +11,7 @@ export { createCalendar, datepicker, type CalendarOptions, type CalendarHandle, 
 export * from './date';
 export {
   enableKanbanDnd, paintKanbanColumns, readableTextColor, openKanbanQuickAdd, enableKanbanQuickAdd, stagePicker, scrollIntoCenter,
-  type KanbanMove, type KanbanDndOptions, type KanbanQuickField, type KanbanQuickAddOptions, type KanbanQuickAddHandle,
+  type KanbanMove, type KanbanDropZone, type KanbanDndOptions, type KanbanQuickField, type KanbanQuickAddOptions, type KanbanQuickAddHandle,
   type StagePickerStage, type StagePickerOptions, type StagePickerHandle,
 } from './kanban';
 export { createFilter, readJsonConfig, type FilterOptions, type FilterHandle } from './filter';

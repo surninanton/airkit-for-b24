@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { enableKanbanDnd, readableTextColor, stagePicker, type KanbanMove, type KanbanQuickField, type StagePickerHandle, type StagePickerStage } from '../js/kanban';
+import { enableKanbanDnd, readableTextColor, stagePicker, type KanbanMove, type KanbanDropZone, type KanbanQuickField, type StagePickerHandle, type StagePickerStage } from '../js/kanban';
 import { Icon } from './Icon';
 import { cx } from './utils';
 import { t } from '../js/i18n';
@@ -23,6 +23,8 @@ export interface KanbanProps<T> {
   /** перенос карточки; верните false, чтобы отменить */
   onMove?: (move: KanbanMove) => void | boolean | Promise<void | boolean>;
   canDrop?: (move: KanbanMove) => boolean;
+  /** зоны сброса для стадий, которых нет на доске (показываются во время перетаскивания) */
+  dropZones?: KanbanDropZone[];
   /** «+» в колонке */
   onAdd?: (columnId: string) => void;
   /** своя форма быстрого добавления, рендерится под «+» у колонки columnId */
@@ -59,17 +61,18 @@ export function applyKanbanMove<T>(items: Record<string, T[]>, move: KanbanMove,
 }
 
 export function Kanban<T>({
-  columns, items, getId, renderCard, onMove, canDrop, onAdd, quickAdd, onQuickAdd, quickAddFields, onCardClick, getAccent, light, columnWidth, height = 'calc(100vh - 220px)', emptyText, className,
+  columns, items, getId, renderCard, onMove, canDrop, dropZones, onAdd, quickAdd, onQuickAdd, quickAddFields, onCardClick, getAccent, light, columnWidth, height = 'calc(100vh - 220px)', emptyText, className,
 }: KanbanProps<T>) {
   const [quickOpen, setQuickOpen] = useState<string | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
-  const handlers = useRef({ onMove, canDrop });
-  handlers.current = { onMove, canDrop };
+  const handlers = useRef({ onMove, canDrop, dropZones });
+  handlers.current = { onMove, canDrop, dropZones };
 
   useEffect(() => {
     if (!boardRef.current) return;
     return enableKanbanDnd(boardRef.current, {
       mutateDom: false,
+      get dropZones() { return handlers.current.dropZones; },
       onMove: (m) => handlers.current.onMove?.(m),
       canDrop: (m) => handlers.current.canDrop?.(m) ?? true,
     });

@@ -172,3 +172,59 @@ test('боковая панель: сетка со строкой плашек �
   expect(res.overflow).toBeLessThanOrEqual(0);
   expect(res.content).toBeLessThanOrEqual(res.body);
 });
+
+test('канбан: зоны сброса — полоса только во время перетаскивания, бросок вызывает onMove({to, zone}), отказ возвращает карточку', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'мышиный drag');
+  await open(page, '/index.html');
+  await page.evaluate(() => {
+    const w = window as unknown as { B24UI: typeof import('../src/js/index'); moves: unknown[]; accept: boolean };
+    w.moves = []; w.accept = true;
+    w.B24UI.enableKanbanDnd(document.getElementById('demo-kanban')!, {
+      dropZones: [{ id: 'F', title: 'Выполнен', color: '#29AD49' }, { id: 'C', title: 'Отменён', variant: 'danger' }],
+      onMove: (m) => { w.moves.push(m); return w.accept; },
+    });
+  });
+  const board = page.locator('#demo-kanban');
+  await board.scrollIntoViewIfNeeded();
+  const card = board.locator('.b24-kanban-card[data-id]').first();
+  const id = await card.getAttribute('data-id');
+  await expect(page.locator('.b24-kanban-dropzones')).toHaveCount(0);
+  const cb = (await card.boundingBox())!;
+  await page.mouse.move(cb.x + cb.width - 5, cb.y + cb.height - 5);
+  await page.mouse.down();
+  await page.mouse.move(cb.x + cb.width - 45, cb.y + cb.height - 45, { steps: 4 });
+  const zone = page.locator('.b24-kanban-dropzone[data-zone="C"]');
+  await expect(zone).toBeVisible();
+  const zb = (await zone.boundingBox())!;
+  await page.mouse.move(zb.x + zb.width / 2, zb.y + zb.height / 2, { steps: 6 });
+  await expect(zone).toHaveClass(/is-over/);
+  await page.mouse.up();
+  await expect(page.locator('.b24-kanban-dropzones')).toHaveCount(0);
+  const moves = await page.evaluate(() => (window as unknown as { moves: Array<{ id: string; to: string; zone?: boolean }> }).moves);
+  expect(moves).toHaveLength(1);
+  expect(moves[0]).toMatchObject({ id, to: 'C', zone: true });
+  // onMove вернул true: карточка ушла с доски (стадии на доске нет)
+  await expect(board.locator(`.b24-kanban-card[data-id="${id}"]`)).toHaveCount(0);
+});
+
+test('канбан: зона сброса — onMove вернул false, карточка на месте', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'мышиный drag');
+  await open(page, '/index.html');
+  await page.evaluate(() => {
+    const w = window as unknown as { B24UI: typeof import('../src/js/index') };
+    w.B24UI.enableKanbanDnd(document.getElementById('demo-kanban')!, { dropZones: [{ id: 'F', title: 'Выполнен' }], onMove: () => false });
+  });
+  const board = page.locator('#demo-kanban');
+  await board.scrollIntoViewIfNeeded();
+  const card = board.locator('.b24-kanban-card[data-id]').first();
+  const id = await card.getAttribute('data-id');
+  const col = await card.evaluate((e) => (e.closest('.b24-kanban__column') as HTMLElement).dataset.column);
+  const cb = (await card.boundingBox())!;
+  await page.mouse.move(cb.x + cb.width - 5, cb.y + cb.height - 5);
+  await page.mouse.down();
+  await page.mouse.move(cb.x + cb.width - 45, cb.y + cb.height - 45, { steps: 4 });
+  const zb = (await page.locator('.b24-kanban-dropzone').boundingBox())!;
+  await page.mouse.move(zb.x + zb.width / 2, zb.y + zb.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(board.locator(`.b24-kanban__column[data-column="${col}"] .b24-kanban-card[data-id="${id}"]`)).toHaveCount(1);
+});
