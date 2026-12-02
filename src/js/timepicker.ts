@@ -15,6 +15,8 @@ export interface TimePickerOptions {
   /** HH:MM */
   min?: string;
   max?: string;
+  /** не выводить часы и минуты вне диапазона min–max вместо того, чтобы показывать их выключенными */
+  hideDisabled?: boolean;
   /** false — разрешить минуты не кратные шагу (при ручном вводе) */
   strict?: boolean;
   placeholder?: string;
@@ -30,6 +32,8 @@ export interface TimePickerHandle {
   close(): void;
   isOpen(): boolean;
   getValue(): string;
+  /** сменить диапазон без пересоздания (HH:MM; пустое — без границы); значение в поле не меняется, список перерисовывается */
+  setRange(min?: string | null, max?: string | null): void;
   setValue(value: string, emit?: boolean): void;
   destroy(): void;
 }
@@ -67,8 +71,9 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
   const step = ALLOWED_STEPS.includes(Number(options.step)) ? Number(options.step) : 15;
   const strict = options.strict !== false;
   const closeOnSelect = options.closeOnSelect !== false;
-  const min = parseTime(options.min) ?? 0;
-  const max = parseTime(options.max) ?? toMin(23, 59);
+  const hideDisabled = options.hideDisabled === true;
+  let min = parseTime(options.min) ?? 0;
+  let max = parseTime(options.max) ?? toMin(23, 59);
 
   let opened = false;
   let releaseLayer = () => {};
@@ -124,6 +129,7 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     hoursCol.textContent = '';
     minutesCol.textContent = '';
     for (let hh = 0; hh < 24; hh++) {
+      if (hideDisabled && !hourAllowed(hh)) continue;
       const b = h('button', {
         type: 'button', class: `b24-timepicker__cell${hh === ch ? ' is-selected' : ''}`, role: 'option',
         'aria-selected': String(hh === ch), 'data-hour': String(hh), disabled: !hourAllowed(hh), tabindex: '-1',
@@ -136,6 +142,7 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     // нестрогий режим: показываем и введённое «некратное» значение
     if (cm != null && !minutes.includes(cm)) { minutes.push(cm); minutes.sort((a, b) => a - b); }
     for (const mm of minutes) {
+      if (hideDisabled && !minuteAllowed(hourForMinutes, mm)) continue;
       const b = h('button', {
         type: 'button', class: `b24-timepicker__cell${mm === cm ? ' is-selected' : ''}`, role: 'option',
         'aria-selected': String(mm === cm), 'data-minute': String(mm), disabled: !minuteAllowed(hourForMinutes, mm), tabindex: '-1',
@@ -258,6 +265,11 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     close,
     isOpen: () => opened,
     getValue: () => committed,
+    setRange(nextMin, nextMax) {
+      min = parseTime(nextMin) ?? 0;
+      max = parseTime(nextMax) ?? toMin(23, 59);
+      if (opened) { render(); position(); }
+    },
     setValue(value, emit = false) {
       const n = normalize(value) ?? '';
       if (emit) commit(n); else { committed = n; input.value = n; }

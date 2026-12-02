@@ -177,6 +177,32 @@ test.describe('даты и время', () => {
     expect(await page.locator('#tp-2').inputValue()).not.toBe('23:30');
   });
 
+  test('время: setRange и hideDisabled', async ({ page }) => {
+    await page.evaluate(() => {
+      const w = window as unknown as { B24UI: typeof import('../src/js/index'); tp: ReturnType<typeof import('../src/js/index').timepicker> };
+      const input = document.createElement('input');
+      input.id = 'tp-hide'; input.className = 'b24-input'; input.value = '09:00';
+      document.body.prepend(input);
+      w.tp = w.B24UI.timepicker(input, { step: 30, min: '08:00', max: '12:00', hideDisabled: true });
+    });
+    await page.locator('#tp-hide').click();
+    const hours = () => page.locator('.b24-timepicker__col:visible').first().locator('.b24-timepicker__cell').allTextContents();
+    expect(await hours()).toEqual(['08', '09', '10', '11', '12']);
+    await page.evaluate(() => (window as unknown as { tp: { setRange(a: string, b: string): void } }).tp.setRange('10:30', '13:00'));
+    expect(await hours()).toEqual(['10', '11', '12', '13']);
+    // значение вне нового диапазона не тронуто
+    await expect(page.locator('#tp-hide')).toHaveValue('09:00');
+    // без hideDisabled часы остаются, но выключены
+    await page.evaluate(() => {
+      const w = window as unknown as { B24UI: typeof import('../src/js/index') };
+      const i = document.createElement('input'); i.id = 'tp-dis'; document.body.prepend(i);
+      w.B24UI.timepicker(i, { min: '10:00', max: '12:00' });
+    });
+    await page.keyboard.press('Escape');
+    await page.locator('#tp-dis').click();
+    expect((await hours()).length).toBe(24);
+  });
+
   test('несколько значений: добавление и предел', async ({ page }) => {
     const multi = page.locator('[data-b24-multi][data-type="time"]');
     await expect(multi.locator('.b24-multi__chip')).toHaveCount(2);

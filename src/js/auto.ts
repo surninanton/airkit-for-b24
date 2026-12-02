@@ -200,7 +200,7 @@ export function init(root: ParentNode = document): void {
     if (input.dataset.b24Ready) return;
     input.dataset.b24Ready = '1';
     const d = input.dataset;
-    timepicker(input, { step: d.step ? Number(d.step) : undefined, min: d.min, max: d.max, strict: d.strict !== 'false' });
+    timepicker(input, { step: d.step ? Number(d.step) : undefined, min: d.min, max: d.max, strict: d.strict !== 'false', hideDisabled: d.hideDisabled === 'true' });
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-multi]').forEach((el) => {
