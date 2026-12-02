@@ -25,7 +25,7 @@ export { EntityEditor, type EntityEditorProps, type EditorField, type EditorSect
 export { Timeline, TimelineItem, TimelineActivity, TimelineDivider, TimelineComposer, formatTimelineTime, type TimelineItemProps, type TimelineActivityProps, type TimelineComposerProps, type ComposerTab } from './Timeline';
 export { Chart, Sparkline, Kpi, Stepper, SettingRow, SaveBar, EmptyScreen, Scheduler, LockScreen, type ChartProps, type StepItem, type SchedulerProps, type LockScreenProps } from './Screens';
 export { openPinSetup, idleLock, type LockUser } from '../js/lock-screen';
-export type { SchedulerResource, SchedulerEvent, SchedulerBand, SchedulerChange, SchedulerView, SchedulerEventType, SchedulerEditorField, SchedulerEditorOptions, SchedulerMenuContext, SchedulerMenuItem, SchedulerDraft } from '../js/scheduler';
+export type { SchedulerResource, SchedulerEvent, SchedulerBand, SchedulerChange, SchedulerView, SchedulerEventType, SchedulerEditorField, SchedulerEditorOptions, SchedulerMenuContext, SchedulerMenuItem, SchedulerDraft, SchedulerFoldOptions } from '../js/scheduler';
 export type { ChartOptions, ChartSeries, ChartType } from '../js/chart';
 export { KeyValueEditor, FieldMapper, LogViewer, CodeBlock, JsonView, type KeyValueEditorProps, type FieldMapperProps, type LogViewerProps } from './Editors';
 export type { LogEntry, LogLevel, LogPage } from '../js/logs';

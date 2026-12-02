@@ -462,3 +462,41 @@ test('планировщик: рабочие сутки 08:30–01:00 — час
   expect(new Date(r.end).getTime() - new Date(r.start).getTime()).toBe(25 * 3_600_000);
   expect(errors()).toEqual([]);
 });
+
+test('планировщик: хвост строк folded за переключателем «Ещё N», состояние, setFold, свёрнутая группа', async ({ page }) => {
+  test.skip(isMobile(page), 'десктоп');
+  await open(page, '/scheduler.html');
+  await page.evaluate(() => {
+    const w = window as unknown as { B24UI: typeof import('../src/js/index'); toggles: unknown[]; fs: ReturnType<typeof import('../src/js/index').createScheduler> };
+    w.toggles = [];
+    const host = document.createElement('div');
+    host.id = 'fold-host'; host.style.height = '420px';
+    document.body.prepend(host);
+    w.fs = w.B24UI.createScheduler(host, {
+      toolbar: false, view: 'day', date: new Date(),
+      resources: [
+        { id: 'a', name: 'Алиса', group: 'Курьер' },
+        { id: 'b', name: 'Борис', group: 'Курьер', folded: true },
+        { id: 'c', name: 'Вера', group: 'Курьер', folded: true },
+        { id: 'd', name: 'Глеб', group: 'Админ' },
+      ],
+      fold: { onToggle: (g, open) => w.toggles.push([g, open]) },
+    });
+  });
+  const host = page.locator('#fold-host');
+  const toggle = host.locator('.b24-scheduler__fold-toggle');
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toHaveText('Ещё 2');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(host.locator('.b24-scheduler__row')).toHaveCount(2);
+  await toggle.click();
+  await expect(host.locator('.b24-scheduler__row')).toHaveCount(4);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { toggles: unknown[] }).toggles)).toEqual([['Курьер', true]]);
+  await page.evaluate(() => (window as unknown as { fs: { setFold(g: string, o: boolean): void } }).fs.setFold('Курьер', false));
+  await expect(host.locator('.b24-scheduler__row')).toHaveCount(2);
+  // свёрнутая группа прячет и переключатель
+  await host.locator('.b24-scheduler__group-head', { hasText: 'Курьер' }).click();
+  await expect(toggle).toHaveCount(0);
+});

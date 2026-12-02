@@ -39,6 +39,16 @@ export interface SchedulerResource {
   online?: boolean;
   /** когда был в сети: Date / ISO / timestamp → «был(а) в сети 5 мин назад», или готовая строка */
   lastSeen?: DateInput;
+  /** строка прячется за переключателем «Ещё N» (в своей группе); переключатель стоит на месте первой такой строки, порядок строк задаёт вызывающий */
+  folded?: boolean;
+}
+
+export interface SchedulerFoldOptions {
+  /** подпись переключателя; по умолчанию «Ещё N» */
+  label?: (count: number, open: boolean, group?: string) => string;
+  /** начальное состояние: общее или по группам (ключ — название группы, '' — строки без группы); по умолчанию свёрнуто */
+  open?: boolean | Record<string, boolean>;
+  onToggle?: (group: string | undefined, open: boolean) => void;
 }
 export interface SchedulerEvent {
   id: string;
@@ -133,6 +143,8 @@ export interface SchedulerCollapse { from: number; to: number; label?: string; o
 
 export interface SchedulerOptions {
   resources: SchedulerResource[];
+  /** сворачивание строк с `folded: true` внутри группы */
+  fold?: SchedulerFoldOptions;
   events?: SchedulerEvent[];
   bands?: SchedulerBand[];
   /** загрузка данных периода (вызывается при смене вида и дат) */
@@ -209,6 +221,8 @@ export interface SchedulerHandle {
   setBands(bands: SchedulerBand[]): void;
   /** задать свёрнутые промежутки часов (open — развёрнут); сохранённое состояние поверх не накладывается */
   setCollapse(list: SchedulerCollapse[]): void;
+  /** раскрыть/свернуть хвост строк `folded` группы (group не задан — строки без группы) */
+  setFold(group: string | undefined, open: boolean): void;
   getEvents(): SchedulerEvent[];
   /** прокрутить к моменту времени: по умолчанию он встаёт на треть ширины, 'center' — по центру, 'start' — к левому краю */
   scrollToTime(date: DateInput, align?: 'third' | 'center' | 'start'): void;
@@ -253,6 +267,7 @@ function lastSeenText(v: DateInput): string {
   return t('Был(а) в сети {date}', { date: new Intl.DateTimeFormat(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(d) });
 }
 const GROUP_H = 32;
+const FOLD_H = 28;
 
 export function createScheduler(host: HTMLElement, options: SchedulerOptions): SchedulerHandle {
   const o = options;
@@ -266,6 +281,9 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   let events: Array<SchedulerEvent & { s: Date; e: Date }> = [];
   let bands: Array<SchedulerBand & { s: Date; e: Date }> = [];
   const collapsed = new Set<string>();
+  /** раскрытость хвостов folded по группам ('' — без группы) */
+  const foldRows = new Map<string, boolean>();
+  const foldIsOpen = (g: string) => foldRows.get(g) ?? (typeof o.fold?.open === 'boolean' ? o.fold.open : !!o.fold?.open?.[g]);
   /* ── свёрнутые промежутки часов ── */
   const FOLD_W = 36;
   const foldId = (c: SchedulerCollapse) => `${c.from}-${c.to}`;
@@ -534,6 +552,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   /* ── раскладка строк ── */
   type Item =
     | { type: 'group'; name: string; count: number; top: number; height: number }
+    | { type: 'fold'; group: string; count: number; open: boolean; top: number; height: number }
     | { type: 'resource'; res: SchedulerResource; top: number; height: number; lanes: Map<string, number>; laneCount: number };
   let layout: Item[] = [];
   let laneH = 30;
@@ -565,11 +584,23 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
       out.push({ type: 'resource', res: r, top, height, lanes, laneCount });
       top += height;
     };
-    plain.forEach(pushRes);
+    const pushList = (list: SchedulerResource[], group: string) => {
+      const hidden = list.filter((r) => r.folded).length;
+      const open = foldIsOpen(group);
+      let placed = false;
+      for (const r of list) {
+        if (r.folded) {
+          if (!placed) { out.push({ type: 'fold', group, count: hidden, open, top, height: FOLD_H }); top += FOLD_H; placed = true; }
+          if (!open) continue;
+        }
+        pushRes(r);
+      }
+    };
+    pushList(plain, '');
     for (const [name, list] of groups) {
       out.push({ type: 'group', name, count: list.length, top, height: GROUP_H });
       top += GROUP_H;
-      if (!collapsed.has(name)) list.forEach(pushRes);
+      if (!collapsed.has(name)) pushList(list, name);
     }
     layout = out;
     body.style.height = `${top}px`;
@@ -735,7 +766,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
 
   /* ── строки (только видимые) ── */
   const rendered = new Map<string, HTMLElement>();
-  const rowKey = (it: Item) => (it.type === 'group' ? `g:${it.name}` : `r:${it.res.id}`);
+  const rowKey = (it: Item) => (it.type === 'group' ? `g:${it.name}` : it.type === 'fold' ? `f:${it.group}` : `r:${it.res.id}`);
 
   const buildRow = (it: Item): HTMLElement => {
     const w = width();
@@ -743,6 +774,14 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
       const el = h('div', { class: 'b24-scheduler__group', style: `top:${it.top}px;height:${it.height}px;width:calc(var(--_res-w) + ${w}px)` });
       const b = h('button', { type: 'button', class: 'b24-scheduler__group-head', 'aria-expanded': String(!collapsed.has(it.name)) }, it.name, h('span', { class: 'b24-scheduler__group-count' }, String(it.count)));
       b.addEventListener('click', () => { if (collapsed.has(it.name)) collapsed.delete(it.name); else collapsed.add(it.name); render(true); });
+      el.append(b);
+      return el;
+    }
+    if (it.type === 'fold') {
+      const el = h('div', { class: 'b24-scheduler__fold-row', style: `top:${it.top}px;height:${it.height}px;width:calc(var(--_res-w) + ${w}px)` });
+      const text = o.fold?.label?.(it.count, it.open, it.group || undefined) ?? t('Ещё {n}', { n: it.count });
+      const b = h('button', { type: 'button', class: `b24-scheduler__fold-toggle${it.open ? ' is-open' : ''}`, 'data-fold': it.group, 'aria-expanded': String(it.open) }, text);
+      b.addEventListener('click', () => { setFoldOpen(it.group, !it.open, true); });
       el.append(b);
       return el;
     }
@@ -816,6 +855,16 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
     }
     el.append(cell, track);
     return el;
+  };
+
+  const setFoldOpen = (group: string, open: boolean, user = false) => {
+    if (foldIsOpen(group) === open && !user) return;
+    foldRows.set(group, open);
+    render(true);
+    if (user) {
+      o.fold?.onToggle?.(group || undefined, open);
+      Array.from(rowsLayer.querySelectorAll<HTMLElement>('.b24-scheduler__fold-toggle')).find((el) => el.dataset.fold === group)?.focus({ preventScroll: true });
+    }
   };
 
   const buffer = 400;
@@ -1288,6 +1337,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
     setResources(r) { resources = r; render(); },
     setEvents(list) { events = normEvents(list); render(); },
     setBands(list) { bands = normBands(list); render(); },
+    setFold(group, open) { setFoldOpen(group ?? '', open); },
     setCollapse(list) { fold = list.filter((c) => c.to > c.from).map((c) => ({ ...c })); loadFold(); pxTarget = null; render(); },
     getEvents: () => events.map(({ s, e, ...rest }) => ({ ...rest, start: s, end: e })),
     scrollToTime,

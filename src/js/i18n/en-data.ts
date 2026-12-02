@@ -266,6 +266,7 @@ export const enData: Record<string, string> = {
   'нет за период': 'none for the period',
   'Ещё окна чата: {n}': 'More chat windows: {n}',
   'Перенести в стадию': 'Move to stage',
+  'Ещё {n}': 'More {n}',
   'Участники': 'Members',
   'вы': 'you',
   'в сети': 'online',
