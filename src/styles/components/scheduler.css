@@ -80,18 +80,18 @@
 .b24-scheduler__group-head:focus-visible { outline: 2px solid var(--b24-color-primary); outline-offset: -2px; }
 .b24-scheduler__group-count { font-weight: 400; color: var(--b24-text-subtle); }
 
-/* переключатель «Ещё N»: хвост строк группы (SchedulerResource.folded) */
+/* переключатель «Ещё N»: хвост строк группы (SchedulerResource.folded). Вложен под шапку группы (отступ), без заливки — не спорит с группой */
 .b24-scheduler__fold-row { position: absolute; left: 0; display: flex; align-items: stretch; border-bottom: 1px solid var(--b24-divider); box-sizing: border-box; background: var(--b24-bg-surface); }
 .b24-scheduler__fold-toggle {
   position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
-  width: var(--_res-w); max-width: 100vw; margin: 0; padding: 0 12px; box-sizing: border-box;
-  font: inherit; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-medium); text-align: left; cursor: pointer;
-  color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3); border: 0;
+  width: var(--_res-w); max-width: 100vw; margin: 0; padding: 0 12px 0 30px; box-sizing: border-box;
+  font: inherit; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-regular); text-align: left; cursor: pointer;
+  color: var(--b24-color-primary); background: var(--b24-bg-surface); border: 0;
 }
-.b24-scheduler__fold-toggle::before { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--b24-duration-fast); }
-.b24-scheduler__fold-toggle.is-open { color: var(--b24-text-subtle); background: var(--b24-bg-surface-2); font-weight: var(--b24-font-weight-regular); }
+.b24-scheduler__fold-toggle::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--b24-duration-fast); }
+.b24-scheduler__fold-toggle.is-open { color: var(--b24-text-subtle); }
 .b24-scheduler__fold-toggle.is-open::before { transform: rotate(45deg); margin-top: -3px; }
-.b24-scheduler__fold-toggle:hover { filter: brightness(0.97); }
+.b24-scheduler__fold-toggle:hover { background: var(--b24-color-soft-blue-3); }
 .b24-scheduler__fold-toggle:focus-visible { outline: 2px solid var(--b24-color-primary); outline-offset: -2px; }
 
 /* дорожка строки */
