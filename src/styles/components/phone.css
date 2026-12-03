@@ -48,7 +48,12 @@
 .b24-callcard__actions[hidden] { display: none; }
 .b24-callcard__action { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; margin: 0; font: inherit; color: var(--b24-text-secondary); background: none; border: 0; border-radius: var(--b24-radius-md); cursor: pointer; }
 .b24-callcard__action-icon { display: grid; place-items: center; width: 40px; height: 40px; background: var(--b24-bg-surface-2, #f1f4f7); border-radius: 50%; transition: background-color var(--b24-duration-fast), color var(--b24-duration-fast); }
-.b24-callcard__action:hover:not(:disabled) .b24-callcard__action-icon { background: var(--b24-bg-hover); }
+.b24-callcard__action-icon { color: var(--b24-text-secondary); }
+.b24-callcard__action-icon svg { color: inherit; opacity: 1; }
+/* hover: фон кружка темнее, а не прозрачнее; цвет иконки закреплён — внешние `button:hover` его не перебивают */
+.b24-callcard .b24-callcard__action:hover:not(:disabled) { color: var(--b24-text-secondary); background: none; }
+.b24-callcard .b24-callcard__action:hover:not(:disabled) .b24-callcard__action-icon { color: var(--b24-text-primary); background: color-mix(in srgb, var(--b24-text-primary) 10%, var(--b24-bg-surface-2, #f1f4f7)); }
+.b24-callcard .b24-callcard__action.is-pressed:hover:not(:disabled) .b24-callcard__action-icon { color: #fff; background: var(--b24-color-primary); filter: brightness(1.08); }
 .b24-callcard__action.is-pressed .b24-callcard__action-icon { color: #fff; background: var(--b24-color-primary); }
 .b24-callcard__action-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-xs); }
 .b24-callcard__action:focus-visible { outline: 2px solid var(--b24-focus-color); }
