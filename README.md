@@ -967,7 +967,7 @@ import { Credit } from 'airkit-for-b24/react';
   .b24-stages            стадии (необязательно)   .b24-entity__stats — плитки .b24-stat
   .b24-entity__cols
     .b24-entity__main    .b24-card с .b24-props.b24-props--rows (название — значение), .b24-table--compact
-    .b24-entity__side    .b24-composer + .b24-timeline
+    .b24-entity__side    .b24-timeline > .b24-timeline__composer (.b24-timeline__icon + .b24-composer) + события
 ```
 
 - Имя сущности — только в шапке, не в заголовке панели («Звонок», «Клиент», «Мой профиль»; у заказа «ПиР · Заказ №7275» — номер, а не имя). Не повторяйте его в заголовке панели, строке «Клиент» и полях ФИО. Поля правки показывайте по кнопке «Изменить», а «Сохранить / Отмена» в `footer` — только в режиме правки.

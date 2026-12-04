@@ -121,7 +121,9 @@ export function setTimelinePinned(timeline: HTMLElement, item: HTMLElement, pinn
       divider = document.createElement('div');
       divider.className = 'b24-timeline__divider b24-timeline__divider--pinned';
       divider.innerHTML = `<span>${t('Закреплено')}</span>`;
-      timeline.prepend(divider);
+      // композер лежит в ленте первым — закреплённые встают под ним
+      const composer = timeline.querySelector<HTMLElement>(':scope > .b24-timeline__composer');
+      if (composer) composer.after(divider); else timeline.prepend(divider);
     }
     const home = document.createComment('pin');
     item.before(home);

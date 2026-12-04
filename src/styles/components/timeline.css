@@ -115,6 +115,13 @@
 .b24-timeline__divider--success > span { --_c: var(--b24-color-success); }
 .b24-timeline__divider--gray > span { --_c: var(--b24-text-disabled); }
 
+/* Композер в самой ленте, как в Битрикс24: круглый значок на рельсе и карточка с вкладками;
+   рельса идёт через композер дальше по событиям.
+   <div class="b24-timeline"><div class="b24-timeline__composer"><span class="b24-timeline__icon">…</span><div class="b24-composer" data-b24-composer>…</div></div> … */
+.b24-timeline__composer { position: relative; }
+.b24-timeline__composer > .b24-timeline__icon { top: 4px; }
+.b24-timeline__composer > .b24-composer { box-shadow: var(--b24-shadow-2xs); }
+
 /* Композер сверху ленты */
 .b24-composer {
   background: var(--b24-bg-surface);

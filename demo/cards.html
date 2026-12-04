@@ -56,6 +56,8 @@
         </div>
       </div>
     </div>`;
+  // композер внутри ленты: значок на рельсе + карточка (как в Битрикс24)
+  const composerItem = (tabs) => `<div class="b24-timeline__composer">${ico('comment', '')}${composer(tabs)}</div>`;
   const prop = (l, v) => `<div class="b24-prop"><span class="b24-prop__label">${l}</span><span class="b24-prop__value">${v}</span></div>`;
   const card = (title, body, extra = '') => `<section class="b24-card"><div class="b24-card__header"><h3 class="b24-card__title">${title}</h3>${extra}</div><div class="b24-card__body">${body}</div></section>`;
   const brand = `<span class="b24-avatar b24-avatar--square" style="--b24-avatar-bg:#3b4a8a">ПиР</span>`;
@@ -128,8 +130,8 @@
           </tbody></table></div>`)}
       </div>
       <div class="b24-entity__side">
-        ${composer([['comment', 'Комментарий', 'Комментарий к заказу'], ['chat', 'Написать клиенту', 'Сообщение клиенту']])}
         <div class="b24-timeline" id="order-timeline">
+          ${composerItem([['comment', 'Комментарий', 'Комментарий к заказу'], ['chat', 'Написать клиенту', 'Сообщение клиенту']])}
           ${day('Сегодня')}
           ${ev('comment', 'b24-timeline__icon--gray', 'Комментарий', '18:55', 'Клиент просил не перезванивать, написать в Telegram', who('АО', 'Анна Образцова', '#c58b4a'), { pin: true })}
           ${ev('close', 'b24-timeline__icon--danger', 'Заказ отменён', '18:52', 'Причина: отменён во Frontpad', 'Оператор <a href="#">Анна Образцова</a>')}
@@ -177,8 +179,8 @@
         ${card('Скидки и бонусы', `<div class="b24-props b24-props--rows">${prop('Бонусов', '120')}${prop('Промокоды', 'TEST10 (использован)')}</div>`)}
       </div>
       <div class="b24-entity__side">
-        ${composer([['comment', 'Комментарий', 'Заметка о клиенте'], ['activity', 'Дело', 'Что нужно сделать'], ['sms', 'Сообщение', 'Текст клиенту']])}
         <div class="b24-timeline">
+          ${composerItem([['comment', 'Комментарий', 'Заметка о клиенте'], ['activity', 'Дело', 'Что нужно сделать'], ['sms', 'Сообщение', 'Текст клиенту']])}
           ${day('Что нужно сделать', 'b24-timeline__divider--success')}
           <article class="b24-timeline__item b24-timeline__item--activity">${ico('phone', 'b24-timeline__icon--warning')}
             <div class="b24-timeline__card"><header class="b24-timeline__header">
