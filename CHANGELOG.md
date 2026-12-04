@@ -2,6 +2,10 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.50.0
+
+- Поле ответа чата (`createChatComposer`, `<ChatComposer>`): папки быстрых ответов. `quickReplies` принимает `{ text, title?, folder? }` и `{ folders: [{ name, items }] }` (строки по-прежнему работают). Первая папка — чипами, остальные — кнопка «Шаблоны ▾» с подменю по папкам, поиск при 8+ шаблонах. `onQuickReplyCreate` / `onQuickReplyManage` — пункты «Новый шаблон…» и «Все шаблоны…». `setQuickReplies` принимает те же форматы. Типы `ChatQuickReply`, `ChatQuickFolder`, `ChatQuickReplies`.
+
 ## 0.49.0
 
 - Журнал звонков (`createCallLog`): 

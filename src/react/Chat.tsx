@@ -190,15 +190,17 @@ export interface ChatComposerProps extends ChatComposerOptions {
   composerRef?: MutableRefObject<ChatComposerHandle | null>;
 }
 /** Поле ответа: Enter — отправить, Shift+Enter — новая строка; false из onSend — текст остаётся */
-export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers }: ChatComposerProps) {
+export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage }: ChatComposerProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatComposerHandle | null>(null);
-  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel });
-  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel };
+  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage });
+  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage };
   useEffect(() => {
     h.current = createChatComposer(host.current!, {
       placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers,
       onReplyCancel: onReplyCancel ? () => cbs.current.onReplyCancel?.() : undefined,
+      onQuickReplyCreate: onQuickReplyCreate ? () => cbs.current.onQuickReplyCreate?.() : undefined,
+      onQuickReplyManage: onQuickReplyManage ? () => cbs.current.onQuickReplyManage?.() : undefined,
       onModeChange: onModeChange ? (m) => cbs.current.onModeChange?.(m) : undefined,
       onRemoveAttachment: onRemoveAttachment ? (a) => cbs.current.onRemoveAttachment?.(a) : undefined,
       onSend: (text, ctx) => cbs.current.onSend(text, ctx),

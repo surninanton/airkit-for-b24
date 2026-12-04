@@ -1498,3 +1498,39 @@ test('окна чата: 1 развёрнутое и 4 свёрнутых пом
   await page.evaluate(() => (window as any).B24UI.getChatDocks().forEach((d: any) => d.close()));
   await expect(more).toHaveCount(0);
 });
+
+test('поле ответа: папки быстрых ответов — первая чипами, остальные в «Шаблоны», поиск, создать/все', async ({ page }) => {
+  await open(page, '/chat.html');
+  await page.evaluate(() => {
+    const w = window as unknown as { B24UI: typeof import('../src/js/index'); calls: string[]; cmp: ReturnType<typeof import('../src/js/index').createChatComposer> };
+    w.calls = [];
+    const host = document.createElement('div'); host.id = 'qr-host'; host.style.width = '520px';
+    document.body.prepend(host);
+    const many = Array.from({ length: 8 }, (_, i) => ({ text: `Текст оплаты ${i}`, title: `Оплата ${i}` }));
+    w.cmp = w.B24UI.createChatComposer(host, {
+      onSend: () => true,
+      quickReplies: { folders: [
+        { name: 'Быстрые', items: ['Здравствуйте!', { text: 'Спасибо за обращение', title: 'Спасибо' }] },
+        { name: 'Оплата', items: many },
+        { name: 'Доставка', items: ['Курьер уже выехал'] },
+      ] },
+      onQuickReplyCreate: () => w.calls.push('create'),
+      onQuickReplyManage: () => w.calls.push('manage'),
+    });
+  });
+  const host = page.locator('#qr-host');
+  await expect(host.locator('.b24-chat-composer__reply:not(.b24-chat-composer__reply--folders)')).toHaveText(['Здравствуйте!', 'Спасибо']);
+  await host.locator('.b24-chat-composer__reply--folders').click();
+  const menu = page.locator('.b24-context-menu').first();
+  await expect(menu.getByRole('menuitem', { name: 'Оплата' })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Доставка' })).toBeVisible();
+  await menu.locator('.b24-chat-composer__tpl-search input').fill('оплата 5');
+  await page.locator('.b24-chat-composer__tpl-result', { hasText: 'Оплата 5' }).click();
+  await expect(host.locator('.b24-chat-composer__input')).toHaveValue('Текст оплаты 5');
+  await host.locator('.b24-chat-composer__reply--folders').click();
+  await page.getByRole('menuitem', { name: 'Все шаблоны…' }).click();
+  expect(await page.evaluate(() => (window as unknown as { calls: string[] }).calls)).toEqual(['manage']);
+  // плоский список и объекты с folder
+  await page.evaluate(() => (window as unknown as { cmp: { setQuickReplies(l: unknown): void } }).cmp.setQuickReplies([{ text: 'a', folder: 'X' }, { text: 'b', folder: 'Y' }]));
+  await expect(host.locator('.b24-chat-composer__reply:not(.b24-chat-composer__reply--folders)')).toHaveText(['a']);
+});

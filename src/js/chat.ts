@@ -1258,6 +1258,10 @@ export interface ChatMentionsOptions {
 }
 /** Ответ в поле ввода: «↩ Ответ: Автор — текст…» над полем. quote: true — цитата выделенного фрагмента. */
 export interface ChatReplyDraft { id: string; author?: string; text?: string; quote?: boolean }
+export interface ChatQuickReply { text: string; /** подпись чипа и пункта меню вместо текста */ title?: string; folder?: string }
+export interface ChatQuickFolder { name: string; items: Array<string | ChatQuickReply> }
+export type ChatQuickReplies = Array<string | ChatQuickReply> | { folders: ChatQuickFolder[] };
+
 export interface ChatComposerOptions {
   placeholder?: string;
   /** отправка: false или исключение — текст остаётся в поле. Можно отправить только файлы без текста (ctx.attachments) */
@@ -1281,8 +1285,13 @@ export interface ChatComposerOptions {
   onAttach?: (files: File[]) => void;
   /** допустимые типы: «.pdf,image/*» — для скрепки, перетаскивания и вставки */
   accept?: string;
-  /** быстрые ответы над полем: клик вставляет текст */
-  quickReplies?: string[];
+  /** быстрые ответы над полем: клик вставляет текст. Строки; объекты `{ text, title?, folder? }` (title — подпись чипа, folder — папка); или `{ folders: [{ name, items }] }`.
+   *  Первая папка — чипами над полем, остальные — кнопка «Шаблоны» с подменю по папкам (и поиском, если шаблонов много) */
+  quickReplies?: ChatQuickReplies;
+  /** «Новый шаблон…» в меню «Шаблоны» (кнопка появляется, даже если папка одна) */
+  onQuickReplyCreate?: () => void;
+  /** «Все шаблоны…» в меню «Шаблоны» */
+  onQuickReplyManage?: () => void;
   /** отправка по Enter (по умолчанию да; Shift+Enter — новая строка). false — по Ctrl/⌘+Enter */
   enterToSend?: boolean;
   disabled?: boolean;
@@ -1354,7 +1363,7 @@ export interface ChatComposerHandle {
   /** сделать режим недоступным / доступным; reason — подсказка на кнопке */
   setModeDisabled(id: string, disabled: boolean, reason?: string): void;
   setDisabled(disabled: boolean, text?: string): void;
-  setQuickReplies(list: string[]): void;
+  setQuickReplies(list: ChatQuickReplies): void;
   destroy(): void;
 }
 
@@ -1850,13 +1859,78 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     });
   }
 
-  const setQuick = (list: string[]) => {
-    quick.replaceChildren(...list.map((text) => {
-      const b = h('button', { type: 'button', class: 'b24-chat-composer__reply', role: 'listitem', title: text }, text);
-      b.addEventListener('click', () => handle.insert(text));
-      return b;
-    }));
-    quick.hidden = !list.length;
+  const normQuick = (list: ChatQuickReplies | undefined): Array<{ name: string; items: Array<{ text: string; title: string }> }> => {
+    const item = (x: string | ChatQuickReply) => (typeof x === 'string' ? { text: x, title: x } : { text: x.text, title: x.title ?? x.text });
+    if (!list) return [];
+    if (!Array.isArray(list)) return list.folders.map((f) => ({ name: f.name, items: f.items.map(item) })).filter((f) => f.items.length);
+    const out: Array<{ name: string; items: Array<{ text: string; title: string }> }> = [];
+    for (const x of list) {
+      const name = typeof x === 'string' ? '' : x.folder ?? '';
+      let f = out.find((o) => o.name === name);
+      if (!f) { f = { name, items: [] }; out.push(f); }
+      f.items.push(item(x));
+    }
+    return out;
+  };
+  const SEARCH_FROM = 8;
+  const openTemplates = (anchor: HTMLElement, folders: ReturnType<typeof normQuick>, everything: ReturnType<typeof normQuick>) => {
+    const r = anchor.getBoundingClientRect();
+    const all = everything.flatMap((f) => f.items.map((it) => ({ ...it, folder: f.name })));
+    let close = () => {};
+    const pick = (text: string) => { close(); handle.insert(text); };
+    const menu: ContextMenuItem[] = [];
+    if (all.length >= SEARCH_FROM) {
+      menu.push({
+        content: () => {
+          const box = h('div', { class: 'b24-chat-composer__tpl-search' });
+          const inp = h('input', { type: 'search', class: 'b24-input b24-input--sm', placeholder: t('Поиск шаблона'), 'aria-label': t('Поиск шаблона') }) as HTMLInputElement;
+          const res = h('div', { class: 'b24-chat-composer__tpl-results', role: 'listbox' });
+          inp.addEventListener('input', () => {
+            const q = inp.value.trim().toLowerCase();
+            const found = q ? all.filter((x) => x.title.toLowerCase().includes(q) || x.text.toLowerCase().includes(q)).slice(0, 8) : [];
+            res.replaceChildren(...(found.length ? found.map((x) => {
+              const b = h('button', { type: 'button', class: 'b24-chat-composer__tpl-result', role: 'option', title: x.text }, h('span', {}, x.title), x.folder ? h('small', {}, x.folder) : '');
+              b.addEventListener('click', () => pick(x.text));
+              return b;
+            }) : q ? [h('div', { class: 'b24-chat-composer__tpl-empty' }, t('Ничего не найдено'))] : []));
+          });
+          inp.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+          box.append(inp, res);
+          requestAnimationFrame(() => inp.focus());
+          return box;
+        },
+      }, { separator: true });
+    }
+    for (const f of folders) {
+      const entries = f.items.map((it) => ({ label: it.title.length > 48 ? `${it.title.slice(0, 47)}…` : it.title, hint: undefined, onClick: () => pick(it.text) }));
+      if (folders.length === 1 || !f.name) menu.push(...entries);
+      else menu.push({ label: f.name, icon: 'folder', children: entries });
+    }
+    if (options.onQuickReplyCreate || options.onQuickReplyManage) {
+      menu.push({ separator: true });
+      if (options.onQuickReplyCreate) menu.push({ label: t('Новый шаблон…'), icon: 'plus', onClick: () => options.onQuickReplyCreate!() });
+      if (options.onQuickReplyManage) menu.push({ label: t('Все шаблоны…'), icon: 'settings', onClick: () => options.onQuickReplyManage!() });
+    }
+    close = openContextMenu(r.left, r.top - 4, menu);
+  };
+  const setQuick = (list: ChatQuickReplies) => {
+    const folders = normQuick(list);
+    const chips = folders[0]?.items ?? [];
+    const rest = folders.slice(1);
+    const nodes: HTMLElement[] = [];
+    // кнопка «Шаблоны»: остальные папки (и «Новый шаблон…», «Все шаблоны…») в меню
+    if (rest.length || options.onQuickReplyCreate || options.onQuickReplyManage) {
+      const b = h('button', { type: 'button', class: 'b24-chat-composer__reply b24-chat-composer__reply--folders', 'aria-haspopup': 'menu' }, t('Шаблоны'), html(icon('chevronDown', { size: 12 })));
+      b.addEventListener('click', () => openTemplates(b, rest, folders));
+      nodes.push(b);
+    }
+    for (const it of chips) {
+      const b = h('button', { type: 'button', class: 'b24-chat-composer__reply', role: 'listitem', title: it.text }, it.title);
+      b.addEventListener('click', () => handle.insert(it.text));
+      nodes.push(b);
+    }
+    quick.replaceChildren(...nodes);
+    quick.hidden = !nodes.length;
   };
   setQuick(options.quickReplies ?? []);
 
