@@ -183,6 +183,13 @@ button.b24-calllog__item:focus-visible { outline: 2px solid var(--b24-focus-colo
 .b24-calllog__action.is-primary { color: #fff; background: var(--b24-color-success, #1bce7b); width: 34px; padding: 0; border-radius: 50%; }
 .b24-calllog__action.is-primary:hover:not(:disabled) { color: #fff; background: var(--b24-color-success, #1bce7b); filter: brightness(1.08); }
 .b24-calllog__action:focus-visible { outline: 2px solid var(--b24-focus-color); }
+/* оранжевая «трубка» — перезвонить пропущенному */
+.b24-calllog__action.is-primary.is-warning, .b24-calllog__action.is-primary.is-warning:hover:not(:disabled) { background: var(--b24-color-warning, #ff9f1a); }
+/* кнопка по наведению: место под неё занято, чтобы время не прыгало */
+.b24-calllog__action.is-reveal { opacity: 0; transition: opacity var(--b24-duration-fast); }
+.b24-calllog__rowwrap:hover .b24-calllog__action.is-reveal, .b24-calllog__rowwrap:focus-within .b24-calllog__action.is-reveal, .b24-calllog__rowwrap:has(> .is-selected) .b24-calllog__action.is-reveal, .b24-calllog__action.is-reveal:focus-visible { opacity: 1; }
+@media (hover: none) { .b24-calllog__action.is-reveal { opacity: 1; } }
+.b24-calllog__rec { display: inline-flex; vertical-align: -1px; margin-right: 4px; color: var(--b24-text-subtle); }
 .b24-calllog__action:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* поле номера не перебивается общими стилями input шаблона */

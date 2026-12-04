@@ -686,3 +686,33 @@ test('createDisclosure: сдвигающее и overlay-раскрытие, aria
   await expect(panel).toBeHidden();
   await page.evaluate(() => { (window as any).__da.destroy(); (window as any).__db.destroy(); document.getElementById('dc-host')?.remove(); });
 });
+
+test('журнал звонков: оранжевая трубка, трубка по наведению, запись значком, без повтора номера', async ({ page }, info) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const w = window as unknown as { B24UI: typeof import('../src/js/index') };
+    const host = document.createElement('div'); host.id = 'cl-x'; host.style.width = '380px';
+    document.body.prepend(host);
+    const now = new Date();
+    w.B24UI.createCallLog(host, {
+      records: 'icon',
+      onSelect: () => {},
+      items: [
+        { id: 'm', direction: 'in', missed: true, title: '79871037626', subtitle: '79871037626 · Элина', time: now, actions: [{ id: 'cb', label: 'Перезвонить', icon: 'phone', tone: 'warning' }] },
+        { id: 'o', direction: 'out', title: '+79961050661', subtitle: '+79961050661', time: now, duration: 22, record: { src: 'x.mp3' }, actions: [{ id: 'cb', label: 'Позвонить', icon: 'phone', reveal: 'hover' }] },
+      ],
+    });
+  });
+  const log = page.locator('#cl-x');
+  await expect(log.locator('.b24-calllog__subtitle')).toHaveCount(1);
+  await expect(log.locator('.b24-calllog__subtitle')).toHaveText('Элина');
+  await expect(log.locator('.b24-calllog__record')).toHaveCount(0);
+  await expect(log.locator('.b24-calllog__rec')).toHaveCount(1);
+  const warn = log.locator('.b24-calllog__action.is-warning');
+  expect(await warn.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(250, 167, 44)');
+  if (info.project.name === 'mobile') return; // на сенсорных трубка видна всегда
+  const reveal = log.locator('.b24-calllog__action.is-reveal');
+  await expect(reveal).toHaveCSS('opacity', '0');
+  await log.locator('.b24-calllog__item').nth(1).hover();
+  await expect(reveal).toHaveCSS('opacity', '1');
+});

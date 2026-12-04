@@ -54,6 +54,10 @@ export interface CallLogAction {
   /** то же, что round (совместимость) */
   primary?: boolean;
   disabled?: boolean;
+  /** цвет круглой кнопки: success — зелёная (по умолчанию), warning — оранжевая (например, «Перезвонить» у пропущенного) */
+  tone?: 'success' | 'warning';
+  /** hover — кнопка видна только при наведении на строку, фокусе и у выбранной (на сенсорных экранах видна всегда); место под неё резервируется */
+  reveal?: 'hover';
 }
 export interface CallLogOptions {
   items: CallLogItem[];
@@ -68,6 +72,8 @@ export interface CallLogOptions {
   onMissedChange?: (count: number) => void;
   /** свой плеер записи: вызывается для строк с record или hasRecord; el — слот под строкой (.b24-calllog__record). Штатный плеер при этом не создаётся */
   renderRecord?: (item: CallLogItem, el: HTMLElement) => void;
+  /** запись разговора в журнале: 'player' — плеер под строкой (по умолчанию), 'icon' — только значок микрофона у времени (послушать — в карточке звонка), false — не показывать совсем */
+  records?: 'player' | 'icon' | false;
   label?: string;
 }
 export interface CallLogHandle {
@@ -92,6 +98,14 @@ export const formatCallDuration = (s: number | string | undefined): string => {
   const sec = Math.max(0, Math.round(s));
   return sec >= 3600 ? `${Math.floor(sec / 3600)}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}` : `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
 };
+const digits = (v: string) => v.replace(/\D/g, '');
+/** Вторая строка без повторов названия: «79871037626 · Элина» при названии «79871037626» → «Элина». */
+function dedupeSubtitle(title: string, subtitle: string | undefined): string {
+  if (!subtitle) return '';
+  const td = digits(title);
+  const same = (part: string) => part.trim() === title.trim() || (td.length >= 7 && digits(part) === td && part.replace(/[\d\s()+\-.]/g, '') === '');
+  return subtitle.split(' · ').filter((part) => !same(part)).join(' · ');
+}
 const dayKey = (d: ChatDate) => { const x = toDate(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
 
 export function createCallLog(host: HTMLElement, options: CallLogOptions): CallLogHandle {
@@ -111,6 +125,8 @@ export function createCallLog(host: HTMLElement, options: CallLogOptions): CallL
     if (interactive) row.setAttribute('aria-selected', String(!!it.selected));
     const badge = typeof it.badge === 'string' ? { text: it.badge, tone: 'default' as const } : it.badge;
     const dur = it.missed ? '' : formatCallDuration(it.duration);
+    const sub = dedupeSubtitle(it.title, it.subtitle);
+    const recIcon = options.records === 'icon' && (it.record || it.hasRecord);
     const lead = it.avatar
       ? h('span', { class: 'b24-calllog__avatar', 'aria-hidden': 'true' }, html(avatarHtml(it.title, typeof it.avatar === 'string' ? it.avatar : undefined, 'md')), h('span', { class: 'b24-calllog__dir' }, html(icon(ico, { size: 12 }))))
       : h('span', { class: 'b24-calllog__icon', 'aria-hidden': 'true' }, html(icon(ico, { size: 18 })));
@@ -124,9 +140,9 @@ export function createCallLog(host: HTMLElement, options: CallLogOptions): CallL
     }
     row.replaceChildren(
       lead,
-      h('span', { class: 'b24-calllog__body' }, h('span', { class: 'b24-calllog__title' }, it.title), it.subtitle ? h('span', { class: 'b24-calllog__subtitle' }, it.subtitle) : '',
+      h('span', { class: 'b24-calllog__body' }, h('span', { class: 'b24-calllog__title' }, it.title), sub ? h('span', { class: 'b24-calllog__subtitle' }, sub) : '',
         brand, badge ? h('span', { class: `b24-calllog__badge is-${badge.tone ?? 'default'}` }, badge.text) : ''),
-      h('span', { class: 'b24-calllog__meta' }, h('time', { class: 'b24-calllog__time', datetime: toDate(it.time).toISOString() }, fmtTime(it.time)), dur ? h('span', { class: 'b24-calllog__duration' }, dur) : ''),
+      h('span', { class: 'b24-calllog__meta' }, h('time', { class: 'b24-calllog__time', datetime: toDate(it.time).toISOString() }, fmtTime(it.time)), dur || recIcon ? h('span', { class: 'b24-calllog__duration' }, recIcon ? h('span', { class: 'b24-calllog__rec', title: t('Есть запись разговора'), role: 'img', 'aria-label': t('Есть запись разговора') }, html(icon('mic', { size: 12 }))) : '', dur) : ''),
     );
     const dir = it.missed ? t('пропущенный') : it.direction === 'out' ? t('исходящий') : t('входящий');
     row.setAttribute('aria-label', `${it.title}, ${dir}, ${fmtTime(it.time)}${dur ? `, ${dur}` : ''}${badge ? `, ${badge.text}` : ''}`);
@@ -136,7 +152,7 @@ export function createCallLog(host: HTMLElement, options: CallLogOptions): CallL
     const box = h('span', { class: 'b24-calllog__actions' });
     for (const a of it.actions ?? []) {
       const round = (a.round ?? a.primary ?? a.icon === 'phone') && !!a.icon;
-      const b = h('button', { type: 'button', class: `b24-calllog__action${round ? ' is-primary is-round' : ''}`, 'aria-label': `${a.label}: ${it.title}`, title: a.label, disabled: a.disabled || undefined }, a.icon ? html(icon(a.icon, { size: round ? 20 : 18 })) : a.label);
+      const b = h('button', { type: 'button', class: `b24-calllog__action${round ? ' is-primary is-round' : ''}${a.tone === 'warning' ? ' is-warning' : ''}${a.reveal === 'hover' ? ' is-reveal' : ''}`, 'aria-label': `${a.label}: ${it.title}`, title: a.label, disabled: a.disabled || undefined }, a.icon ? html(icon(a.icon, { size: round ? 20 : 18 })) : a.label);
       b.addEventListener('click', (e) => { e.stopPropagation(); options.onAction?.(a.id, it); });
       box.append(b);
     }
@@ -161,7 +177,7 @@ export function createCallLog(host: HTMLElement, options: CallLogOptions): CallL
       if (!acts) out.push(row);
       else if (!interactive) { row.append(acts); out.push(row); }
       else out.push(h('div', { class: 'b24-calllog__rowwrap', role: 'presentation' }, row, acts));
-      if (it.record || it.hasRecord) {
+      if ((it.record || it.hasRecord) && (options.records ?? 'player') === 'player') {
         const rec = h('div', { class: 'b24-calllog__record', role: 'presentation', 'data-id': it.id });
         out.push(rec);
         if (options.renderRecord) options.renderRecord(it, rec);
