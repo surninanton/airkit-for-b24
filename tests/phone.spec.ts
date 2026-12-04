@@ -716,3 +716,21 @@ test('журнал звонков: оранжевая трубка, трубка
   await log.locator('.b24-calllog__item').nth(1).hover();
   await expect(reveal).toHaveCSS('opacity', '1');
 });
+
+test('карточка звонка: «Ответить» нажимается, даже если приложение обновляет состояние между нажатием и отпусканием', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    (window as any).__ans = 0;
+    const card = B.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => { (window as any).__ans++; } });
+    (window as any).__card = card;
+  });
+  const btn = page.locator('.b24-callcard--floating .b24-callcard__answer');
+  const box = (await btn.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  // приложение обновляет карточку (таймер ожидания, статус) пока кнопка зажата
+  await page.evaluate(() => { const c = (window as any).__card; c.setState('incoming', { text: 'Звонит 5 с' }); c.setInfo({ meta: 'Доставка' }); });
+  await page.mouse.up();
+  expect(await page.evaluate(() => (window as any).__ans)).toBe(1);
+});

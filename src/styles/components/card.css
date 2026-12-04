@@ -104,18 +104,7 @@
 .b24-entity__cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--b24-space-md); align-items: start; }
 .b24-entity__main, .b24-entity__side { display: flex; flex-direction: column; gap: var(--b24-space-md); min-width: 0; }
 @media (max-width: 860px) { .b24-entity__cols { grid-template-columns: minmax(0, 1fr); } .b24-entity__amount { margin-left: 0; } }
-/* В панели колонки — по высоте панели, у каждой своя прокрутка (таймлайн не уезжает вместе с данными).
-   Ниже 861px колонки друг под другом — прокручивается сама панель. Ниже 560px высоты панель прокручивается целиком. */
-@media (min-width: 861px) {
-  .b24-sidepanel__body:has(> .b24-entity:not(.b24-entity--compact)) { display: flex; flex-direction: column; }
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) { flex: 1 1 auto; min-height: 560px; }
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) > .b24-entity__cols { flex: 1 1 0; min-height: 0; align-items: stretch; }
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) .b24-entity__main,
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) .b24-entity__side { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 2px 2px; margin: -2px -6px -2px -2px; }
-  /* дети колонки не сжимаются под высоту — колонка прокручивается */
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) .b24-entity__main > *,
-  .b24-sidepanel__body > .b24-entity:not(.b24-entity--compact) .b24-entity__side > * { flex-shrink: 0; }
-}
+/* В панели прокручивается один раз — сама панель (.b24-sidepanel__body): колонки данных и таймлайн едут вместе. */
 
 /* Свойства строками «название — значение» */
 .b24-props--rows { gap: 8px; }

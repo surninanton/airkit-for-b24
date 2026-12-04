@@ -439,9 +439,14 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
     miniName.textContent = info.name || formatPhone(info.number);
     paintStatus();
   };
-  const paintButtons = () => {
+  // кнопки пересоздаются только когда изменилось их содержимое: пересоздание между нажатием и отпусканием глотает клик
+  let paintedActions = false;
+  let paintedFoot = '';
+  const paintButtons = (force = false) => {
     buttons.hidden = state === 'incoming' || state === 'ended';
-    buttons.replaceChildren(...actions.map((a) => {
+    if (force || !paintedActions) {
+      paintedActions = true;
+      buttons.replaceChildren(...actions.map((a) => {
       const b = h('button', { type: 'button', class: `b24-callcard__action${a.pressed ? ' is-pressed' : ''}`, 'data-action': a.id, 'aria-pressed': a.toggle ? String(!!a.pressed) : undefined, disabled: a.disabled || undefined },
         h('span', { class: 'b24-callcard__action-icon' }, html(icon(a.icon, { size: 20 }))), h('span', { class: 'b24-callcard__action-label' }, a.label));
       b.addEventListener('click', () => {
@@ -450,7 +455,11 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
         options.onAction?.(a.id, !!a.pressed);
       });
       return b;
-    }));
+      }));
+    }
+    const footKey = `${state === 'held' ? 'active' : state}`;
+    if (footKey === paintedFoot) return;
+    paintedFoot = footKey;
     foot.replaceChildren();
     if (state === 'incoming') {
       foot.append(
@@ -665,7 +674,7 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
       b?.setAttribute('aria-pressed', String(pressed));
       if (id === 'hold') handle.setState(pressed ? 'held' : 'active');
     },
-    setActions(next) { actions = next.map((a) => ({ ...a })); paintButtons(); },
+    setActions(next) { actions = next.map((a) => ({ ...a })); paintButtons(true); },
     getDuration: duration,
     destroy() { clearInterval(timer); offDrag(); root.remove(); },
   };

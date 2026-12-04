@@ -128,18 +128,15 @@ test('карточка заказа: полоска этапов — цвет т
   await expect.poll(async () => (await lit()).filter(Boolean).length).toBe(base.filter(Boolean).length);
 });
 
-test('карточка: колонки прокручиваются независимо, на узком экране — без своей прокрутки', async ({ page }) => {
+test('карточка: один скролл на всю панель, у колонок своего скролла нет', async ({ page }) => {
   await open(page, '/cards.html?card=order');
-  const wide = (page.viewportSize()?.width ?? 1280) > 860;
-  const side = page.locator('.b24-entity__side').first();
-  const oy = await side.evaluate((e) => getComputedStyle(e).overflowY);
-  expect(oy).toBe(wide ? 'auto' : 'visible');
-  if (wide) {
-    expect(await side.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-    const before = await page.locator('.b24-entity__main').first().evaluate((e) => e.scrollTop);
-    await side.evaluate((e) => { e.scrollTop = 200; });
-    expect(await page.locator('.b24-entity__main').first().evaluate((e) => e.scrollTop)).toBe(before);
+  for (const sel of ['.b24-entity__side', '.b24-entity__main']) {
+    expect(await page.locator(sel).first().evaluate((e) => getComputedStyle(e).overflowY), sel).toBe('visible');
   }
+  const body = page.locator('.b24-sidepanel__body').last();
+  expect(await body.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  await body.evaluate((e) => { e.scrollTop = 200; });
+  expect(await body.evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
 });
 
 test('карточка заказа: блоки переставляются Ctrl + перетаскивание, порядок запоминается, Esc отменяет', async ({ page }, info) => {
