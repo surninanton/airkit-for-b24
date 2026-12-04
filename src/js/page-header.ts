@@ -1,6 +1,7 @@
 import { icon } from '../icons';
 import { append, h, html, type Content } from './dom';
 import { dropdown, type DropdownHandle } from './dropdown';
+import { createCounterPanel, type CounterPanelHandle, type CounterPanelOptions } from './counter-panel';
 import { createFilter, type FilterHandle, type FilterOptions } from './filter';
 import { t } from './i18n';
 import { initTabs } from './tabs';
@@ -56,6 +57,8 @@ export interface PageHeaderOptions {
   /** переключатель вида (Канбан · Список · Календарь) */
   views?: { items: PageHeaderView[]; value?: string; onChange?: (value: string) => void };
   counters?: PageHeaderCounter[];
+  /** панель счётчиков одной плашкой (как «0 Входящие · 0 Запланированные · Ещё» в Битрикс24) вместо отдельных кнопок */
+  counterPanel?: CounterPanelOptions;
   /** справа во второй строке: второстепенные кнопки и «•••» */
   extra?: Content[];
   /** служебный угол справа вверху: сведения о портале и т. п.; блок разработчика встаёт последним */
@@ -71,6 +74,7 @@ export interface PageHeaderHandle {
   slots: Partial<Record<PageHeaderSlot, HTMLElement>>;
   filter?: FilterHandle;
   vendor?: VendorHandle;
+  counterPanel?: CounterPanelHandle;
   setTitle(title: Content): void;
   setMenu(value: string): void;
   setView(value: string): void;
@@ -180,8 +184,9 @@ export function createPageHeader(host: HTMLElement, options: PageHeaderOptions):
   }
 
   /* строка 2 */
+  let counterPanel: CounterPanelHandle | undefined;
   const viewButtons: Array<[string, HTMLButtonElement]> = [];
-  if (o.views?.items.length || o.counters?.length || o.extra?.length) {
+  if (o.views?.items.length || o.counters?.length || o.counterPanel || o.extra?.length) {
     const sub = slot('sub', root);
     if (o.views?.items.length) {
       const views = slot('views', sub);
@@ -204,6 +209,7 @@ export function createPageHeader(host: HTMLElement, options: PageHeaderOptions):
         box.append(b);
       }
     }
+    if (o.counterPanel) counterPanel = createCounterPanel(slot('counters', sub), { light: o.light, ...o.counterPanel });
     if (o.extra?.length) fill(slot('extra', sub), o.extra);
   }
   const setView = (value: string) => viewButtons.forEach(([k, b]) => b.setAttribute('aria-selected', String(k === value)));
@@ -216,6 +222,7 @@ export function createPageHeader(host: HTMLElement, options: PageHeaderOptions):
     slots,
     filter,
     vendor,
+    counterPanel,
     setTitle(next) { title.textContent = ''; append(title, next); },
     setMenu,
     setView,
@@ -226,7 +233,7 @@ export function createPageHeader(host: HTMLElement, options: PageHeaderOptions):
       badge.textContent = String(count);
       badge.classList.toggle('b24-counter--gray', !count && !badge.dataset.tone);
     },
-    destroy() { cleanups.forEach((f) => f()); filter?.destroy(); vendor?.destroy(); root.remove(); },
+    destroy() { cleanups.forEach((f) => f()); filter?.destroy(); vendor?.destroy(); counterPanel?.destroy(); root.remove(); },
   };
 }
 

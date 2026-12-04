@@ -8,6 +8,7 @@ import { Vendor } from './Vendor';
 import type { VendorOptions } from '../js/vendor';
 import { t } from '../js/i18n';
 import { warnLayout } from '../js/page-header';
+import { createCounterPanel, type CounterPanelHandle, type CounterPanelOptions } from '../js/counter-panel';
 import { initTopnavMore } from '../js/topnav-more';
 import { Button, SplitButton } from './Button';
 import type { MenuEntry } from './Overlay';
@@ -65,6 +66,8 @@ export interface PageHeaderProps {
   /** переключатель вида (Канбан · Список · Календарь) */
   views?: { items: TabItem[]; value: string; onChange: (id: string) => void };
   counters?: PageHeaderCounterProps[];
+  /** панель счётчиков одной плашкой вместо отдельных кнопок */
+  counterPanel?: CounterPanelProps;
   /** справа во второй строке: второстепенные кнопки и «•••» */
   extra?: ReactNode;
   /** служебный угол справа вверху (сведения о портале); блок разработчика — последним */
@@ -75,7 +78,7 @@ export interface PageHeaderProps {
 }
 const isCreateProps = (v: unknown): v is PageHeaderCreateProps => !!v && typeof v === 'object' && !isValidElement(v);
 
-export function PageHeader({ menu, title, create, selectors, filter, tools, views, counters, extra, aside, vendor, light }: PageHeaderProps) {
+export function PageHeader({ menu, title, create, selectors, filter, tools, views, counters, counterPanel, extra, aside, vendor, light }: PageHeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLElement>(null);
   useEffect(() => { if (ref.current) warnLayout(ref.current); });
@@ -128,7 +131,7 @@ export function PageHeader({ menu, title, create, selectors, filter, tools, view
         {tools ? <div className="b24-page-header__tools">{tools}</div> : null}
         {!menu?.length && corner}
       </div>
-      {views || counters?.length || extra ? (
+      {views || counters?.length || counterPanel || extra ? (
         <div className="b24-page-header__sub">
           {views ? <div className="b24-page-header__views"><Tabs variant={light ? 'pills' : 'glass'} aria-label={t('Вид')} {...views} /></div> : null}
           {counters?.length ? (
@@ -141,6 +144,7 @@ export function PageHeader({ menu, title, create, selectors, filter, tools, view
               ))}
             </div>
           ) : null}
+          {counterPanel ? <div className="b24-page-header__counters"><CounterPanel light={light} {...counterPanel} /></div> : null}
           {extra ? <div className="b24-page-header__extra">{extra}</div> : null}
         </div>
       ) : null}
@@ -321,4 +325,27 @@ export function TopNav({ items, more = true }: { items: NavItemProps[]; more?: b
       ))}
     </nav>
   );
+}
+
+/* ── Панель счётчиков ── */
+export interface CounterPanelProps extends Omit<CounterPanelOptions, 'onClick'> {
+  onClick?: (id: string) => void;
+}
+export function CounterPanel(props: CounterPanelProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const handle = useRef<CounterPanelHandle | null>(null);
+  const onClick = useRef(props.onClick);
+  onClick.current = props.onClick;
+  // пересоздаём при смене состава счётчиков; одни числа обновляет setCounts
+  const shape = props.items.map((i) => `${i.id}|${i.label}|${i.color ?? ''}|${i.disabled ? 1 : 0}`).join(';') + `|${props.maxVisible ?? ''}|${props.light ? 1 : 0}`;
+  useEffect(() => {
+    if (!host.current) return;
+    handle.current = createCounterPanel(host.current, { ...props, onClick: (id) => onClick.current?.(id) });
+    return () => { handle.current?.destroy(); handle.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shape]);
+  const counts = props.items.map((i) => `${i.id}:${i.count}`).join(';');
+  useEffect(() => { handle.current?.setCounts(Object.fromEntries(props.items.map((i) => [i.id, i.count]))); }, [counts]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { handle.current?.setActive(props.active ?? null); }, [props.active]);
+  return <div ref={host} style={{ display: 'contents' }} />;
 }

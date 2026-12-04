@@ -110,3 +110,25 @@ test.describe('шапка раздела', () => {
     expect(res.after).toEqual({ panels: [false, true], selected: 'true' });
   });
 });
+
+test('панель счётчиков: рядом с видом, ноль серый, «Ещё», setCounts', async ({ page }) => {
+  const { errors } = await open(page, '/index.html');
+  const row = page.locator('#demo-counter-header');
+  const panel = row.locator('.b24-counter-panel');
+  await expect(panel).toBeVisible();
+  // в одной строке с переключателем вида
+  const [v, p] = await Promise.all([row.locator('.b24-tabs').boundingBox(), panel.boundingBox()]);
+  if (!isMobile(page)) expect(Math.abs((v!.y + v!.height / 2) - (p!.y + p!.height / 2))).toBeLessThan(4);
+  // maxVisible 2: «Входящие», «Запланированные» + «Ещё»
+  await expect(panel.locator('.b24-counter-panel__item')).toHaveCount(3);
+  await expect(panel.locator('[data-id="in"]')).toBeDisabled();
+  await expect(panel.locator('[data-id="plan"]')).toBeEnabled();
+  await expect(panel.locator('[data-more] .b24-counter')).toHaveText('7');
+  await panel.locator('[data-more]').click();
+  await page.locator('.b24-context-menu [role^="menuitem"]', { hasText: 'Чаты' }).click();
+  await expect(panel.locator('[data-more]')).toHaveClass(/is-active/);
+  await page.evaluate(() => (window as any).demoCounterHeader.counterPanel.setCounts({ in: 4, late: 0 }));
+  await expect(panel.locator('[data-id="in"]')).toBeEnabled();
+  await expect(panel.locator('[data-more] .b24-counter')).toHaveText('2');
+  expect(errors()).toEqual([]);
+});

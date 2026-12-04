@@ -100,6 +100,7 @@ export const enData: Record<string, string> = {
   'Вперёд': 'Forward',
   'Сегодня': 'Today',
   'Вид': 'View',
+  'Счётчики': 'Counters',
   'День': 'Day',
   'Неделя': 'Week',
   'Месяц': 'Month',

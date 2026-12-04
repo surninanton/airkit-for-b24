@@ -1,0 +1,27 @@
+/* ── Панель счётчиков ────────────────────────────────────
+ * .b24-counter-panel > .b24-counter-panel__item (.b24-counter + .b24-counter-panel__label) [.is-active|.is-zero]
+ * Плашка той же геометрии, что b24-tabs--glass: ставится рядом с переключателем вида.
+ */
+.b24-counter-panel {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 2px; max-width: 100%; min-width: 0;
+  border-radius: var(--b24-radius-sm); background: var(--b24-glass-bg);
+}
+.b24-counter-panel__item {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; margin: 0;
+  font: inherit; font-size: var(--b24-font-size-sm); white-space: nowrap;
+  color: var(--b24-glass-text); background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+  transition: background-color var(--b24-duration-fast), color var(--b24-duration-fast);
+}
+.b24-counter-panel__item:hover:not(:disabled) { background: var(--b24-glass-bg-hover); }
+.b24-counter-panel__item.is-active { background: rgba(255, 255, 255, 0.92); color: #333; }
+.b24-counter-panel__item:disabled { cursor: default; color: var(--b24-glass-text-secondary); }
+.b24-counter-panel__item.is-zero .b24-counter { background: rgba(255, 255, 255, 0.3); color: var(--b24-glass-text); }
+.b24-counter-panel__chev { display: inline-flex; opacity: 0.8; }
+.b24-counter-panel__item:focus-visible { outline: 2px solid var(--b24-color-primary); outline-offset: 1px; }
+
+.b24-counter-panel--light { background: var(--b24-btn-neutral-bg); }
+.b24-counter-panel--light .b24-counter-panel__item { color: var(--b24-text-primary); }
+.b24-counter-panel--light .b24-counter-panel__item:hover:not(:disabled) { background: var(--b24-bg-surface-hover, rgba(0, 0, 0, 0.05)); }
+.b24-counter-panel--light .b24-counter-panel__item.is-active { background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-2xs); color: var(--b24-text-primary); }
+.b24-counter-panel--light .b24-counter-panel__item:disabled { color: var(--b24-text-disabled); }
+.b24-counter-panel--light .b24-counter-panel__item.is-zero .b24-counter { background: var(--b24-text-disabled); color: #fff; }

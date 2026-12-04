@@ -2,6 +2,11 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.51.0
+
+- `createCounterPanel(el, { items, onClick, active?, maxVisible?, zeroDisabled?, light? })` и `<CounterPanel>`: панель счётчиков одной плашкой в стиле `b24-tabs--glass` — «0 Входящие · 3 Запланированные · 7 Ещё ▾». `items`: `{ id, label, count, color?, title?, disabled? }`; `color` — `danger | success | warning | primary | gray` или любой CSS-цвет. Нулевой счётчик серый и неактивный. `maxVisible` убирает лишнее в «Ещё ▾» (сумма, выпадающий список). Handle: `setCounts({ id: n })`, `setActive(id)`, `setItems`, `destroy`.
+- Шапка раздела: `counterPanel` (`createPageHeader`, `<PageHeader counterPanel>`) — панель встаёт во второй строке рядом с переключателем вида; handle `header.counterPanel`.
+
 ## 0.50.0
 
 - Поле ответа чата (`createChatComposer`, `<ChatComposer>`): папки быстрых ответов. `quickReplies` принимает `{ text, title?, folder? }` и `{ folders: [{ name, items }] }` (строки по-прежнему работают). Первая папка — чипами, остальные — кнопка «Шаблоны ▾» с подменю по папкам, поиск при 8+ шаблонах. `onQuickReplyCreate` / `onQuickReplyManage` — пункты «Новый шаблон…» и «Все шаблоны…». `setQuickReplies` принимает те же форматы. Типы `ChatQuickReply`, `ChatQuickFolder`, `ChatQuickReplies`.

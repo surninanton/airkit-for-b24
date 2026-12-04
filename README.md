@@ -732,6 +732,22 @@ bar.setActions([{ id: 'phone', icon: 'phone', label: 'Телефон', variant: 
 - **Подсветка по адресу**: `setShellActive(url)` ставит `aria-current="page"` на пункт сайдбара и меню раздела, который ведёт на url (точное совпадение, затем самый длинный общий путь; нет подходящего — подсветка не меняется). `watchShellActive()` делает это сам при `popstate`, `hashchange`, `history.pushState / replaceState`.
 - **Меню на лету**: `setSidebar(nav, [{ title, items: [{ label, href, icon, counter, active }] }])`, `setTopNav(nav, items)` (пункты меню раздела пересобираются, «Ещё ▾» пересчитывается сама), `setNavCounter(url | подпись, n)` — счётчик на пункте («Пропущенные 3»).
 
+## Панель счётчиков
+
+Как «0 Входящие · 0 Запланированные · 9 Ещё» справа от «Канбан | Список»: плашка в стиле `b24-tabs--glass`, в кнопках — число и подпись. Нулевой счётчик серый и неактивный.
+
+```js
+const panel = createCounterPanel(el, {
+  items: [{ id: 'in', label: 'Входящие', count: 0 }, { id: 'late', label: 'Просроченные', count: 5, color: 'danger', title: '…' }],
+  maxVisible: 3,            // остальные — в «Ещё ▾» с суммой
+  onClick: (id) => setFilter(id),
+});
+panel.setCounts({ in: 4, late: 0 }); panel.setActive('late');
+// в шапке раздела: createPageHeader(host, { views, counterPanel: { items, onClick } }) → header.counterPanel
+```
+
+React: `<CounterPanel items onClick active maxVisible />` или `<PageHeader counterPanel={{ items, onClick }} />`.
+
 ## Контекстное меню, палитра, таблетка, шапка оболочки
 
 Пример — `demo/controls.html`, нижний раздел.
