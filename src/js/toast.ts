@@ -8,7 +8,7 @@ export interface ToastOptions {
   type?: ToastType;
   /** мс; 0 — не закрывать автоматически */
   duration?: number;
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; onClick: () => void; /** иконка слева от подписи кнопки, например 'phone' */ icon?: IconName };
   position?: 'bottom-left' | 'top-right';
   closable?: boolean;
   /** одинаковый текст и тип не плодят новые тосты: у видимого растёт счётчик «×2» и перезапускается таймер (по умолчанию да) */
@@ -17,8 +17,14 @@ export interface ToastOptions {
   key?: string;
   /** тост закрыт: user — крестик, action — кнопка действия, timeout — вышло время, limit — вытеснен переполнением стопки, api — handle.close() */
   onClose?: (reason: ToastCloseReason) => void;
+  /** клик по тексту и иконке тоста (не по кнопке действия и не по крестику): курсор-рука, role=button, Enter и пробел. Тост остаётся, если не вернуть true и не задать closeOnClick */
+  onClick?: (e: Event) => boolean | void;
+  /** закрывать тост после клика по тексту (reason 'click') */
+  closeOnClick?: boolean;
+  /** тост не вытесняется переполнением стопки (limit); закрывается только кнопкой, крестиком, по таймеру или handle.close(). Для «sticky»-пушей: closable: false + duration: 0 + sticky: true */
+  sticky?: boolean;
 }
-export type ToastCloseReason = 'user' | 'action' | 'timeout' | 'limit' | 'api';
+export type ToastCloseReason = 'user' | 'action' | 'timeout' | 'limit' | 'api' | 'click';
 
 /** Видимых тостов в стопке не больше — самые старые закрываются */
 export const TOAST_LIMIT = 4;
@@ -53,7 +59,7 @@ function getStack(position: string): HTMLElement {
 
 /** Всплывающее уведомление в стиле BX.UI.Notification. */
 export function toast(message: string, options: ToastOptions = {}): ToastHandle {
-  const { type = 'default', duration = 4000, action, position = 'bottom-left', closable = true, dedupe = true, key, onClose } = options;
+  const { type = 'default', duration = 4000, action, position = 'bottom-left', closable = true, dedupe = true, key, onClose, onClick, closeOnClick, sticky } = options;
   const dedupeKey = key != null ? `key:${key}` : `${type}:${message}`;
   const existing = dedupe ? Array.from(getStack(position).children).find((t) => (t as HTMLElement).dataset.key === dedupeKey && !(t as HTMLElement).dataset.closing) as (HTMLElement & { b24Bump?: (text?: string) => ToastHandle }) | undefined : undefined;
   if (existing?.b24Bump) return existing.b24Bump(key != null ? message : undefined);
@@ -77,7 +83,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
   };
 
   if (action) {
-    const btn = h('button', { type: 'button', class: 'b24-toast__action' }, action.label);
+    const btn = h('button', { type: 'button', class: 'b24-toast__action' }, ...(action.icon ? [h('span', { class: 'b24-toast__action-icon', 'aria-hidden': 'true' }, html(icon(action.icon, { size: 16 })))] : []), action.label);
     btn.addEventListener('click', () => { action.onClick(); void close('action'); });
     el.append(btn);
   }
@@ -86,6 +92,18 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
     btn.addEventListener('click', () => void close('user'));
     el.append(btn);
   }
+
+  if (onClick) {
+    el.classList.add('b24-toast--clickable');
+    const text = el.querySelector<HTMLElement>('.b24-toast__text')!;
+    text.setAttribute('role', 'button');
+    text.tabIndex = 0;
+    const fire = (e: Event) => { if (onClick(e) === true || closeOnClick) void close('click'); };
+    el.querySelector('.b24-toast__icon')?.addEventListener('click', fire);
+    text.addEventListener('click', fire);
+    text.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(e); } });
+  }
+  if (sticky) el.dataset.sticky = '1';
 
   const start = () => { if (duration > 0) timer = setTimeout(() => void close('timeout'), duration); };
   el.addEventListener('mouseenter', () => clearTimeout(timer));
@@ -106,7 +124,8 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
   const stack = getStack(position);
   // предел стопки: самые старые уходят
   const alive = Array.from(stack.children).filter((t) => !(t as HTMLElement).dataset.closing) as HTMLElement[];
-  alive.slice(0, Math.max(0, alive.length - TOAST_LIMIT + 1)).forEach((t) => {
+  const evictable = alive.filter((t) => !t.dataset.sticky);
+  evictable.slice(0, Math.max(0, Math.min(evictable.length, alive.length - TOAST_LIMIT + 1))).forEach((t) => {
     const c = (t as HTMLElement & { b24Close?: (r: ToastCloseReason) => Promise<void> }).b24Close;
     if (c) void c('limit'); else t.remove();
   });

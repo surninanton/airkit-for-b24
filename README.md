@@ -632,6 +632,8 @@ React: `<MemberList items title onSelect compact selected />`; `pickUser` — т
 
 ## Уведомления: причина закрытия и ключ
 
+`toast(text, { onClick, closeOnClick, sticky, action: { label, icon } })`: `onClick(e)` — клик по тексту и иконке (рука, role=button, Enter/пробел), тост остаётся, пока не вернули `true` или не задан `closeOnClick`; `sticky: true` — не вытесняется стопкой; `action.icon` — иконка у кнопки действия. Пуш, закрываемый только кнопкой: `{ closable: false, duration: 0, sticky: true, onClick: openOrder, action: { label: 'Позвонить', icon: 'phone', onClick: call } }`.
+
 `toast(text, { onClose, key })`: `onClose(reason)` вызывается один раз, `reason` — `'user'` (крестик), `'action'` (кнопка действия), `'timeout'`, `'limit'` (вытеснен, когда в стопке больше `TOAST_LIMIT`), `'api'` (`handle.close()`). Постоянное уведомление (`duration: 0`) запоминает «закрыто пользователем» по `reason === 'user'`. `key` — ключ дедупликации: тост с тем же ключом не плодится, а обновляет текст и счётчик ×N (без `key` — по типу и тексту).
 
 ## Обои страницы и читаемость

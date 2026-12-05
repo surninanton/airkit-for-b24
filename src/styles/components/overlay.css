@@ -219,6 +219,10 @@
 .b24-toast--warning .b24-toast__icon { color: var(--b24-color-warning); }
 .b24-toast--primary .b24-toast__icon { color: var(--b24-color-primary-light); }
 .b24-toast__text { flex: 1 1 auto; }
+.b24-toast--clickable .b24-toast__text, .b24-toast--clickable .b24-toast__icon { cursor: pointer; }
+.b24-toast--clickable .b24-toast__text:hover { text-decoration: underline; text-underline-offset: 2px; }
+.b24-toast--clickable .b24-toast__text:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 4px; }
+.b24-toast__action-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; }
 .b24-toast__action {
   flex: 0 0 auto; padding: 4px 8px; margin: -4px 0;
   font: inherit; font-weight: var(--b24-font-weight-semibold); color: var(--b24-color-primary-light);

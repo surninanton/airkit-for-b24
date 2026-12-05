@@ -123,3 +123,34 @@ test('мелочи: множественное число и ссылки CRM', 
   await expect(page.locator('#plural-out')).toHaveText('1 запись · 2 записи · 5 записей · 11 записей · 21 запись · 1 234 записи');
   await expect(page.locator('#crm-out')).toHaveText('/crm/deal/details/15/  /crm/contact/details/7/  /crm/type/128/details/42/  https://example.bitrix24.ru/crm/type/31/details/5/');
 });
+
+test('toast: onClick по тексту и иконке, sticky не вытесняется, Esc не закрывает, иконка у действия', async ({ page }) => {
+  const { errors } = await open(page, '/controls.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    (window as any).__log = [];
+    (window as any).__h = B.toast('Самовывоз готов. Заказ №12', {
+      type: 'warning', duration: 0, closable: false, sticky: true, key: 'pickup',
+      onClick: () => { (window as any).__log.push('click'); },
+      onClose: (r: string) => (window as any).__log.push(`close:${r}`),
+      action: { label: 'Позвонить', icon: 'phone', onClick: () => (window as any).__log.push('call') },
+    });
+  });
+  const t = page.locator('.b24-toast', { hasText: 'Самовывоз готов' });
+  await expect(t.locator('.b24-toast__close')).toHaveCount(0);
+  await expect(t.locator('.b24-toast__action .b24-toast__action-icon svg')).toHaveCount(1);
+  await expect(t.locator('.b24-toast__text')).toHaveAttribute('role', 'button');
+  await t.locator('.b24-toast__text').click();
+  await t.locator('.b24-toast__icon').click();
+  await t.locator('.b24-toast__text').focus();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as any).__log)).toEqual(['click', 'click', 'click']);
+  await page.keyboard.press('Escape');
+  // переполнение стопки обычными тостами не трогает sticky
+  await page.evaluate(() => { const B = (window as any).B24UI; for (let i = 0; i < 7; i++) B.toast(`Обычный ${i}`, { duration: 0 }); });
+  await expect(t).toHaveCount(1);
+  await t.locator('.b24-toast__action').click();
+  await expect(t).toHaveCount(0);
+  expect((await page.evaluate(() => (window as any).__log)).slice(-2)).toEqual(['call', 'close:action']);
+  expect(errors()).toEqual([]);
+});
