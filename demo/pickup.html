@@ -44,7 +44,15 @@
     cooking: orders.filter((o) => !B24UI.pickupReady(o)),
     ready: orders.filter((o) => B24UI.pickupReady(o)).sort((a, b) => +new Date(b.readyAt ?? 0) - +new Date(a.readyAt ?? 0)),
   });
-  const queue = B24UI.createQueueBoard(document.getElementById('queue'), { ...split(), pageSize: 4, sound: false, showMinutes: false });
+  const queue = B24UI.createQueueBoard(document.getElementById('queue'), {
+    ...split(), pageSize: 4, sound: false, showMinutes: false,
+    // два бренда на одной кухне: логотип (здесь — SVG-заглушки) или цветная плашка
+    brands: {
+      'ПиР': { logo: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2447b8"/><text x="32" y="40" font-size="22" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">ПиР</text></svg>'), label: 'ПиР' },
+      'MB': { logo: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#e8472b"/><text x="32" y="40" font-size="22" font-weight="700" fill="#fff" text-anchor="middle" font-family="sans-serif">MB</text></svg>'), label: 'MB' },
+    },
+    promo: { messages: ['Пицца остывает за 15 минут — заберите, пока горячая 🍕', 'Забыли соус? Попросите на стойке выдачи', 'Оцените заказ по QR на чеке'], mascotText: 'ПиР', seconds: 12 },
+  });
   const desk = B24UI.createPickupDesk(document.getElementById('desk'), {
     orders,
     onCall: (o) => B24UI.toast(`Звонок: ${o.name}`),

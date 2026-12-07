@@ -53,3 +53,12 @@ test('экран очереди: прогресс растёт от кухни, 
   await expect(q.locator('.b24-queue__card[data-id="o24"]')).not.toContainText('Гилязов');
   await noHorizontalScroll(page);
 });
+
+test('экран очереди: логотип бренда у заказа и подсказка внизу', async ({ page }) => {
+  await open(page, '/pickup.html');
+  const q = page.locator('#queue');
+  await expect(q.locator('.b24-queue__card[data-id="o24"] .b24-queue__brand')).toHaveCount(1);
+  await expect(q.locator('.b24-queue__card[data-id="o22"] .b24-queue__brand')).toHaveAttribute('title', 'MB');
+  await expect(q.locator('.b24-queue__bubble')).toContainText('Пицца остывает');
+  await expect(q.locator('.b24-queue__mascot')).toBeVisible();
+});

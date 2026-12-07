@@ -230,6 +230,10 @@ export interface QueueBoardOptions {
   firstNameOnly?: boolean;
   cookingTitle?: string;
   readyTitle?: string;
+  /** бренды кухни по order.brand: логотип (`logo` — адрес картинки) или цветная плашка с названием; на одной кухне их бывает два */
+  brands?: Record<string, { logo?: string; color?: string; label?: string }>;
+  /** подсказка в пузыре внизу справа: тексты по кругу и «талисман» (картинка или буквы) */
+  promo?: { messages: string[]; seconds?: number; mascot?: string; mascotText?: string };
 }
 export interface QueueBoardHandle {
   element: HTMLElement;
@@ -263,18 +267,34 @@ export function createQueueBoard(host: HTMLElement, options: QueueBoardOptions =
     const part = items.slice(page * size, page * size + size);
     return h('div', { class: 'b24-queue__col' },
       h('div', { class: `b24-queue__stage ${cls}` }, title, h('span', {}, String(items.length))),
-      ...part.map((o) => h('div', { class: `b24-queue__card${isReady && fresh.has(o.id) ? ' is-new' : ''}`, 'data-id': o.id },
+      ...part.map((o) => h('div', { class: `b24-queue__card${isReady && fresh.has(o.id) ? ' is-new' : ''}${o.brand && options.brands ? ' has-brand' : ''}`, 'data-id': o.id },
+        ...(o.brand && options.brands ? [brandBadge(o.brand)] : []),
         h('span', { class: 'b24-queue__no' }, `№${o.no}`), h('span', { class: 'b24-queue__name' }, nm(o)),
         ...(isReady ? [h('span', { class: 'b24-queue__ok' }, `✓ ${t('Заберите на стойке')}`)]
           : [...(options.showMinutes && o.eta != null ? [h('span', { class: 'b24-queue__min' }, `≈ ${o.eta} ${t('мин')}`)] : []),
             h('span', { class: 'b24-queue__bar' }, h('i', { style: `width:${pickupProgress(o)}%` }))]))));
   };
+  const brandBadge = (key: string) => {
+    const b = options.brands?.[key];
+    const el = h('span', { class: 'b24-queue__brand', title: b?.label ?? key });
+    if (b?.logo) el.append(h('img', { src: b.logo, alt: b.label ?? key })); else { el.textContent = b?.label ?? key; if (b?.color) el.style.background = b.color; el.classList.add('is-text'); }
+    return el;
+  };
+  let promoIdx = 0;
+  const promo = () => {
+    const p = options.promo;
+    if (!p?.messages.length) return [];
+    const mascot = h('span', { class: 'b24-queue__mascot', 'aria-hidden': 'true' }, p.mascot ? h('img', { src: p.mascot, alt: '' }) : (p.mascotText ?? ''));
+    return [h('div', { class: 'b24-queue__promo' }, h('div', { class: 'b24-queue__bubble' }, p.messages[promoIdx % p.messages.length]), mascot)];
+  };
   const paint = () => {
     const dots = pages() > 1 ? [h('div', { class: 'b24-queue__dots' }, ...Array.from({ length: pages() }, (_, i) => h('i', { class: i === page ? 'is-on' : '' })))] : [];
-    root.replaceChildren(h('div', { class: 'b24-queue__cols' }, col('is-cook', options.cookingTitle ?? t('Готовится'), cooking, false), col('is-ready', options.readyTitle ?? t('Готов — заберите'), ready, true)), ...dots);
+    root.replaceChildren(h('div', { class: 'b24-queue__cols' }, col('is-cook', options.cookingTitle ?? t('Готовится'), cooking, false), col('is-ready', options.readyTitle ?? t('Готов — заберите'), ready, true)), ...promo(), ...dots);
   };
   paint();
   const timer = window.setInterval(() => { if (pages() > 1) { page = (page + 1) % pages(); paint(); } }, (options.pageSeconds ?? 8) * 1000);
+
+  const promoTimer = options.promo && options.promo.messages.length > 1 ? window.setInterval(() => { promoIdx++; const b = root.querySelector('.b24-queue__bubble'); if (b) b.textContent = options.promo!.messages[promoIdx % options.promo!.messages.length]; }, (options.promo.seconds ?? 12) * 1000) : 0;
 
   return {
     element: root,
@@ -290,6 +310,6 @@ export function createQueueBoard(host: HTMLElement, options: QueueBoardOptions =
       if (page >= pages()) page = 0;
       paint();
     },
-    destroy() { clearInterval(timer); root.remove(); },
+    destroy() { clearInterval(timer); clearInterval(promoTimer); root.remove(); },
   };
 }
