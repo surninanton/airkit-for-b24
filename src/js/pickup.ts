@@ -230,6 +230,8 @@ export interface QueueBoardOptions {
   firstNameOnly?: boolean;
   cookingTitle?: string;
   readyTitle?: string;
+  /** подпись под готовым заказом, например «Заберите на стойке» (по умолчанию без неё: заголовок колонки уже говорит) */
+  readyHint?: string;
   /** бренды кухни по order.brand: логотип (`logo` — адрес картинки) или цветная плашка с названием; на одной кухне их бывает два */
   brands?: Record<string, { logo?: string; color?: string; label?: string }>;
   /** подсказка в пузыре внизу справа: тексты по кругу и «талисман» (картинка или буквы) */
@@ -270,7 +272,7 @@ export function createQueueBoard(host: HTMLElement, options: QueueBoardOptions =
       ...part.map((o) => h('div', { class: `b24-queue__card${isReady && fresh.has(o.id) ? ' is-new' : ''}${o.brand && options.brands ? ' has-brand' : ''}`, 'data-id': o.id },
         ...(o.brand && options.brands ? [brandBadge(o.brand)] : []),
         h('span', { class: 'b24-queue__no' }, `№${o.no}`), h('span', { class: 'b24-queue__name' }, nm(o)),
-        ...(isReady ? [h('span', { class: 'b24-queue__ok' }, `✓ ${t('Заберите на стойке')}`)]
+        ...(isReady ? (options.readyHint ? [h('span', { class: 'b24-queue__ok' }, options.readyHint)] : [])
           : [...(options.showMinutes && o.eta != null ? [h('span', { class: 'b24-queue__min' }, `≈ ${o.eta} ${t('мин')}`)] : []),
             h('span', { class: 'b24-queue__bar' }, h('i', { style: `width:${pickupProgress(o)}%` }))]))));
   };
