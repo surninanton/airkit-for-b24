@@ -1534,3 +1534,31 @@ test('поле ответа: папки быстрых ответов — пер
   await page.evaluate(() => (window as unknown as { cmp: { setQuickReplies(l: unknown): void } }).cmp.setQuickReplies([{ text: 'a', folder: 'X' }, { text: 'b', folder: 'Y' }]));
   await expect(host.locator('.b24-chat-composer__reply:not(.b24-chat-composer__reply--folders)')).toHaveText(['a']);
 });
+
+test('сообщение: кнопки сбоку не пропадают, пока курсор идёт через зазор от пузыря', async ({ page }) => {
+  await open(page, '/chat.html');
+  if (mobile(page)) test.skip(true, 'на сенсорном экране кнопок сбоку нет');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div');
+    host.id = 'gap-host';
+    host.style.cssText = 'position:fixed;left:400px;top:40px;width:420px;height:480px;z-index:50;background:#eef2f4;display:flex;flex-direction:column';
+    document.body.append(host);
+    B.createChatFeed(host, { messageMenu: true, messages: [{ id: 'a', dir: 'in', time: new Date(), text: 'Сообщение' }] });
+  });
+  const a = page.locator('#gap-host .b24-chat-msg[data-id="a"]');
+  const side = a.locator('.b24-chat-msg__side');
+  const bub = (await a.locator('.b24-chat-msg__bubble').boundingBox())!;
+  await page.mouse.move(bub.x + bub.width / 2, bub.y + bub.height / 2);
+  await expect(side).toBeVisible();
+  const sb = (await side.boundingBox())!;
+  // идём от пузыря к кнопкам через зазор (мышь в зазоре — не над пузырём и не над кнопками)
+  await page.mouse.move(bub.x + bub.width + 3, sb.y + sb.height / 2, { steps: 4 });
+  await page.waitForTimeout(150);
+  await expect(side).toBeVisible();
+  await page.mouse.move(sb.x + 10, sb.y + sb.height / 2, { steps: 4 });
+  await expect(side).toBeVisible();
+  // ушли совсем — скрылись (с задержкой)
+  await page.mouse.move(2, 2);
+  await expect(side).toBeHidden({ timeout: 2000 });
+});

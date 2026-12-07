@@ -734,3 +734,25 @@ test('карточка звонка: «Ответить» нажимается, 
   await page.mouse.up();
   expect(await page.evaluate(() => (window as any).__ans)).toBe(1);
 });
+
+test('карточка звонка выше тостов top-right: sticky-тосты её не закрывают, «Ответить» доступна', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    (window as any).__ans = 0;
+    B.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => { (window as any).__ans++; } });
+    for (let i = 0; i < 4; i++) B.toast(`Самовывоз готов, заказ №${i}`, { position: 'top-right', duration: 0, closable: false, sticky: true, key: `p${i}` });
+  });
+  const btn = page.locator('.b24-callcard--floating .b24-callcard__answer');
+  const box = (await btn.boundingBox())!;
+  const top = await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement)?.closest('.b24-callcard__answer') !== null, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  expect(top).toBe(true);
+  // на широком экране тосты ещё и левее карточки
+  if ((page.viewportSize()?.width ?? 0) > 768) {
+    const card = (await page.locator('.b24-callcard--floating').boundingBox())!;
+    const stack = (await page.locator('.b24-toast-stack--top-right').boundingBox())!;
+    expect(stack.x + stack.width).toBeLessThanOrEqual(card.x);
+  }
+  await btn.click();
+  expect(await page.evaluate(() => (window as any).__ans)).toBe(1);
+});

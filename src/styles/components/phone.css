@@ -95,6 +95,13 @@ button.b24-linestatus:disabled { cursor: default; }
 }
 html.b24-has-im-bar .b24-callcard--floating.is-top-right { right: calc(var(--b24-im-bar-width, 64px) + 12px); }
 .b24-callcard--floating.is-top-left { right: auto; left: 16px; }
+/* карточка звонка выше тостов: sticky-тост не закрывает «Ответить»; тосты top-right уходят левее карточки, на узком экране — вниз */
+.b24-callcard--floating { z-index: calc(var(--b24-z-toast, 100000) + 1); }
+body:has(.b24-callcard--floating.is-top-right:not(.is-minimized):not(.is-moved)) .b24-toast-stack--top-right { right: 352px; }
+html.b24-has-im-bar body:has(.b24-callcard--floating.is-top-right:not(.is-minimized):not(.is-moved)) .b24-toast-stack--top-right { right: calc(var(--b24-im-bar-width, 64px) + 12px + 320px + 12px); }
+@media (max-width: 768px) {
+  body:has(.b24-callcard--floating:not(.is-minimized)) .b24-toast-stack--top-right { top: auto; bottom: 16px; right: 16px; }
+}
 /* перетащенная карточка (draggable): позиция в --_x / --_y; свёрнутая полоска остаётся внизу */
 @media (min-width: 769px) {
   .b24-callcard--floating.is-moved:not(.is-minimized) { left: var(--_x); top: var(--_y); right: auto; bottom: auto; }

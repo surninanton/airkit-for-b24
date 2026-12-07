@@ -419,9 +419,12 @@
 .b24-chat-menu__reaction { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; margin: 0; font-size: 20px; line-height: 1; color: var(--b24-text-subtle); background: none; border: 0; border-radius: 50%; cursor: pointer; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .b24-chat-menu__reaction:hover, .b24-chat-menu__reaction:focus-visible { background: var(--b24-bg-hover); outline: 0; }
 .b24-chat-menu__reaction--all { margin-left: 2px; background: var(--b24-bg-surface-2, #f1f4f7); }
-.b24-chat-msg__side { position: absolute; bottom: 0; left: calc(100% + 6px); display: flex; gap: 4px; visibility: hidden; opacity: 0; transition: opacity var(--b24-duration-fast); }
+.b24-chat-msg__side { position: absolute; bottom: 0; left: calc(100% + 6px); display: flex; gap: 4px; visibility: hidden; opacity: 0; transition: opacity .15s linear .25s, visibility 0s linear .4s; }
+/* мостик через зазор 6 px: курсор по пути к кнопкам не теряет hover; скрытие с задержкой */
+.b24-chat-msg__side::before { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; width: 8px; }
+.b24-chat-msg.is-out .b24-chat-msg__side::before { left: auto; right: -8px; }
 .b24-chat-msg.is-out .b24-chat-msg__side { left: auto; right: calc(100% + 6px); flex-direction: row-reverse; }
-.b24-chat-msg:hover .b24-chat-msg__side, .b24-chat-msg:focus-within .b24-chat-msg__side { visibility: visible; opacity: 1; }
+.b24-chat-msg:hover .b24-chat-msg__side, .b24-chat-msg:focus-within .b24-chat-msg__side { visibility: visible; opacity: 1; transition-delay: 0s; }
 .b24-chat-msg__sidebtn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; margin: 0; color: var(--b24-text-secondary); background: var(--b24-bg-surface); border: 1px solid var(--b24-divider); border-radius: 50%; cursor: pointer; box-shadow: var(--b24-shadow-2xs); }
 .b24-chat-msg__sidebtn:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
 .b24-chat-msg__sidebtn:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
