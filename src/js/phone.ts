@@ -643,6 +643,24 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
   sync();
   if (options.minimized) setMinimized(true);
 
+  // тосты top-right уходят левее плавающей карточки там, где она реально стоит (угол, перетащенная, с панелью IM): --b24-toast-shift на <html>
+  let offShift = () => {};
+  if (floating) {
+    const html = document.documentElement;
+    const shift = () => {
+      const r = root.getBoundingClientRect();
+      const on = root.isConnected && !minimized && innerWidth > 768 && r.width > 0 && r.right > innerWidth / 2 && r.top < innerHeight / 2;
+      if (on) html.style.setProperty('--b24-toast-shift', `${Math.max(20, Math.round(innerWidth - r.left + 12))}px`); else html.style.removeProperty('--b24-toast-shift');
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(shift) : null;
+    ro?.observe(root);
+    const mo = new MutationObserver(shift);
+    mo.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    window.addEventListener('resize', shift);
+    requestAnimationFrame(shift);
+    offShift = () => { ro?.disconnect(); mo.disconnect(); window.removeEventListener('resize', shift); html.style.removeProperty('--b24-toast-shift'); };
+  }
+
   const handle: CallCardHandle = {
     element: root,
     slots: { brand: brandSlot, customer, extra },
@@ -676,7 +694,7 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
     },
     setActions(next) { actions = next.map((a) => ({ ...a })); paintButtons(true); },
     getDuration: duration,
-    destroy() { clearInterval(timer); offDrag(); root.remove(); },
+    destroy() { clearInterval(timer); offDrag(); offShift(); root.remove(); },
   };
   return handle;
 }

@@ -740,7 +740,7 @@ test('карточка звонка выше тостов top-right: sticky-то
   await page.evaluate(() => {
     const B = (window as any).B24UI;
     (window as any).__ans = 0;
-    B.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => { (window as any).__ans++; } });
+    (window as any).__card = B.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => { (window as any).__ans++; } });
     for (let i = 0; i < 4; i++) B.toast(`Самовывоз готов, заказ №${i}`, { position: 'top-right', duration: 0, closable: false, sticky: true, key: `p${i}` });
   });
   const btn = page.locator('.b24-callcard--floating .b24-callcard__answer');
@@ -752,7 +752,31 @@ test('карточка звонка выше тостов top-right: sticky-то
     const card = (await page.locator('.b24-callcard--floating').boundingBox())!;
     const stack = (await page.locator('.b24-toast-stack--top-right').boundingBox())!;
     expect(stack.x + stack.width).toBeLessThanOrEqual(card.x);
+    // с панелью IM и после смещения карточки тосты снова левее неё
+    await page.evaluate(() => { document.documentElement.classList.add('b24-has-im-bar'); });
+    await page.evaluate(() => (window as any).__card.setPosition({ x: 900, y: 200 }));
+    await expect.poll(async () => {
+      const c = (await page.locator('.b24-callcard--floating').boundingBox())!;
+      const st = (await page.locator('.b24-toast-stack--top-right').boundingBox())!;
+      return st.x + st.width <= c.x;
+    }).toBe(true);
   }
   await btn.click();
   expect(await page.evaluate(() => (window as any).__ans)).toBe(1);
+});
+
+test('toast: умолчания позиции — setToastDefaults и B24UI_CONFIG.toast, опция вызова важнее', async ({ page }) => {
+  await open(page, '/controls.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.setToastDefaults({ position: 'top-right' });
+    B.toast('Сохранено', { duration: 0 });
+    B.toast('Снизу', { duration: 0, position: 'bottom-left' });
+    B.setToastDefaults({});
+    (window as any).B24UI_CONFIG = { toast: { position: 'top-right' } };
+    B.toast('Из конфига', { duration: 0 });
+  });
+  await expect(page.locator('.b24-toast-stack--top-right .b24-toast', { hasText: 'Сохранено' })).toHaveCount(1);
+  await expect(page.locator('.b24-toast-stack--top-right .b24-toast', { hasText: 'Из конфига' })).toHaveCount(1);
+  await expect(page.locator('.b24-toast-stack:not(.b24-toast-stack--top-right) .b24-toast', { hasText: 'Снизу' })).toHaveCount(1);
 });

@@ -58,7 +58,15 @@ function getStack(position: string): HTMLElement {
 }
 
 /** Всплывающее уведомление в стиле BX.UI.Notification. */
+/** Умолчания всех тостов, и приложения, и самого кита: position, duration, closable, dedupe. Опции вызова важнее. */
+export type ToastDefaults = Pick<ToastOptions, 'position' | 'duration' | 'closable' | 'dedupe'>;
+let toastDefaults: ToastDefaults = {};
+/** Задать умолчания: `setToastDefaults({ position: 'top-right' })`; то же — `window.B24UI_CONFIG = { toast: { position: 'top-right' } }` до подключения кита (читается при каждом вызове). */
+export function setToastDefaults(defaults: ToastDefaults): void { toastDefaults = { ...defaults }; }
+const configDefaults = (): ToastDefaults => (window as unknown as { B24UI_CONFIG?: { toast?: ToastDefaults } }).B24UI_CONFIG?.toast ?? {};
+
 export function toast(message: string, options: ToastOptions = {}): ToastHandle {
+  options = { ...configDefaults(), ...toastDefaults, ...Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)) };
   const { type = 'default', duration = 4000, action, position = 'bottom-left', closable = true, dedupe = true, key, onClose, onClick, closeOnClick, sticky } = options;
   const dedupeKey = key != null ? `key:${key}` : `${type}:${message}`;
   const existing = dedupe ? Array.from(getStack(position).children).find((t) => (t as HTMLElement).dataset.key === dedupeKey && !(t as HTMLElement).dataset.closing) as (HTMLElement & { b24Bump?: (text?: string) => ToastHandle }) | undefined : undefined;

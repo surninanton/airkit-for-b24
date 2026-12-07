@@ -97,8 +97,7 @@ html.b24-has-im-bar .b24-callcard--floating.is-top-right { right: calc(var(--b24
 .b24-callcard--floating.is-top-left { right: auto; left: 16px; }
 /* карточка звонка выше тостов: sticky-тост не закрывает «Ответить»; тосты top-right уходят левее карточки, на узком экране — вниз */
 .b24-callcard--floating { z-index: calc(var(--b24-z-toast, 100000) + 1); }
-body:has(.b24-callcard--floating.is-top-right:not(.is-minimized):not(.is-moved)) .b24-toast-stack--top-right { right: 352px; }
-html.b24-has-im-bar body:has(.b24-callcard--floating.is-top-right:not(.is-minimized):not(.is-moved)) .b24-toast-stack--top-right { right: calc(var(--b24-im-bar-width, 64px) + 12px + 320px + 12px); }
+/* сдвиг считает createCallCard по реальному месту карточки: --b24-toast-shift на <html> (в т.ч. перетащенная карточка и панель IM) */
 @media (max-width: 768px) {
   body:has(.b24-callcard--floating:not(.is-minimized)) .b24-toast-stack--top-right { top: auto; bottom: 16px; right: 16px; }
 }
