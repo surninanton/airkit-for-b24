@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Выдача заказов — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1500px">
+    <div id="header"></div>
+    <div id="desk"></div>
+    <section class="b24-stack" style="margin-top:20px">
+      <h2 class="b24-h3" style="color:#fff">Экран очереди для клиентов <span class="b24-text-sm" style="opacity:.7;font-weight:400">— createQueueBoard: на стену или второй монитор; прогресс растёт, когда на кухне отмечают позиции</span></h2>
+      <div id="queue"></div>
+      <div class="b24-row" style="margin-top:8px">
+        <button type="button" class="b24-btn b24-btn--glass b24-btn--sm" id="cook">Кухня: отметить позицию</button>
+        <button type="button" class="b24-btn b24-btn--glass b24-btn--sm" id="add">Новый заказ на кухню</button>
+      </div>
+    </section>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  B24UI.createPageHeader(document.getElementById('header'), {
+    menu: [{ label: 'Выдача', href: '#', active: true }, { label: 'История выдачи', href: '#' }],
+    title: 'Выдача · самовывоз',
+  });
+
+  const ago = (m) => Date.now() - m * 60000;
+  const items = (n, doneN, names) => names.map((name, i) => ({ name, qty: i === 0 ? 1 : 2, done: i < doneN }));
+  let orders = [
+    { id: 'o19', no: 19, name: 'Венер Закриев', phone: '+79273232401', brand: 'ПиР', total: 1075, pay: 'Картой', paid: true, fiscal: true, readyAt: ago(39), items: items(3, 3, ['Сет «Бора Бора»', 'Ролл с мидиями', 'Соус соевый']) },
+    { id: 'o22', no: 22, name: 'Ильдар Сафин', phone: '+79051234567', brand: 'MB', total: 640, pay: 'Наличными', paid: false, readyAt: ago(12), items: items(2, 2, ['Пицца Маргарита 30 см', 'Сок яблочный']), note: 'Сдача с 1000 ₽' },
+    { id: 'o17', no: 17, name: 'Анна Тимофеева', phone: '+79174647196', brand: 'ПиР', total: 920, pay: 'Картой', paid: true, fiscal: true, readyAt: ago(58), items: items(2, 2, ['Роллы микс', 'Суп том-ям']), note: 'Клиент не ответил на звонок' },
+    { id: 'o21', no: 21, name: 'Эльмира Хасанова', phone: '+79174647196', brand: 'MB', total: 1055, pay: 'Картой', paid: true, readyAt: ago(33), items: items(2, 2, ['Пицца Пепперони', 'Картофель фри']) },
+    { id: 'o24', no: 24, name: 'Марат Гилязов', phone: '+79871112233', brand: 'ПиР', total: 1450, pay: 'Картой', paid: true, eta: 6, items: items(4, 2, ['Сет «Самурай»', 'Ролл Филадельфия', 'Ролл Калифорния', 'Имбирь']) },
+    { id: 'o25', no: 25, name: 'Лейла Нуриева', phone: '+79870001122', brand: 'ПиР', total: 780, pay: 'Наличными', paid: false, eta: 11, items: items(3, 1, ['Пицца Четыре сыра', 'Чебурек', 'Морс']) },
+  ];
+  const split = () => ({
+    cooking: orders.filter((o) => !B24UI.pickupReady(o)),
+    ready: orders.filter((o) => B24UI.pickupReady(o)).sort((a, b) => +new Date(b.readyAt ?? 0) - +new Date(a.readyAt ?? 0)),
+  });
+  const queue = B24UI.createQueueBoard(document.getElementById('queue'), { ...split(), pageSize: 4, sound: false, showMinutes: false });
+  const desk = B24UI.createPickupDesk(document.getElementById('desk'), {
+    orders,
+    onCall: (o) => B24UI.toast(`Звонок: ${o.name}`),
+    onNotFound: (q) => B24UI.toast(`Заказ «${q}» не найден`, { type: 'warning' }),
+    onIssue: (o, { print }) => {
+      orders = orders.filter((x) => x.id !== o.id);
+      B24UI.toast(`№${o.no} выдан${print ? ', чек отправлен на печать' : ''}`, { type: 'success' });
+      queue.setOrders(split());
+    },
+  });
+  window.demoPickup = { desk, queue, get orders() { return orders; } };
+  const sync = () => { desk.setOrders(orders.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i })) }))); queue.setOrders(split()); };
+  // кухня отмечает приготовленные позиции: прогресс растёт и на выдаче, и на экране очереди
+  document.getElementById('cook').addEventListener('click', () => {
+    const o = orders.find((x) => !B24UI.pickupReady(x)); if (!o) return;
+    const it = o.items.find((i) => !i.done); if (it) it.done = true;
+    if (B24UI.pickupReady(o)) o.readyAt = Date.now();
+    sync();
+  });
+  let seq = 30;
+  document.getElementById('add').addEventListener('click', () => {
+    orders.push({ id: `o${seq}`, no: seq, name: ['Динара Саитова', 'Руслан Фаттахов', 'Алия Нигматова'][seq % 3], phone: '+79990000000', brand: 'ПиР', total: 900, pay: 'Картой', paid: true, eta: 15, items: items(3, 0, ['Пицца', 'Ролл', 'Напиток']) });
+    seq++; sync();
+  });
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>

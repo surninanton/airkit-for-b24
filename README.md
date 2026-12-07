@@ -736,6 +736,10 @@ bar.setActions([{ id: 'phone', icon: 'phone', label: 'Телефон', variant: 
 - **Подсветка по адресу**: `setShellActive(url)` ставит `aria-current="page"` на пункт сайдбара и меню раздела, который ведёт на url (точное совпадение, затем самый длинный общий путь; нет подходящего — подсветка не меняется). `watchShellActive()` делает это сам при `popstate`, `hashchange`, `history.pushState / replaceState`.
 - **Меню на лету**: `setSidebar(nav, [{ title, items: [{ label, href, icon, counter, active }] }])`, `setTopNav(nav, items)` (пункты меню раздела пересобираются, «Ещё ▾» пересчитывается сама), `setNavCounter(url | подпись, n)` — счётчик на пункте («Пропущенные 3»).
 
+## Выдача заказов (самовывоз)
+
+`createPickupDesk(el, { orders, onIssue, onCall, requireChecklist? })` — рабочее место выдачи: поиск (№, 4+ цифры телефона, имя), очередь, карточка с проверкой состава и две кнопки: «Напечатать ФЧ и выдать» (`onIssue(order, { print: true })`) и «Выдать». `createQueueBoard(el, { cooking, ready, sound?, showMinutes?, pageSize? })` — экран очереди для клиентов. Заказ: `{ id, no, name, phone, brand, total, pay, paid, fiscal, readyAt, eta, items: [{ name, qty, done }] }`; `done` — позиция приготовлена (прогресс), `packed` — проверена при выдаче. Пример: `demo/pickup.html`.
+
 ## Панель счётчиков
 
 Как «0 Входящие · 0 Запланированные · 9 Ещё» справа от «Канбан | Список»: плашка в стиле `b24-tabs--glass`, в кнопках — число и подпись. Нулевой счётчик серый и неактивный.
