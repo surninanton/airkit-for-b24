@@ -1,4 +1,4 @@
-export { toast, setToastDefaults, TOAST_LIMIT, type ToastDefaults, type ToastOptions, type ToastHandle, type ToastType, type ToastCloseReason } from './toast';
+export { toast, setToastDefaults, setToastInterceptor, trackToastAvoid, type ToastInterceptor, TOAST_LIMIT, type ToastDefaults, type ToastOptions, type ToastHandle, type ToastType, type ToastCloseReason } from './toast';
 export { modal, confirm, alert, prompt, type PromptOptions, type ModalOptions, type ModalHandle, type ModalButton } from './modal';
 export { openSidePanel, closeAllSidePanels, type SidePanelOptions, type SidePanelHandle } from './sidepanel';
 export { dropdown, type DropdownOptions, type DropdownHandle } from './dropdown';

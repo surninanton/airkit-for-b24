@@ -15,6 +15,7 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { showFloat, type FloatHandle } from './float';
 import { storageGet, storageSet } from './storage';
+import { trackToastAvoid } from './toast';
 
 /* ── Номера ──────────────────────────────────────────────── */
 
@@ -644,22 +645,7 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
   if (options.minimized) setMinimized(true);
 
   // тосты top-right уходят левее плавающей карточки там, где она реально стоит (угол, перетащенная, с панелью IM): --b24-toast-shift на <html>
-  let offShift = () => {};
-  if (floating) {
-    const html = document.documentElement;
-    const shift = () => {
-      const r = root.getBoundingClientRect();
-      const on = root.isConnected && !minimized && innerWidth > 768 && r.width > 0 && r.right > innerWidth / 2 && r.top < innerHeight / 2;
-      if (on) html.style.setProperty('--b24-toast-shift', `${Math.max(20, Math.round(innerWidth - r.left + 12))}px`); else html.style.removeProperty('--b24-toast-shift');
-    };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(shift) : null;
-    ro?.observe(root);
-    const mo = new MutationObserver(shift);
-    mo.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
-    window.addEventListener('resize', shift);
-    requestAnimationFrame(shift);
-    offShift = () => { ro?.disconnect(); mo.disconnect(); window.removeEventListener('resize', shift); html.style.removeProperty('--b24-toast-shift'); };
-  }
+  const offShift = floating ? trackToastAvoid(root, () => !minimized) : () => {};
 
   const handle: CallCardHandle = {
     element: root,
