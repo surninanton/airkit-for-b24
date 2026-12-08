@@ -59,14 +59,64 @@ function getStack(position: string): HTMLElement {
 
 /** Всплывающее уведомление в стиле BX.UI.Notification. */
 /** Умолчания всех тостов, и приложения, и самого кита: position, duration, closable, dedupe. Опции вызова важнее. */
-export type ToastDefaults = Pick<ToastOptions, 'position' | 'duration' | 'closable' | 'dedupe'>;
+export type ToastDefaults = Pick<ToastOptions, 'position' | 'duration' | 'closable' | 'dedupe'> & {
+  /** все тосты — в одном углу `position` (по умолчанию bottom-left), опция `position` у вызова игнорируется: одна стопка вместо двух */
+  lockPosition?: boolean;
+};
 let toastDefaults: ToastDefaults = {};
+
+/** Перехватчик всех тостов — и приложения, и самого кита (подмена `B24UI.toast` их не видит). Вернуть изменённые опции, `false` — не показывать, ничего — как есть. */
+export type ToastInterceptor = (message: string, options: ToastOptions) => ToastOptions | false | void;
+let interceptor: ToastInterceptor | null = null;
+/** Хук вместо подмены `B24UI.toast`: `setToastInterceptor((msg, o) => ({ ...o, position: 'top-right' }))`; `null` снимает. */
+export function setToastInterceptor(fn: ToastInterceptor | null): void { interceptor = fn; }
+
+/** Плавающие элементы у правого края (карточка звонка, панель IM, свои панели): тосты top-right уходят левее них —
+ *  `--b24-toast-shift` на <html> = самый широкий занятый отступ. `when` — когда элемент считать занимающим место. Вернуть функцию снятия. */
+const avoids = new Set<{ el: HTMLElement; when?: () => boolean }>();
+function applyToastShift(): void {
+  let shift = 0;
+  if (innerWidth > 768) {
+    for (const a of avoids) {
+      const r = a.el.getBoundingClientRect();
+      if (a.el.isConnected && r.width > 0 && (a.when?.() ?? true) && r.right > innerWidth / 2 && r.top < innerHeight / 2) shift = Math.max(shift, Math.round(innerWidth - r.left + 12));
+    }
+  }
+  const root = document.documentElement;
+  if (shift) root.style.setProperty('--b24-toast-shift', `${Math.max(20, shift)}px`); else root.style.removeProperty('--b24-toast-shift');
+}
+export function trackToastAvoid(el: HTMLElement, when?: () => boolean): () => void {
+  const entry = { el, when };
+  avoids.add(entry);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(applyToastShift) : null;
+  ro?.observe(el);
+  const mo = new MutationObserver(applyToastShift);
+  mo.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  if (avoids.size === 1) window.addEventListener('resize', applyToastShift);
+  applyToastShift();
+  requestAnimationFrame(applyToastShift);
+  return () => {
+    ro?.disconnect(); mo.disconnect();
+    avoids.delete(entry);
+    if (!avoids.size) window.removeEventListener('resize', applyToastShift);
+    applyToastShift();
+  };
+}
 /** Задать умолчания: `setToastDefaults({ position: 'top-right' })`; то же — `window.B24UI_CONFIG = { toast: { position: 'top-right' } }` до подключения кита (читается при каждом вызове). */
 export function setToastDefaults(defaults: ToastDefaults): void { toastDefaults = { ...defaults }; }
 const configDefaults = (): ToastDefaults => (window as unknown as { B24UI_CONFIG?: { toast?: ToastDefaults } }).B24UI_CONFIG?.toast ?? {};
 
 export function toast(message: string, options: ToastOptions = {}): ToastHandle {
-  options = { ...configDefaults(), ...toastDefaults, ...Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)) };
+  const base = { ...configDefaults(), ...toastDefaults };
+  options = { ...base, ...Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)) };
+  if (base.lockPosition) options.position = base.position ?? 'bottom-left';
+  if (interceptor) {
+    let res: ToastOptions | false | void = undefined;
+    try { res = interceptor(message, options); } catch (e) { console.error(e); }
+    if (res === false) return { close: async () => {} };
+    if (res) options = { ...options, ...res };
+    if (base.lockPosition) options.position = base.position ?? 'bottom-left';
+  }
   const { type = 'default', duration = 4000, action, position = 'bottom-left', closable = true, dedupe = true, key, onClose, onClick, closeOnClick, sticky } = options;
   const dedupeKey = key != null ? `key:${key}` : `${type}:${message}`;
   const existing = dedupe ? Array.from(getStack(position).children).find((t) => (t as HTMLElement).dataset.key === dedupeKey && !(t as HTMLElement).dataset.closing) as (HTMLElement & { b24Bump?: (text?: string) => ToastHandle }) | undefined : undefined;

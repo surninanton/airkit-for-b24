@@ -634,6 +634,17 @@ React: `<MemberList items title onSelect compact selected />`; `pickUser` — т
 
 Умолчания для всех тостов (и вызовов самого кита): `B24UI.setToastDefaults({ position: 'top-right' })` или `window.B24UI_CONFIG = { toast: { position: 'top-right' } }`; опции вызова важнее.
 
+Один угол и обход плавающих элементов:
+
+```js
+B24UI.setToastDefaults({ position: 'top-right', lockPosition: true });   // все тосты — в одной стопке, position у вызова игнорируется
+const off = B24UI.trackToastAvoid(myPanel);   // своя плавающая панель у правого края: тосты top-right уходят левее неё; off() — снять
+// карточка звонка и панель IM (createMessengerBar) уже зарегистрированы сами
+B24UI.setToastInterceptor((message, o) => (message === 'шум' ? false : { ...o, duration: 6000 }));   // хук на все тосты, в том числе кита; null — снять
+```
+
+Подменять `B24UI.toast` не нужно, но можно: в `b24ui.js` это обычный объект. Подмена не видит вызовы внутри кита — для них `setToastInterceptor`.
+
 `toast(text, { onClick, closeOnClick, sticky, action: { label, icon } })`: `onClick(e)` — клик по тексту и иконке (рука, role=button, Enter/пробел), тост остаётся, пока не вернули `true` или не задан `closeOnClick`; `sticky: true` — не вытесняется стопкой; `action.icon` — иконка у кнопки действия. Пуш, закрываемый только кнопкой: `{ closable: false, duration: 0, sticky: true, onClick: openOrder, action: { label: 'Позвонить', icon: 'phone', onClick: call } }`.
 
 `toast(text, { onClose, key })`: `onClose(reason)` вызывается один раз, `reason` — `'user'` (крестик), `'action'` (кнопка действия), `'timeout'`, `'limit'` (вытеснен, когда в стопке больше `TOAST_LIMIT`), `'api'` (`handle.close()`). Постоянное уведомление (`duration: 0`) запоминает «закрыто пользователем» по `reason === 'user'`. `key` — ключ дедупликации: тост с тем же ключом не плодится, а обновляет текст и счётчик ×N (без `key` — по типу и тексту).

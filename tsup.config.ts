@@ -23,5 +23,7 @@ export default defineConfig([
     outDir: 'dist',
     outExtension: () => ({ js: '.js' }),
     banner,
+    // пространство имён из бандла — только геттеры: копия с обычными полями, чтобы приложение могло подменить B24UI.toast
+    footer: { js: 'B24UI=Object.assign({},B24UI);' },
   },
 ]);

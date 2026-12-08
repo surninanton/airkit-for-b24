@@ -10,6 +10,7 @@ import { avatarHtml } from './avatar';
 import { openContextMenu } from './context-menu';
 import { h, html } from './dom';
 import { t } from './i18n';
+import { trackToastAvoid } from './toast';
 import {
   createChatComposer, createChatFeed,
   type ChatComposerHandle, type ChatComposerOptions, type ChatFeedHandle, type ChatFeedOptions,
@@ -113,6 +114,7 @@ export function createMessengerBar(options: MessengerBarOptions): MessengerBarHa
   root.append(top, list, bottom);
   (options.host ?? document.body).append(root);
   document.documentElement.classList.add('b24-has-im-bar');
+  const offToastAvoid = trackToastAvoid(root);
 
   const counterEl = (n?: number) => (n ? h('span', { class: 'b24-counter b24-im-bar__counter' }, fmtCount(n)) : '');
   const typingText = (it: MessengerBarItem) => (typeof it.typing === 'string' ? it.typing : t('печатает…'));
@@ -220,6 +222,7 @@ export function createMessengerBar(options: MessengerBarOptions): MessengerBarHa
     setAllCounter(n) { allCounter = n; renderTop(); },
     destroy() {
       hideTip();
+      offToastAvoid();
       root.remove();
       if (!document.querySelector('.b24-im-bar')) document.documentElement.classList.remove('b24-has-im-bar');
     },

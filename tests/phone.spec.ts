@@ -780,3 +780,74 @@ test('toast: умолчания позиции — setToastDefaults и B24UI_CON
   await expect(page.locator('.b24-toast-stack--top-right .b24-toast', { hasText: 'Из конфига' })).toHaveCount(1);
   await expect(page.locator('.b24-toast-stack:not(.b24-toast-stack--top-right) .b24-toast', { hasText: 'Снизу' })).toHaveCount(1);
 });
+
+test('toast: 4 sticky-пуша + входящий звонок + панель IM — кнопка «Ответить» доступна, тосты левее', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.createMessengerBar({ items: [{ id: 'a', name: 'Анна' }], onSelect: () => {} });
+    (window as any).__ans = 0;
+    B.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => { (window as any).__ans++; } });
+    for (let i = 0; i < 5; i++) B.toast(`Заказ №${i} готов`, { position: 'top-right', duration: 0, closable: false, sticky: true, key: `q${i}` });
+  });
+  const btn = page.locator('.b24-callcard--floating .b24-callcard__answer');
+  const box = (await btn.boundingBox())!;
+  expect(await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement)?.closest('.b24-callcard__answer') !== null, { x: box.x + box.width / 2, y: box.y + box.height / 2 })).toBe(true);
+  if ((page.viewportSize()?.width ?? 0) > 768) {
+    const card = (await page.locator('.b24-callcard--floating').boundingBox())!;
+    const st = (await page.locator('.b24-toast-stack--top-right').boundingBox())!;
+    expect(st.x + st.width).toBeLessThanOrEqual(card.x);
+  }
+  await btn.click();
+  expect(await page.evaluate(() => (window as any).__ans)).toBe(1);
+});
+
+test('toast: без карточки тосты top-right уходят левее панели IM; trackToastAvoid для своих панелей', async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 768, 'на узком экране стопка идёт по своим правилам');
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.createMessengerBar({ items: [{ id: 'a', name: 'Анна' }], onSelect: () => {} });
+    B.toast('Привет', { position: 'top-right', duration: 0 });
+    const own = document.createElement('div');
+    own.id = 'own'; own.style.cssText = 'position:fixed;top:10px;right:100px;width:300px;height:100px';
+    document.body.append(own);
+    (window as any).__off = B.trackToastAvoid(own);
+  });
+  const bar = (await page.locator('.b24-im-bar').first().boundingBox())!;
+  const own = (await page.locator('#own').boundingBox())!;
+  await expect.poll(async () => { const st = (await page.locator('.b24-toast-stack--top-right').boundingBox())!; return st.x + st.width <= Math.min(bar.x, own.x); }).toBe(true);
+  await page.evaluate(() => (window as any).__off());
+  await expect.poll(async () => { const st = (await page.locator('.b24-toast-stack--top-right').boundingBox())!; return st.x + st.width <= bar.x && st.x + st.width > own.x; }).toBe(true);
+});
+
+test('toast: lockPosition — одна стопка, setToastInterceptor видит все тосты, B24UI.toast можно подменить', async ({ page }) => {
+  await open(page, '/phone.html');
+  const r = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const seen: string[] = [];
+    B.setToastInterceptor((m: string) => { seen.push(m); if (m === 'тихо') return false; });
+    B.setToastDefaults({ position: 'top-right', lockPosition: true });
+    B.toast('Раз', { duration: 0 });
+    B.toast('Два', { duration: 0, position: 'bottom-left' });
+    B.toast('тихо', { duration: 0 });
+    let swapped = true;
+    try { const orig = B.toast; B.toast = (m: string, o?: unknown) => orig(m, o); } catch { swapped = false; }
+    B.setToastInterceptor(null); B.setToastDefaults({});
+    return { seen, swapped, stacks: document.querySelectorAll('.b24-toast-stack').length, tr: document.querySelectorAll('.b24-toast-stack--top-right .b24-toast').length };
+  });
+  expect(r.seen).toEqual(['Раз', 'Два', 'тихо']);
+  expect(r.tr).toBe(2);
+  expect(r.stacks).toBe(1);
+});
+
+test('B24UI из b24ui.js — обычный объект: toast можно подменить без TypeError', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.addScriptTag({ path: 'dist/b24ui.js' });
+  const ok = await page.evaluate(() => {
+    'use strict';
+    const B = (window as any).B24UI;
+    try { const orig = B.toast; B.toast = (m: string, o?: unknown) => orig(m, o); return typeof B.toast === 'function' && !!B.setToastInterceptor; } catch { return false; }
+  });
+  expect(ok).toBe(true);
+});
