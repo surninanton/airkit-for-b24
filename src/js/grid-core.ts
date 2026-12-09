@@ -409,3 +409,48 @@ export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): (
     line.remove();
   };
 }
+
+/**
+ * Шапка таблицы видна при прокрутке СТРАНИЦЫ. `.b24-table-wrap` — контейнер прокрутки (из-за горизонтального скролла),
+ * поэтому `position: sticky` у th липнет только к нему. Пока у обёртки нет собственной вертикальной прокрутки
+ * (нет max-height), шапка сдвигается на `--b24-head-shift` — на сколько обёртка ушла выше `top`. Горизонтальная прокрутка сохраняется.
+ * `top` — отступ сверху (px или функция), например высота закреплённой шапки приложения; по умолчанию CSS-переменная `--b24-sticky-top` на <html>, иначе низ закреплённой `.b24-shell__header`.
+ */
+export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top?: number | (() => number)): () => void {
+  let raf = 0;
+  const topPx = () => {
+    if (typeof top === 'number') return top;
+    if (typeof top === 'function') return top();
+    const css = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--b24-sticky-top'));
+    if (css) return css;
+    // закреплённая шапка оболочки (.b24-shell__header) — шапка таблицы встаёт под ней
+    const bar = document.querySelector<HTMLElement>('.b24-shell__header');
+    if (bar && /sticky|fixed/.test(getComputedStyle(bar).position)) return Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+    return 0;
+  };
+  const apply = () => {
+    raf = 0;
+    const head = table.tHead;
+    if (!head || !wrap.isConnected) return;
+    const ownScroll = wrap.scrollHeight > wrap.clientHeight + 1;
+    const wrapTop = wrap.getBoundingClientRect().top;
+    const limit = table.offsetHeight - head.offsetHeight - 1;
+    const shift = ownScroll ? 0 : Math.max(0, Math.min(Math.round(topPx() - wrapTop), limit));
+    wrap.style.setProperty('--b24-head-shift', `${shift}px`);
+    wrap.classList.toggle('is-head-float', shift > 0);
+  };
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+  window.addEventListener('scroll', schedule, { passive: true, capture: true });
+  window.addEventListener('resize', schedule);
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
+  ro?.observe(table);
+  schedule();
+  return () => {
+    if (raf) cancelAnimationFrame(raf);
+    window.removeEventListener('scroll', schedule, { capture: true } as EventListenerOptions);
+    window.removeEventListener('resize', schedule);
+    ro?.disconnect();
+    wrap.style.removeProperty('--b24-head-shift');
+    wrap.classList.remove('is-head-float');
+  };
+}

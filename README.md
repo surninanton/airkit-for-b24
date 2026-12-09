@@ -293,6 +293,20 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, onChange, o
   groupActions={[{ id: 'delete', label: 'Удалить', variant: 'tinted-danger', confirm: 'Удалить ({n})?', onClick: (ids) => remove(ids) }]} />
 ```
 
+**Панель отмеченных и массовое редактирование (React, как в Б24).** Шапка таблицы видна при прокрутке страницы (`stickyTop` — отступ под закреплённой шапкой приложения), панель с отмеченными прилипает к низу окна:
+
+```tsx
+<DataTable … selectable total={140} groupScope                    // «Отмечено: 3 из 140», чекбокс «Для всех»
+  groupActions={[
+    { id: 'delete', label: 'Удалить', icon: 'trash', variant: 'tinted-danger', confirm: 'Удалить ({n})?', onClick: (ids, { scope }) => remove(scope === 'filter' ? 'all' : ids) },
+    { id: 'export', label: 'Выгрузить', menu: true, onClick: (ids, { scope }) => exportRows(ids, scope) },   // в выпадающий список «— Действия —»
+  ]}
+  onRowsEdit={async (changes) => {            // «Редактировать»: все видимые editable-столбцы отмеченных строк — поля; Enter — сохранить, Esc — отмена
+    const res = await api.bulkUpdate(changes.map((c) => ({ id: c.key, ...c.values })));
+    return res.errors;                         // { [rowKey]: { [columnKey]: 'текст под полем' } } или ничего
+  }} />
+```
+
 #### Открытие записи кликом по строке
 
 Как в списках Битрикс24: клик по строке открывает запись.

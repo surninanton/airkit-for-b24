@@ -124,11 +124,15 @@ body.b24-col-resizing, body.b24-col-resizing * { cursor: col-resize !important; 
   padding: 10px 14px;
   background: var(--b24-bg-surface);
   border-top: 1px solid var(--b24-divider-accent);
+  border-radius: 0 0 var(--b24-radius-md) var(--b24-radius-md);
   box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.06);
   animation: b24-toast-in var(--b24-duration) var(--b24-ease);
 }
 .b24-grid-actions__count { margin-right: 8px; font-size: var(--b24-font-size-sm); font-weight: var(--b24-font-weight-semibold); color: var(--b24-text-secondary); }
 .b24-grid-actions__clear { margin-left: auto; }
+.b24-grid-actions__error { font-size: var(--b24-font-size-sm); color: var(--b24-color-danger); }
+/* панель прилипает к низу окна (она вне обёртки таблицы) и стыкуется с ней в одну карточку */
+.b24-table-wrap:has(+ .b24-grid-actions) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 
 /* ── Подвал грида: отмеченные, всего, действия, страницы ──
  * Прилипает к низу окна, пока таблица на экране. Во фрейме портала (b24-in-frame) у документа нет своего

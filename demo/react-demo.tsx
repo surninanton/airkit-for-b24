@@ -238,8 +238,19 @@ function DealsPage() {
               { type: 'divider' },
               { label: 'Удалить', icon: 'trash', danger: true, onClick: () => { setDeals((l) => l.filter((x) => x.id !== d.id)); toast('Сделка удалена', { type: 'success' }); } },
             ]}
+            groupScope
+            total={filtered.length}
+            onRowsEdit={async (changes) => {
+              await new Promise((r) => setTimeout(r, 400));
+              const errors: Record<string, Record<string, string>> = {};
+              for (const ch of changes) if (ch.values.sum && Number(ch.values.sum.replace(/\s/g, '').replace(',', '.')) > 10_000_000) errors[String(ch.key)] = { sum: 'Больше 10 000 000 ₽ — нужно согласование' };
+              const ok = changes.filter((ch) => !errors[String(ch.key)]);
+              setDeals((l) => l.map((x) => { const ch = ok.find((c) => c.key === x.id); return ch ? { ...x, ...(ch.values.sum ? { sum: Number(ch.values.sum.replace(/\s/g, '').replace(',', '.')) } : {}), ...(ch.values.owner ? { owner: ch.values.owner } : {}) } : x; }));
+              if (ok.length) toast(`Сохранено строк: ${ok.length}`, { type: 'success' });
+              return errors;
+            }}
             groupActions={[
-              { id: 'export', label: 'Выгрузить', icon: 'download', onClick: (ids) => toast(`Выгружено: ${ids.length}`) },
+              { id: 'export', label: 'Выгрузить', icon: 'download', menu: true, onClick: (ids, ctx) => toast(ctx.scope === 'filter' ? 'Выгружено: все по фильтру' : `Выгружено: ${ids.length}`) },
               { id: 'delete', label: 'Удалить', icon: 'trash', variant: 'tinted-danger', confirm: 'Удалить отмеченные сделки ({n})?', onClick: (ids) => {
                 setDeals((list) => list.filter((d) => !ids.includes(d.id)));
                 setSelected([]);

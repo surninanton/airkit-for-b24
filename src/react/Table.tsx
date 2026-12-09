@@ -7,7 +7,7 @@ import { Dropdown, type MenuEntry } from './Overlay';
 import { cx } from './utils';
 import type { IconName } from '../icons';
 import {
-  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, layoutWidths, loadGridState, measureColumn, normalizeGridState,
+  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, enableStickyHead, layoutWidths, loadGridState, measureColumn, normalizeGridState,
   reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
 } from '../js/grid-core';
 import { formatDate, parseDate } from '../js/date';
@@ -48,10 +48,25 @@ export interface GroupAction<K> {
   label: string;
   variant?: 'primary' | 'secondary' | 'danger' | 'tinted' | 'tinted-danger' | 'plain';
   icon?: IconName;
-  /** текст подтверждения; {n} — количество отмеченных */
+  /** текст подтверждения; {n} — количество отмеченных (при «Для всех» — total), {total} — всего */
   confirm?: string;
-  onClick: (keys: K[]) => void;
+  /** когда показывать: есть отмеченные (по умолчанию), ничего не отмечено («по фильтру») или всегда */
+  when?: 'selected' | 'none' | 'always';
+  /** убрать в выпадающий список «— Действия —», а не выводить кнопкой */
+  menu?: boolean;
+  /** выключить (например, фильтр не задан); функция пересчитывается при каждой отрисовке */
+  disabled?: boolean | ((ctx: { selected: number }) => boolean);
+  /** подсказка у кнопки — особенно у выключенной */
+  hint?: string;
+  /** keys — отмеченные; при scope 'filter' (нет отметок или включено «Для всех») — пустой массив */
+  onClick: (keys: K[], ctx: GroupActionContext) => void;
 }
+export interface GroupActionContext { scope: 'selected' | 'filter' }
+
+/** Одна изменённая строка при массовом редактировании: key — rowKey, values — только изменённые столбцы */
+export interface RowsEditChange<T> { row: T; key: string | number; values: Record<string, string> }
+/** Ошибки по строкам и полям: { [rowKey]: { [columnKey]: 'текст' } } — такие строки остаются в режиме правки */
+export type RowsEditErrors = Record<string, Record<string, string>>;
 
 export interface DataTableProps<T> {
   columns: Column<T>[];
@@ -84,8 +99,22 @@ export interface DataTableProps<T> {
   columnSettings?: boolean;
   /** меню ☰ у строки */
   rowActions?: (row: T) => MenuEntry[];
-  /** панель действий с отмеченными строками */
+  /** панель действий с отмеченными строками (внизу окна, пока таблица на экране) */
   groupActions?: Array<GroupAction<string | number>>;
+  /** чекбокс «Для всех» на панели: действие применяется ко всем записям по фильтру (scope 'filter', keys — пустой массив) */
+  groupScope?: boolean | { label?: string };
+  /** всего записей по фильтру (серверная пагинация): «Отмечено: 3 из 140», {n} подтверждения при «Для всех» */
+  total?: number;
+  /**
+   * Массовое редактирование: на панели появляется «Редактировать». Все видимые столбцы с `editable` у отмеченных строк
+   * становятся полями; «Сохранить» (Enter) / «Отмена» (Esc). Вернуть ошибки по строкам и полям — они покажутся под полями,
+   * остальные строки выйдут из правки. Бросить ошибку — текст на панели, всё остаётся в правке.
+   */
+  onRowsEdit?: (changes: Array<RowsEditChange<T>>) => void | RowsEditErrors | Promise<void | RowsEditErrors>;
+  /** шапка не уезжает при прокрутке страницы (по умолчанию да); false — только внутри таблицы с max-height */
+  stickyHead?: boolean;
+  /** отступ шапки сверху, px (закреплённая шапка приложения); по умолчанию --b24-sticky-top на <html> */
+  stickyTop?: number | (() => number);
   onGridStateChange?: (state: GridState) => void;
   /** сохранение значения ячейки; бросить ошибку — текст покажется под полем, редактор останется открытым */
   onCellEdit?: (row: T, key: string, value: string) => void | Promise<void>;
@@ -101,7 +130,7 @@ export interface DataTableProps<T> {
 export function DataTable<T>({
   columns, rows, rowKey, selectable, selected = [], onSelectionChange,
   sort: sortProp, onSortChange, onRowClick, loading, empty, footer, compact, striped, maxHeight, className,
-  stateKey, initialGridState, resizable, reorderable, columnSettings, rowActions, groupActions, onGridStateChange, onCellEdit,
+  stateKey, initialGridState, resizable, reorderable, columnSettings, rowActions, groupActions, groupScope, total, onRowsEdit, stickyHead = true, stickyTop, onGridStateChange, onCellEdit,
   rowTone, renderExpanded, expanded: expandedProp, onExpandedChange,
 }: DataTableProps<T>) {
   const [innerExpanded, setInnerExpanded] = useState<Array<string | number>>([]);
@@ -152,6 +181,12 @@ export function DataTable<T>({
     if (!resizable || !tableRef.current || !wrapRef.current) return;
     return enableColumnGuide(tableRef.current, wrapRef.current);
   }, [resizable]);
+
+  /* ── шапка при прокрутке страницы ── */
+  useEffect(() => {
+    if (!stickyHead || !tableRef.current || !wrapRef.current) return;
+    return enableStickyHead(wrapRef.current, tableRef.current, stickyTop);
+  }, [stickyHead, stickyTop]);
 
   /* ── перетаскивание столбцов ── */
   useEffect(() => {
@@ -212,13 +247,18 @@ export function DataTable<T>({
     return () => el.removeEventListener('scroll', onScroll);
   }, []);
 
+  /* ── массовое редактирование отмеченных строк ── */
+  type BulkState = { keys: Array<string | number>; drafts: Record<string, Record<string, string>>; errors: RowsEditErrors; saving: boolean; message?: string };
+  const [bulk, setBulk] = useState<BulkState | null>(null);
+  const [scopeAll, setScopeAll] = useState(false);
+
   /* ── редактирование в ячейке ── */
   type EditState = { rowKey: string | number; colKey: string; draft: string; original: string; saving: boolean; error?: string };
   const [edit, setEdit] = useState<EditState | null>(null);
   const editCb = useRef(onCellEdit);
   editCb.current = onCellEdit;
   const originalOf = (row: T, c: Column<T>) => c.editable?.value?.(row) ?? String((row as Record<string, unknown>)[c.key] ?? '');
-  const canEdit = (c: Column<T>) => !!c.editable && !!onCellEdit;
+  const canEdit = (c: Column<T>) => !!c.editable && !!onCellEdit && !bulk;
   const startEdit = (row: T, c: Column<T>) => {
     if (!canEdit(c)) return;
     const original = originalOf(row, c);
@@ -306,9 +346,83 @@ export function DataTable<T>({
   const selectedSet = new Set(selected);
   const allChecked = keys.length > 0 && keys.every((k) => selectedSet.has(k));
   const someChecked = !allChecked && keys.some((k) => selectedSet.has(k));
-  const toggleAll = () => onSelectionChange?.(allChecked ? [] : keys);
+  const toggleAll = () => { if (!bulk) onSelectionChange?.(allChecked ? [] : keys); };
   const toggleOne = (k: string | number) =>
-    onSelectionChange?.(selectedSet.has(k) ? selected.filter((x) => x !== k) : [...selected, k]);
+    !bulk && onSelectionChange?.(selectedSet.has(k) ? selected.filter((x) => x !== k) : [...selected, k]);
+
+  useEffect(() => { if (!selected.length) setScopeAll(false); }, [selected.length]);
+  const bulkCols = visible.filter((c) => !!c.editable);
+  const canBulk = !!onRowsEdit && bulkCols.length > 0;
+  const bulkKeys = bulk ? new Set(bulk.keys) : null;
+  const startBulk = () => {
+    const rowsSel = sorted.filter((r) => selectedSet.has(rowKey(r)));
+    if (!rowsSel.length) return;
+    const drafts: Record<string, Record<string, string>> = {};
+    rowsSel.forEach((r) => { drafts[String(rowKey(r))] = Object.fromEntries(bulkCols.map((c) => [c.key, originalOf(r, c)])); });
+    setBulk({ keys: rowsSel.map(rowKey), drafts, errors: {}, saving: false });
+  };
+  const cancelBulk = () => { if (!bulk?.saving) setBulk(null); };
+  const setDraft = (k: string | number, colKey: string, value: string) => setBulk((b) => {
+    if (!b) return b;
+    const errors = { ...b.errors };
+    if (errors[String(k)]?.[colKey]) { errors[String(k)] = { ...errors[String(k)] }; delete errors[String(k)][colKey]; }
+    return { ...b, drafts: { ...b.drafts, [String(k)]: { ...b.drafts[String(k)], [colKey]: value } }, errors, message: undefined };
+  });
+  const saveBulk = async () => {
+    if (!bulk || bulk.saving || !onRowsEdit) return;
+    const changes: Array<RowsEditChange<T>> = [];
+    const errors: RowsEditErrors = {};
+    for (const row of sorted) {
+      const k = rowKey(row);
+      if (!bulkKeys!.has(k)) continue;
+      const values: Record<string, string> = {};
+      for (const c of bulkCols) {
+        const v = (bulk.drafts[String(k)]?.[c.key] ?? '').trim();
+        if (v === originalOf(row, c)) continue;
+        if (c.editable!.type === 'number' && v !== '' && !Number.isFinite(Number(v.replace(/\s/g, '').replace(',', '.')))) { (errors[String(k)] ??= {})[c.key] = t('Введите число'); continue; }
+        values[c.key] = v;
+      }
+      if (Object.keys(values).length) changes.push({ row, key: k, values });
+    }
+    if (Object.keys(errors).length) { setBulk({ ...bulk, errors }); return; }
+    if (!changes.length) { setBulk(null); return; }
+    setBulk({ ...bulk, saving: true, errors: {}, message: undefined });
+    try {
+      const res = (await onRowsEdit(changes)) || {};
+      const failed = Object.keys(res).filter((k) => res[k] && Object.keys(res[k]).length);
+      if (!failed.length) { setBulk(null); return; }
+      setBulk((b) => (b ? { ...b, keys: b.keys.filter((k) => failed.includes(String(k))), errors: Object.fromEntries(failed.map((k) => [k, res[k]])), saving: false } : b));
+    } catch (err) {
+      setBulk((b) => (b ? { ...b, saving: false, message: typeof err === 'string' ? err : (err as Error)?.message ?? t('Не удалось сохранить') } : b));
+    }
+  };
+  const renderBulkEditor = (row: T, c: Column<T>) => {
+    const k = rowKey(row);
+    const cfg = c.editable!;
+    const value = bulk!.drafts[String(k)]?.[c.key] ?? '';
+    const error = bulk!.errors[String(k)]?.[c.key];
+    let control: ReactNode;
+    if (cfg.type === 'select') {
+      control = (
+        <select className="b24-select b24-select--sm b24-cell-editor" aria-label={String(typeof c.title === 'string' ? c.title : c.key)} value={value} onChange={(ev) => setDraft(k, c.key, ev.target.value)}>
+          {cfg.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      );
+    } else if (cfg.type === 'date') {
+      control = <DatePicker size="sm" className="b24-cell-editor" value={parseDate(value)} onChange={(d) => setDraft(k, c.key, formatDate(d))} />;
+    } else {
+      control = (
+        <input className="b24-input b24-input--sm b24-cell-editor" data-bulk-input="" aria-label={String(typeof c.title === 'string' ? c.title : c.key)} value={value}
+          inputMode={cfg.type === 'number' ? 'decimal' : undefined} onChange={(ev) => setDraft(k, c.key, ev.target.value)} />
+      );
+    }
+    return <>{control}{error && <div className="b24-cell-error" role="alert">{error}</div>}</>;
+  };
+  const onBulkKey = (ev: React.KeyboardEvent) => {
+    if (!bulk) return;
+    if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); cancelBulk(); }
+    else if (ev.key === 'Enter' && (ev.target as HTMLElement).closest('[data-bulk-input]')) { ev.preventDefault(); void saveBulk(); }
+  };
 
   const cornerCol = selectable || (columnSettings && !rowActions);
   const colSpan = visible.length + (cornerCol ? 1 : 0) + (rowActions ? 1 : 0) + (renderExpanded ? 1 : 0);
@@ -359,13 +473,26 @@ export function DataTable<T>({
   ) : null;
 
   const runGroup = async (a: GroupAction<string | number>) => {
-    if (!selected.length) return;
-    if (a.confirm && !(await confirm(a.confirm.replace('{n}', String(selected.length)), { danger: a.variant?.includes('danger'), okText: a.label }))) return;
-    a.onClick([...selected]);
+    const filterScope = scopeAll || !selected.length;
+    if ((a.when ?? 'selected') === 'selected' && !selected.length) return;
+    const n = scopeAll ? (total ?? '') : selected.length;
+    if (a.confirm && !(await confirm(a.confirm.replace('{n}', String(n)).replace('{total}', String(total ?? '')), { danger: a.variant?.includes('danger'), okText: a.label }))) return;
+    a.onClick(filterScope ? [] : [...selected], { scope: filterScope ? 'filter' : 'selected' });
   };
+  const actionVisible = (a: GroupAction<string | number>) => {
+    const w = a.when ?? 'selected';
+    return w === 'always' || (w === 'selected' ? selected.length > 0 : selected.length === 0 && !scopeAll);
+  };
+  const actionDisabled = (a: GroupAction<string | number>) => (typeof a.disabled === 'function' ? a.disabled({ selected: selected.length }) : !!a.disabled);
+  const shownActions = (groupActions ?? []).filter(actionVisible);
+  const barActions = shownActions.filter((a) => !a.menu);
+  const menuActions = shownActions.filter((a) => a.menu);
+  const panelVisible = !!bulk || ((!!groupActions || canBulk) && (selected.length > 0 || shownActions.length > 0));
+  const scopeLabel = typeof groupScope === 'object' ? groupScope.label : undefined;
 
   return (
-    <div ref={wrapRef} className={cx('b24-table-wrap', className)} style={{ maxHeight, position: 'relative' }}>
+    <>
+    <div ref={wrapRef} className={cx('b24-table-wrap', className)} style={{ maxHeight, position: 'relative' }} onKeyDown={bulk ? onBulkKey : undefined}>
       <table
         ref={tableRef}
         className={cx('b24-table', 'b24-datagrid', hasWidths && 'b24-datagrid--fixed', compact && 'b24-table--compact', striped && 'b24-table--striped')}
@@ -462,20 +589,22 @@ export function DataTable<T>({
                     </td>
                   )}
                   {visible.map((c) => {
-                    const isEditing = edit?.rowKey === k && edit.colKey === c.key;
+                    const inBulk = !!bulkKeys?.has(k) && !!c.editable;
+                    const isEditing = inBulk || (edit?.rowKey === k && edit.colKey === c.key);
                     const editableCell = canEdit(c);
+                    const cellError = inBulk ? !!bulk!.errors[String(k)]?.[c.key] : !!edit?.error;
                     return (
                       <td
                         key={c.key}
                         data-col={c.key}
                         style={alignStyle(c)}
-                        className={cx(c.numeric && 'b24-table__num', editableCell && 'b24-cell-editable', isEditing && 'is-editing', isEditing && edit!.saving && 'is-saving', isEditing && edit!.error && 'is-error')}
+                        className={cx(c.numeric && 'b24-table__num', editableCell && 'b24-cell-editable', isEditing && 'is-editing', isEditing && (inBulk ? bulk!.saving : edit!.saving) && 'is-saving', isEditing && cellError && 'is-error')}
                         tabIndex={editableCell && !isEditing ? 0 : undefined}
                         title={editableCell && !isEditing ? t('Двойной клик или Enter — изменить') : undefined}
                         onDoubleClick={editableCell && !isEditing ? (ev) => { if ((ev.target as HTMLElement).closest('a,button,input,select,label')) return; ev.preventDefault(); startEdit(row, c); } : undefined}
                         onKeyDown={editableCell && !isEditing ? (ev) => { if ((ev.key === 'Enter' || ev.key === 'F2') && ev.target === ev.currentTarget) { ev.preventDefault(); startEdit(row, c); } } : undefined}
                       >
-                        {isEditing ? renderEditor(row, c) : c.render ? c.render(row, i) : String((row as Record<string, unknown>)[c.key] ?? '')}
+                        {inBulk ? renderBulkEditor(row, c) : isEditing ? renderEditor(row, c) : c.render ? c.render(row, i) : String((row as Record<string, unknown>)[c.key] ?? '')}
                       </td>
                     );
                   })}
@@ -491,18 +620,39 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
-      {groupActions && selected.length > 0 && (
-        <div className="b24-grid-actions" role="toolbar" aria-label={t('Действия с отмеченными')}>
-          <span className="b24-grid-actions__count">{t('Отмечено: {n} из {m}', { n: selected.length, m: rows.length })}</span>
-          {groupActions.map((a) => (
-            <Button key={a.id} size="sm" variant={a.variant ?? 'secondary'} icon={a.icon} onClick={() => void runGroup(a)}>{a.label}</Button>
-          ))}
-          <Button variant="link" size="sm" className="b24-grid-actions__clear" onClick={() => onSelectionChange?.([])}>{t('Снять выделение')}</Button>
-        </div>
-      )}
       {loading && rows.length > 0 && <div className="b24-loader-overlay"><span className="b24-spinner" /></div>}
       {footer && <div className="b24-table-footer">{footer}</div>}
     </div>
+    {panelVisible && (
+      <div className="b24-grid-actions" role="toolbar" aria-label={t('Действия с отмеченными')}>
+        {bulk ? (
+          <>
+            <span className="b24-grid-actions__count">{t('Редактирование: {n}', { n: bulk.keys.length })}</span>
+            <Button size="sm" variant="primary" loading={bulk.saving} onClick={() => void saveBulk()}>{t('Сохранить')}</Button>
+            <Button size="sm" variant="secondary" disabled={bulk.saving} onClick={cancelBulk}>{t('Отмена')}</Button>
+            {bulk.message && <span className="b24-grid-actions__error" role="alert">{bulk.message}</span>}
+          </>
+        ) : (
+          <>
+            {selected.length > 0 && <span className="b24-grid-actions__count">{scopeAll ? t('Выбраны все: {n}', { n: total ?? '' }) : total != null ? t('Отмечено: {n} из {m}', { n: selected.length, m: total }) : t('Отмечено: {n} из {m}', { n: selected.length, m: rows.length })}</span>}
+            {canBulk && selected.length > 0 && <Button size="sm" variant="plain" icon="edit" disabled={scopeAll} title={scopeAll ? t('Редактирование доступно для отмеченных строк') : undefined} onClick={startBulk}>{t('Редактировать')}</Button>}
+            {barActions.map((a) => (
+              <Button key={a.id} size="sm" variant={a.variant ?? 'secondary'} icon={a.icon} disabled={actionDisabled(a)} title={a.hint} onClick={() => void runGroup(a)}>{a.label}</Button>
+            ))}
+            {menuActions.length > 0 && (
+              <Dropdown
+                placement="top-start"
+                items={menuActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, danger: a.variant?.includes('danger'), disabled: actionDisabled(a), hint: a.hint, onClick: () => void runGroup(a) }))}
+                trigger={<Button size="sm" variant="secondary" iconRight="chevronDown">{t('— Действия —')}</Button>}
+              />
+            )}
+            {groupScope && selected.length > 0 && <Checkbox label={scopeLabel ?? t('Для всех')} checked={scopeAll} onChange={(e) => setScopeAll(e.target.checked)} />}
+            {selected.length > 0 && <Button variant="link" size="sm" className="b24-grid-actions__clear" onClick={() => onSelectionChange?.([])}>{t('Снять выделение')}</Button>}
+          </>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 
