@@ -131,6 +131,7 @@ export function Filter({
       <div
         ref={barRef}
         role="search"
+        data-b24-filter-count={list.length + (value.search ? 1 : 0)}
         className={cx('b24-filter', glass && 'b24-filter--glass', maxWidth === 'none' && 'b24-filter--full', open && 'is-open', className)}
         style={maxWidth != null && maxWidth !== 'none' ? { maxWidth } : undefined}
         onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}

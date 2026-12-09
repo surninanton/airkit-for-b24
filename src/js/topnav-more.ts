@@ -103,6 +103,9 @@ export function initTopnavMore(nav: HTMLElement): () => void {
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
   ro?.observe(nav);
   if (nav.parentElement) ro?.observe(nav.parentElement);
+  // меню по ширине содержимого (шапка оболочки): место ему освобождается или отнимается при изменении самой шапки
+  const shellHead = nav.closest<HTMLElement>('.b24-shell__header');
+  if (shellHead) ro?.observe(shellHead);
   const mo = new MutationObserver((records) => {
     if (records.every((r) => r.target === more || more.contains(r.target as Node))) return;
     schedule();

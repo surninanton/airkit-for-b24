@@ -216,7 +216,7 @@ html.b24-embed .b24-im-bar { display: none; }
 .b24-shell__search--collapsible.is-open > .b24-shell__search-toggle { position: absolute; z-index: 6; top: 50%; right: var(--b24-space-lg); transform: translateY(-50%); }
 .b24-shell__search--collapsible.is-open > .b24-shell__search-field { padding-right: calc(var(--b24-space-lg) + 48px); overflow: hidden; }
 /* меню раздела из PageHeader при прокрутке: копия в слоте шапки, оригинал держит место в потоке */
-.b24-shell__dock { flex: 100 1 0; min-width: 0; display: flex; align-items: center; }
+.b24-shell__dock { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
 .b24-shell__dock:empty { display: none; }
 .b24-shell__dock-menu { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; }
 .b24-shell__dock-menu .b24-topnav__item { flex: 0 0 auto; }
@@ -228,7 +228,9 @@ html.b24-embed .b24-im-bar { display: none; }
 .b24-shell__search--docked.is-open > .b24-shell__search-field { display: flex; align-items: center; position: static; inset: auto; padding: 0; background: none; order: 1; flex: 1 1 auto; overflow: visible; }
 .b24-shell__search--docked.is-open > .b24-shell__search-field > * { flex: 1 1 auto; max-width: none; }
 .b24-shell__search--docked.is-open > .b24-shell__search-toggle { position: static; transform: none; order: 2; margin-left: var(--b24-space-xs); }
-.b24-shell__search--docked.is-open ~ .b24-shell__dock { display: none; }
+.b24-shell__dock:has(+ .b24-shell__search--docked.is-open) { display: none; }
+.b24-shell__search-toggle { position: relative; }
+.b24-shell__search-count { position: absolute; top: -6px; right: -6px; }
 /* крупный заголовок, как у b24-page-header__title; свой размер — --b24-shell-title-size */
 .b24-shell__title--lg { --b24-shell-title-size: var(--b24-font-size-4xl); line-height: 34px; }
 /* только на узком экране: .b24-shell__search--collapsible-mobile */

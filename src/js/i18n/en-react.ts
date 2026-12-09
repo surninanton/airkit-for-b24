@@ -89,6 +89,7 @@ export const enReact: Record<string, string> = {
   'Столбцы': 'Columns',
   'Страницы': 'Pages',
   'Убрать {label}': 'Remove {label}',
+  'Активных фильтров: {n}': 'Active filters: {n}',
   'Убрать': 'Remove',
   'Удалить пресет {name}': 'Delete preset {name}',
   'Удалить': 'Delete',

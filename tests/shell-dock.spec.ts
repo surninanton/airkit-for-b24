@@ -64,9 +64,13 @@ test.describe('AppShell: меню раздела при прокрутке', () 
     await expect(dock).toBeVisible();
     await expect(dock.locator('.b24-topnav__item:not(.b24-topnav__more):not([hidden])')).toHaveCount(6);
     await expect(dock.locator('.b24-topnav__more')).toBeHidden();
-    const left = await dock.evaluate((el) => el.getBoundingClientRect().left);
-    const tl = await page.locator('.b24-shell__search-toggle').evaluate((el) => el.getBoundingClientRect().right);
-    expect(left - tl).toBeLessThan(24);
+    // порядок: заголовок · пункты меню · лупа — лупа сразу после последнего пункта
+    const lastRight = await dock.evaluate((el) => el.getBoundingClientRect().right);
+    const tl = await page.locator('.b24-shell__search-toggle').evaluate((el) => el.getBoundingClientRect().left);
+    const titleRight = await page.locator('.b24-shell__title').evaluate((el) => el.getBoundingClientRect().right);
+    expect(await dock.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThan(titleRight - 1);
+    expect(tl - lastRight).toBeLessThan(24);
+    expect(tl).toBeGreaterThanOrEqual(lastRight);
 
     await page.locator('.b24-shell__search-toggle').click();
     await expect(page.locator('.b24-shell__title')).toBeVisible();
@@ -75,5 +79,27 @@ test.describe('AppShell: меню раздела при прокрутке', () 
     const v = await page.locator('.b24-shell__header .b24-btn[aria-label="Замок"]').boundingBox();
     expect(f!.x + f!.width).toBeLessThan(v!.x);
     await expect(dock).toBeHidden();
+  });
+
+  test('Filter в поиске оболочки: счётчик на лупе, попап полей из прилипшей шапки', async ({ page }, info) => {
+    test.skip(info.project.name === 'mobile', 'только десктоп');
+    await page.setViewportSize({ width: 1400, height: 560 });
+    await open(page, '/react.html?dock');
+    // вверху: чипы в строке, лупы нет
+    await expect(page.locator('.b24-shell__search .b24-filter__chip').first()).toBeVisible();
+    await expect(page.locator('.b24-shell__search-toggle')).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 400));
+    const toggle = page.locator('.b24-shell__search-toggle');
+    await expect(toggle.locator('.b24-shell__search-count')).toHaveText('2');
+    await toggle.click();
+    await expect(page.locator('.b24-shell__search .b24-filter__chip').first()).toBeVisible();
+    // попап полей открывается из прилипшей шапки и виден целиком; поле не сворачивается, пока он открыт
+    await page.locator('.b24-shell__search .b24-filter__chip').first().click();
+    const popup = page.locator('.b24-filter-popup');
+    await expect(popup).toBeVisible();
+    const box = await popup.boundingBox();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    await popup.getByRole('combobox').first().or(popup.locator('select').first()).waitFor({ state: 'visible' });
+    await expect(page.locator('.b24-shell__search-field')).toBeVisible();
   });
 });

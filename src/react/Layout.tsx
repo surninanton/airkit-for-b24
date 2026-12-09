@@ -262,6 +262,17 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
   }, [dockMenuOnScroll, embed]);
   useEffect(() => { if (!docked && !searchCollapsible) setSearchOpen(false); }, [docked, searchCollapsible]);
   const collapsible = searchCollapsible === true || docked;
+  // число активных фильтров из <Filter> в поле поиска: показывается счётчиком на лупе, когда поле свёрнуто
+  const [filterCount, setFilterCount] = useState(0);
+  useEffect(() => {
+    const field = searchRef.current?.querySelector<HTMLElement>('.b24-shell__search-field');
+    if (!field) { setFilterCount(0); return; }
+    const read = () => setFilterCount(parseInt(field.querySelector<HTMLElement>('[data-b24-filter-count]')?.dataset.b24FilterCount ?? '0', 10) || 0);
+    const mo = new MutationObserver(read);
+    mo.observe(field, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-b24-filter-count'] });
+    read();
+    return () => mo.disconnect();
+  }, [search != null]);
   const searchRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!searchOpen) return;
@@ -289,17 +300,18 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
           <Icon name="menu" />
         </button>
         {title != null && <h1 className={cx('b24-shell__title', titleSize === 'lg' && 'b24-shell__title--lg')}>{title}</h1>}
+        <div ref={setSlot} className="b24-shell__dock" />
         {search != null && (
           <div ref={searchRef} className={cx('b24-shell__search', collapsible && 'b24-shell__search--collapsible', docked && searchCollapsible !== true && 'b24-shell__search--docked', searchCollapsible === 'mobile' && !collapsible && 'b24-shell__search--collapsible-mobile', searchOpen && 'is-open')}>
             {(!!searchCollapsible || docked) && (
               <button type="button" className="b24-btn b24-btn--glass b24-btn--icon b24-shell__search-toggle" aria-label={t('Поиск')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
                 <Icon name={searchOpen ? 'close' : 'search'} />
+                {!searchOpen && filterCount > 0 && <span className="b24-counter b24-shell__search-count" aria-label={t('Активных фильтров: {n}', { n: filterCount })}>{filterCount}</span>}
               </button>
             )}
             <div className="b24-shell__search-field">{search}</div>
           </div>
         )}
-        <div ref={setSlot} className="b24-shell__dock" />
         {header}
         {vendor && <Vendor {...vendor} />}
       </header>
