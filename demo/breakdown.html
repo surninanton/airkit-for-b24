@@ -42,6 +42,7 @@
     const deliveries = s(trip8) + s(trip9);
     return {
       title: 'Анна Рябова', subtitle: '12 ноября 2026', total: 500 + deliveries + 100,
+      totalSub: 'Основа · 3, Усиление · 1', hint: 'За выход (Основа): 500 ₽, от 10 доставок — 600 ₽',
       parts: [{ key: 'shift', label: 'Выходы', sum: 500 }, { key: 'orders', label: 'Доставки', sum: deliveries }, { key: 'tasks', label: 'Задачи', sum: 100 }],
       sections: [
         { key: 'shift', title: 'Выходы', count: 1, sum: 500, hint: 'за выход: 500 ₽, от 10 — 600 ₽, от 15 — 700 ₽, от 20 — 800 ₽',

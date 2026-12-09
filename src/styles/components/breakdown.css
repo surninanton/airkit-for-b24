@@ -7,6 +7,12 @@
 .b24-breakdown__head { display: flex; flex-direction: column; gap: 6px; padding: 16px; background: var(--b24-bg-surface); border-radius: var(--b24-radius-lg); box-shadow: var(--b24-shadow-2xs); }
 .b24-breakdown__title { font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-medium); }
 .b24-breakdown__subtitle { font-size: var(--b24-font-size-sm); font-weight: var(--b24-font-weight-regular); color: var(--b24-text-subtle); }
+.b24-breakdown__head { position: relative; }
+.b24-breakdown__head.has-hint .b24-breakdown__title { padding-right: 32px; }
+.b24-breakdown__total-sub { margin-top: -2px; font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
+.b24-breakdown__help { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 24px; height: 24px; color: var(--b24-text-subtle); border-radius: var(--b24-radius-pill); cursor: help; }
+.b24-breakdown__help:hover { color: var(--b24-text-primary); }
+.b24-breakdown__help:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
 .b24-breakdown__total { font-size: 32px; line-height: 1.15; font-weight: var(--b24-font-weight-semibold); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .b24-breakdown__parts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; }
 .b24-breakdown__op { color: var(--b24-text-subtle); font-size: var(--b24-font-size-md); }

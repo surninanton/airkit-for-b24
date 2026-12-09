@@ -111,3 +111,20 @@ test('детализация расчёта: отрицательное слаг
   await expect(fine).not.toContainText('−');
   await expect(fine).toContainText('250');
 });
+
+test('детализация: totalSub под суммой, значок «?» с подсказкой доступен с клавиатуры и не уходит за экран', async ({ page }) => {
+  await open(page, '/breakdown.html');
+  const bd = page.locator('#bd .b24-breakdown');
+  const sub = bd.locator('.b24-breakdown__total-sub');
+  await expect(sub).toHaveText('Основа · 3, Усиление · 1');
+  const total = (await bd.locator('.b24-breakdown__total').boundingBox())!;
+  expect((await sub.boundingBox())!.y).toBeGreaterThan(total.y);
+  const help = bd.locator('.b24-breakdown__help');
+  await expect(help).toHaveAttribute('aria-label', /За выход/);
+  await help.focus();
+  const tip = await help.evaluate((el) => { const cs = getComputedStyle(el, '::after'); return { content: cs.content, right: el.getBoundingClientRect().right }; });
+  expect(tip.content).toContain('За выход');
+  const vw = page.viewportSize()!.width;
+  expect(tip.right).toBeLessThanOrEqual(vw);
+  await noHorizontalScroll(page);
+});

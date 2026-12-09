@@ -78,6 +78,9 @@
 @keyframes b24-tooltip-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { [data-b24-tooltip]:is(:hover, :focus-visible)::after { animation-duration: 1ms; } }
 [data-b24-tooltip-pos="bottom"]:is(:hover, :focus-visible)::after { bottom: auto; top: calc(100% + 6px); }
+/* у правого края: подсказка прижата правым краем к элементу и не уходит за экран */
+[data-b24-tooltip-align="end"]:is(:hover, :focus-visible)::after { left: auto; right: 0; transform: none; animation-name: b24-tooltip-in-end; }
+@keyframes b24-tooltip-in-end { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* Modal (popup-window) */
 .b24-overlay {

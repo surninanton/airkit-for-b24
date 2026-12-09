@@ -75,8 +75,13 @@ export interface BreakdownSection {
 }
 export interface BreakdownOptions {
   title?: string;
+  /** строка под заголовком (над суммой) */
   subtitle?: string;
   total: number;
+  /** строка под суммой, например «Основа · 3, Усиление · 1» */
+  totalSub?: string;
+  /** значок «?» в правом верхнем углу шапки: подсказка при наведении и фокусе (доступна с клавиатуры) */
+  hint?: string | { text: string; label?: string };
   /** слагаемые формулы под итогом; клик — прокрутка к секции с тем же key */
   parts?: BreakdownPart[];
   sections: BreakdownSection[];
@@ -154,6 +159,12 @@ export function createBreakdown(host: HTMLElement, options: BreakdownOptions): B
       head.append(tt);
     }
     head.append(h('div', { class: `b24-breakdown__total${sumCls(opts.total)}` }, money(opts.total)));
+    if (opts.totalSub) head.append(h('div', { class: 'b24-breakdown__total-sub' }, opts.totalSub));
+    const hint = typeof opts.hint === 'string' ? { text: opts.hint } : opts.hint;
+    if (hint?.text) {
+      head.classList.add('has-hint');
+      head.append(h('span', { class: 'b24-breakdown__help', tabindex: '0', role: 'img', 'aria-label': hint.label ? `${hint.label}: ${hint.text}` : hint.text, 'data-b24-tooltip': hint.text, 'data-b24-tooltip-pos': 'bottom', 'data-b24-tooltip-align': 'end' }, html(icon('question', { size: 18 }))));
+    }
     if (opts.parts?.length) {
       const parts = h('div', { class: 'b24-breakdown__parts' });
       opts.parts.forEach((p, i) => {
