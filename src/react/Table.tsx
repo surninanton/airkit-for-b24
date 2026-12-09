@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Checkbox } from './Form';
+import { Combobox } from './Select';
 import { EmptyState, Loader } from './Display';
 import { Icon } from './Icon';
 import { Dropdown, type MenuEntry } from './Overlay';
@@ -13,6 +14,7 @@ import {
 import { formatDate, parseDate } from '../js/date';
 import { DatePicker } from './DatePicker';
 import { confirm } from '../js/modal';
+import { storageGet, storageSet } from '../js/storage';
 import { t } from '../js/i18n';
 
 export type SortDir = 'ascending' | 'descending';
@@ -59,9 +61,37 @@ export interface GroupAction<K> {
   /** подсказка у кнопки — особенно у выключенной */
   hint?: string;
   /** keys — отмеченные; при scope 'filter' (нет отметок или включено «Для всех») — пустой массив */
-  onClick: (keys: K[], ctx: GroupActionContext) => void;
+  /** вернуть промис — кнопка «Применить» в состоянии loading до его завершения; бросить ошибку — текст на панели */
+  onClick: (keys: K[], ctx: GroupActionContext) => unknown;
+  /**
+   * Уточнение прямо в панели, как в Б24: по пункту появляются поля и «Применить»; действие выполняется только по ней.
+   * Функция — зависимые поля: `(values) => params` (например, тип значения зависит от выбранного поля). Если у поля сменились тип или варианты, его значение сбрасывается.
+   */
+  params?: GroupActionParam[] | ((values: GroupActionValues) => GroupActionParam[]);
+  /** подпись кнопки подтверждения, по умолчанию «Применить» */
+  applyLabel?: string;
 }
-export interface GroupActionContext { scope: 'selected' | 'filter' }
+export type GroupActionValue = string | number | boolean | null;
+export type GroupActionValues = Record<string, GroupActionValue>;
+export interface GroupActionParam {
+  key: string;
+  label?: string;
+  /** select — список, tree — список с поиском и отступами по level, number — число (+ suffix, min, max), boolean — «Да / Нет», date — «дд.мм.гггг», segmented — переключатель из options */
+  type: 'select' | 'tree' | 'text' | 'number' | 'boolean' | 'date' | 'segmented';
+  options?: Array<{ value: string; label: string; /** вложенность для tree */ level?: number }>;
+  required?: boolean;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  /** подпись справа от числа/текста: «%», «₽» */
+  suffix?: string;
+  defaultValue?: GroupActionValue;
+}
+export interface GroupActionContext {
+  scope: 'selected' | 'filter';
+  /** значения полей params: number — числом, boolean — true/false, date — «дд.мм.гггг»; пустое — null */
+  values: GroupActionValues;
+}
 
 /** Одна изменённая строка при массовом редактировании: key — rowKey, values — только изменённые столбцы */
 export interface RowsEditChange<T> { row: T; key: string | number; values: Record<string, string> }
@@ -111,6 +141,14 @@ export interface DataTableProps<T> {
    * остальные строки выйдут из правки. Бросить ошибку — текст на панели, всё остаётся в правке.
    */
   onRowsEdit?: (changes: Array<RowsEditChange<T>>) => void | RowsEditErrors | Promise<void | RowsEditErrors>;
+  /** постраничный вывод (серверный): размер страницы, варианты «Показывать по» (10, 20, 50, 100), смена. Значение запоминается по stateKey; сохранённое отличное от pageSize приходит в onPageSizeChange при монтировании */
+  pageSize?: number;
+  pageSizeOptions?: number[];
+  onPageSizeChange?: (size: number) => void;
+  /** номер страницы, число страниц и смена: пагинация встаёт в правый угол нижней панели вместе с «Показывать по» */
+  page?: number;
+  pages?: number;
+  onPageChange?: (page: number) => void;
   /** шапка не уезжает при прокрутке страницы (по умолчанию да); false — только внутри таблицы с max-height */
   stickyHead?: boolean;
   /** отступ шапки сверху, px (закреплённая шапка приложения); по умолчанию --b24-sticky-top на <html> */
@@ -130,7 +168,7 @@ export interface DataTableProps<T> {
 export function DataTable<T>({
   columns, rows, rowKey, selectable, selected = [], onSelectionChange,
   sort: sortProp, onSortChange, onRowClick, loading, empty, footer, compact, striped, maxHeight, className,
-  stateKey, initialGridState, resizable, reorderable, columnSettings, rowActions, groupActions, groupScope, total, onRowsEdit, stickyHead = true, stickyTop, onGridStateChange, onCellEdit,
+  stateKey, initialGridState, resizable, reorderable, columnSettings, rowActions, groupActions, groupScope, total, onRowsEdit, pageSize, pageSizeOptions = [10, 20, 50, 100], onPageSizeChange, page, pages, onPageChange, stickyHead = true, stickyTop, onGridStateChange, onCellEdit,
   rowTone, renderExpanded, expanded: expandedProp, onExpandedChange,
 }: DataTableProps<T>) {
   const [innerExpanded, setInnerExpanded] = useState<Array<string | number>>([]);
@@ -472,13 +510,146 @@ export function DataTable<T>({
     </Dropdown>
   ) : null;
 
-  const runGroup = async (a: GroupAction<string | number>) => {
+  /* ── действия с отмеченными: сразу или с уточнением в панели ── */
+  const [pending, setPending] = useState<GroupAction<string | number> | null>(null);
+  const [pvals, setPvals] = useState<Record<string, string | boolean | null>>({});
+  const [pBusy, setPBusy] = useState(false);
+  const [pError, setPError] = useState<string | null>(null);
+  const toInner = (p: GroupActionParam): string | boolean | null => (p.defaultValue == null ? null : typeof p.defaultValue === 'boolean' ? p.defaultValue : String(p.defaultValue));
+  const rawValues = (): GroupActionValues => Object.fromEntries(Object.entries(pvals).map(([k, v]) => [k, v === '' ? null : v]));
+  const typedValues = (params: GroupActionParam[]): GroupActionValues => Object.fromEntries(params.map((p) => {
+    const v = pvals[p.key];
+    if (v == null || v === '') return [p.key, null];
+    if (p.type === 'number') return [p.key, Number(String(v).replace(/\s/g, '').replace(',', '.'))];
+    if (p.type === 'boolean') return [p.key, v === true || v === 'true'];
+    return [p.key, v as string];
+  }));
+  const paramsOf = (a: GroupAction<string | number>, vals: GroupActionValues): GroupActionParam[] => (typeof a.params === 'function' ? a.params(vals) : a.params ?? []);
+  const curParams = pending ? paramsOf(pending, rawValues()) : [];
+  const sigs = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!pending) { sigs.current = {}; return; }
+    const next = { ...pvals };
+    const nextSigs: Record<string, string> = {};
+    let changed = false;
+    for (const p of curParams) {
+      const sig = p.type + JSON.stringify(p.options ?? null);
+      nextSigs[p.key] = sig;
+      if (!(p.key in next) || (sigs.current[p.key] !== undefined && sigs.current[p.key] !== sig)) { next[p.key] = toInner(p); changed = true; }
+    }
+    for (const k of Object.keys(next)) if (!(k in nextSigs)) { delete next[k]; changed = true; }
+    sigs.current = nextSigs;
+    if (changed) setPvals(next);
+  });
+  const paramOk = (p: GroupActionParam): boolean => {
+    const v = pvals[p.key];
+    const empty = v == null || v === '';
+    if (empty) return !p.required;
+    if (p.type === 'number') {
+      const n = Number(String(v).replace(/\s/g, '').replace(',', '.'));
+      return Number.isFinite(n) && (p.min == null || n >= p.min) && (p.max == null || n <= p.max);
+    }
+    return true;
+  };
+  const paramsValid = curParams.every(paramOk);
+
+  const runGroup = async (a: GroupAction<string | number>, values: GroupActionValues = {}) => {
     const filterScope = scopeAll || !selected.length;
     if ((a.when ?? 'selected') === 'selected' && !selected.length) return;
     const n = scopeAll ? (total ?? '') : selected.length;
     if (a.confirm && !(await confirm(a.confirm.replace('{n}', String(n)).replace('{total}', String(total ?? '')), { danger: a.variant?.includes('danger'), okText: a.label }))) return;
-    a.onClick(filterScope ? [] : [...selected], { scope: filterScope ? 'filter' : 'selected' });
+    await a.onClick(filterScope ? [] : [...selected], { scope: filterScope ? 'filter' : 'selected', values });
   };
+  const errText = (err: unknown) => (typeof err === 'string' ? err : (err as Error)?.message ?? t('Не удалось выполнить'));
+  /** пункт панели: с params — открыть поля, без — выполнить сразу */
+  const pick = (a: GroupAction<string | number>) => {
+    setPError(null);
+    if (a.params) {
+      const init: Record<string, string | boolean | null> = {};
+      paramsOf(a, {}).forEach((p) => { init[p.key] = toInner(p); });
+      sigs.current = {};
+      setPvals(init);
+      setPending(a);
+      return;
+    }
+    setPending(null);
+    void runGroup(a).catch((err) => setPError(errText(err)));
+  };
+  const apply = async () => {
+    if (!pending || pBusy || !paramsValid) return;
+    setPError(null);
+    setPBusy(true);
+    try {
+      await runGroup(pending, typedValues(curParams));
+      setPending(null);
+    } catch (err) {
+      setPError(errText(err));
+    } finally { setPBusy(false); }
+  };
+  const setParam = (key: string, v: string | boolean | null) => { setPError(null); setPvals((cur) => ({ ...cur, [key]: v })); };
+  const renderParam = (p: GroupActionParam) => {
+    const v = pvals[p.key] ?? null;
+    const label = p.label ?? p.key;
+    let control: ReactNode;
+    if (p.type === 'select') {
+      control = (
+        <select className="b24-select b24-select--sm" aria-label={label} value={typeof v === 'string' ? v : ''} onChange={(e) => setParam(p.key, e.target.value || null)}>
+          <option value="">{p.placeholder ?? '—'}</option>
+          {p.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      );
+    } else if (p.type === 'tree') {
+      control = (
+        <Combobox size="sm" searchable aria-label={label} placeholder={p.placeholder ?? t('Не выбрано')} value={typeof v === 'string' ? v : null}
+          options={(p.options ?? []).map((o) => ({ value: o.value, label: `${'— '.repeat(o.level ?? 0)}${o.label}` }))} onChange={(x) => setParam(p.key, (x as string | null) ?? null)} />
+      );
+    } else if (p.type === 'segmented' || p.type === 'boolean') {
+      const opts = p.type === 'boolean' ? [{ value: 'true', label: t('Да') }, { value: 'false', label: t('Нет') }] : p.options ?? [];
+      const cur = v === true ? 'true' : v === false ? 'false' : typeof v === 'string' ? v : '';
+      const name = `${tableId}-${p.key}`;
+      control = (
+        <div className="b24-segmented" role="radiogroup" aria-label={label}>
+          {opts.map((o) => (
+            <label key={o.value}>
+              <input type="radio" name={name} value={o.value} checked={cur === o.value} onChange={() => setParam(p.key, p.type === 'boolean' ? o.value === 'true' : o.value)} />
+              <span>{o.label}</span>
+            </label>
+          ))}
+        </div>
+      );
+    } else if (p.type === 'date') {
+      control = <DatePicker size="sm" value={typeof v === 'string' ? parseDate(v) : null} placeholder={p.placeholder} onChange={(d) => setParam(p.key, d ? formatDate(d) : null)} />;
+    } else {
+      control = (
+        <span className="b24-grid-actions__input">
+          <input className={cx('b24-input b24-input--sm', !paramOk(p) && 'is-invalid')} aria-label={label} aria-invalid={!paramOk(p) || undefined} value={typeof v === 'string' ? v : ''}
+            inputMode={p.type === 'number' ? 'decimal' : undefined} placeholder={p.placeholder} onChange={(e) => setParam(p.key, e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void apply(); } }} />
+          {p.suffix && <span className="b24-grid-actions__suffix">{p.suffix}</span>}
+        </span>
+      );
+    }
+    return (
+      <span key={p.key} className="b24-grid-actions__param">
+        {p.label && p.type !== 'segmented' && <span className="b24-grid-actions__param-label">{p.label}</span>}
+        {control}
+      </span>
+    );
+  };
+
+  /* ── размер страницы и пагинация ── */
+  const sizeKey = stateKey ? `b24-pagesize:${stateKey}` : null;
+  const sizeCb = useRef(onPageSizeChange);
+  sizeCb.current = onPageSizeChange;
+  useEffect(() => {
+    if (!sizeKey || pageSize == null) return;
+    const stored = Number(storageGet(sizeKey));
+    if (stored && stored !== pageSize && pageSizeOptions.includes(stored)) sizeCb.current?.(stored);
+  }, [sizeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changeSize = (n: number) => { if (sizeKey) storageSet(sizeKey, String(n)); onPageSizeChange?.(n); };
+  const hasSize = pageSize != null && !!onPageSizeChange;
+  const hasPager = page != null && pages != null && !!onPageChange;
+  const sizeOptions = pageSize != null && !pageSizeOptions.includes(pageSize) ? [...pageSizeOptions, pageSize].sort((x, y) => x - y) : pageSizeOptions;
   const actionVisible = (a: GroupAction<string | number>) => {
     const w = a.when ?? 'selected';
     return w === 'always' || (w === 'selected' ? selected.length > 0 : selected.length === 0 && !scopeAll);
@@ -487,7 +658,8 @@ export function DataTable<T>({
   const shownActions = (groupActions ?? []).filter(actionVisible);
   const barActions = shownActions.filter((a) => !a.menu);
   const menuActions = shownActions.filter((a) => a.menu);
-  const panelVisible = !!bulk || ((!!groupActions || canBulk) && (selected.length > 0 || shownActions.length > 0));
+  useEffect(() => { if (pending && !actionVisible(pending)) setPending(null); });
+  const panelVisible = !!bulk || hasSize || hasPager || ((!!groupActions || canBulk) && (selected.length > 0 || shownActions.length > 0));
   const scopeLabel = typeof groupScope === 'object' ? groupScope.label : undefined;
 
   return (
@@ -637,18 +809,41 @@ export function DataTable<T>({
             {selected.length > 0 && <span className="b24-grid-actions__count">{scopeAll ? t('Выбраны все: {n}', { n: total ?? '' }) : total != null ? t('Отмечено: {n} из {m}', { n: selected.length, m: total }) : t('Отмечено: {n} из {m}', { n: selected.length, m: rows.length })}</span>}
             {canBulk && selected.length > 0 && <Button size="sm" variant="plain" icon="edit" disabled={scopeAll} title={scopeAll ? t('Редактирование доступно для отмеченных строк') : undefined} onClick={startBulk}>{t('Редактировать')}</Button>}
             {barActions.map((a) => (
-              <Button key={a.id} size="sm" variant={a.variant ?? 'secondary'} icon={a.icon} disabled={actionDisabled(a)} title={a.hint} onClick={() => void runGroup(a)}>{a.label}</Button>
+              <Button key={a.id} size="sm" variant={a.variant ?? 'secondary'} icon={a.icon} disabled={actionDisabled(a)} title={a.hint} aria-pressed={pending?.id === a.id || undefined} onClick={() => pick(a)}>{a.label}</Button>
             ))}
             {menuActions.length > 0 && (
               <Dropdown
                 placement="top-start"
-                items={menuActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, danger: a.variant?.includes('danger'), disabled: actionDisabled(a), hint: a.hint, onClick: () => void runGroup(a) }))}
-                trigger={<Button size="sm" variant="secondary" iconRight="chevronDown">{t('— Действия —')}</Button>}
+                items={menuActions.map((a): MenuEntry => ({ label: a.label, icon: a.icon, danger: a.variant?.includes('danger'), disabled: actionDisabled(a), hint: a.hint, onClick: () => pick(a) }))}
+                trigger={<Button size="sm" variant="secondary" iconRight="chevronDown">{pending?.menu ? pending.label : t('— Действия —')}</Button>}
               />
             )}
+            {pending && (
+              <span className="b24-grid-actions__params" role="group" aria-label={pending.label}>
+                {curParams.map(renderParam)}
+                <Button size="sm" variant="primary" loading={pBusy} disabled={!paramsValid} onClick={() => void apply()}>{pending.applyLabel ?? t('Применить')}</Button>
+                <Button size="sm" variant="plain" iconOnly icon="close" aria-label={t('Отмена')} disabled={pBusy} onClick={() => { setPending(null); setPError(null); }} />
+              </span>
+            )}
+            {pError && !pending && <span className="b24-grid-actions__error" role="alert">{pError}</span>}
+            {pError && pending && <span className="b24-grid-actions__error" role="alert">{pError}</span>}
             {groupScope && selected.length > 0 && <Checkbox label={scopeLabel ?? t('Для всех')} checked={scopeAll} onChange={(e) => setScopeAll(e.target.checked)} />}
-            {selected.length > 0 && <Button variant="link" size="sm" className="b24-grid-actions__clear" onClick={() => onSelectionChange?.([])}>{t('Снять выделение')}</Button>}
+            {selected.length > 0 && <Button variant="link" size="sm" className={cx(!(hasSize || hasPager) && 'b24-grid-actions__clear')} onClick={() => onSelectionChange?.([])}>{t('Снять выделение')}</Button>}
+            {selected.length === 0 && total != null && !shownActions.length && <span className="b24-grid-actions__count">{t('Всего: {n}', { n: total })}</span>}
           </>
+        )}
+        {(hasSize || hasPager) && !bulk && (
+          <span className="b24-grid-actions__pager">
+            {hasSize && (
+              <label className="b24-grid-actions__size">
+                <span>{t('Показывать по')}</span>
+                <select className="b24-select b24-select--sm" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
+                  {sizeOptions.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            )}
+            {hasPager && <Pagination page={page!} pages={pages!} onChange={onPageChange!} />}
+          </span>
         )}
       </div>
     )}

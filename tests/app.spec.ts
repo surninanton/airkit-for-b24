@@ -92,3 +92,60 @@ test('шапка оболочки при прокрутке страницы с�
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator('html')).not.toHaveClass(/b24-scrolled/);
 });
+
+test.describe('DataTable: действия с уточнением в панели, размер страницы', () => {
+  test.beforeEach(async ({ page }, info) => {
+    test.skip(info.project.name === 'mobile', 'десктоп');
+    await page.setViewportSize({ width: 1500, height: 800 });
+    await open(page, '/react.html');
+  });
+  const rows = (page: import('@playwright/test').Page) => page.locator('.b24-table-wrap').first().locator('tbody tr');
+
+  test('«Изменить сумму»: поля появляются в панели, «Применить» неактивна, пока не заполнено, действие — только по ней', async ({ page }) => {
+    await rows(page).nth(0).locator('input[type="checkbox"]').check();
+    const bar = page.locator('.b24-grid-actions');
+    const sumCell = rows(page).nth(0).locator('td[data-col="sum"]');
+    const before = (await sumCell.textContent())!;
+    await bar.getByRole('button', { name: /Действия/ }).click();
+    await page.getByRole('menuitem', { name: 'Изменить сумму' }).click();
+    const apply = bar.getByRole('button', { name: 'Применить' });
+    await expect(apply).toBeDisabled();
+    await expect(bar.getByRole('radiogroup')).toHaveCount(2);
+    await bar.getByText('₽', { exact: true }).click();
+    await bar.getByLabel('amount').fill('10');
+    await expect(apply).toBeEnabled();
+    expect(await sumCell.textContent()).toBe(before); // до «Применить» ничего не меняется
+    await apply.click();
+    await expect(bar.getByRole('button', { name: 'Применить' })).toHaveCount(0);
+    expect(await sumCell.textContent()).not.toBe(before);
+  });
+
+  test('зависимые поля: тип значения зависит от выбранного поля, смена сбрасывает значение', async ({ page }) => {
+    await rows(page).nth(0).locator('input[type="checkbox"]').check();
+    const bar = page.locator('.b24-grid-actions');
+    await bar.getByRole('button', { name: /Действия/ }).click();
+    await page.getByRole('menuitem', { name: 'Параметры сделки' }).click();
+    const apply = bar.getByRole('button', { name: 'Применить' });
+    await bar.getByLabel('Поле').selectOption('owner');
+    await expect(bar.locator('select').nth(1)).toBeVisible();
+    await bar.locator('select').nth(1).selectOption({ index: 2 });
+    await expect(apply).toBeEnabled();
+    await bar.getByLabel('Поле').selectOption('closed');
+    await expect(bar.getByRole('radiogroup')).toBeVisible();
+    await expect(apply).toBeDisabled(); // значение сброшено, поле обязательное
+    await bar.getByText('Да', { exact: true }).click();
+    await expect(apply).toBeEnabled();
+  });
+
+  test('«Показывать по» и пагинация — в нижней панели; размер страницы запоминается', async ({ page }) => {
+    const bar = page.locator('.b24-grid-actions');
+    await expect(bar).toBeVisible(); // панель видна и без отметки
+    await expect(rows(page)).toHaveCount(10);
+    await bar.getByLabel('Показывать по').selectOption('20');
+    await expect(rows(page)).toHaveCount(20);
+    await expect(bar.locator('.b24-pagination')).toBeVisible();
+    await page.reload();
+    await expect(rows(page)).toHaveCount(20);
+    await expect(bar.getByLabel('Показывать по')).toHaveValue('20');
+  });
+});

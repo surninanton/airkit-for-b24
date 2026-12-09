@@ -75,6 +75,8 @@ export const enReact: Record<string, string> = {
   'Сменить': 'Change',
   'Снять выделение': 'Clear selection',
   'Редактировать': 'Edit',
+  'Показывать по': 'Show',
+  'Не удалось выполнить': 'Could not complete',
   'Для всех': 'For all',
   '— Действия —': '— Actions —',
   'Редактирование: {n}': 'Editing: {n}',

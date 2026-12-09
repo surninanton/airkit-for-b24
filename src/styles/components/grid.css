@@ -130,6 +130,16 @@ body.b24-col-resizing, body.b24-col-resizing * { cursor: col-resize !important; 
 }
 .b24-grid-actions__count { margin-right: 8px; font-size: var(--b24-font-size-sm); font-weight: var(--b24-font-weight-semibold); color: var(--b24-text-secondary); }
 .b24-grid-actions__clear { margin-left: auto; }
+.b24-grid-actions__params { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding-left: 8px; border-left: 1px solid var(--b24-divider); }
+.b24-grid-actions__param { display: inline-flex; align-items: center; gap: 6px; }
+.b24-grid-actions__param-label { font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); white-space: nowrap; }
+.b24-grid-actions__param .b24-select, .b24-grid-actions__param .b24-combobox { min-width: 160px; }
+.b24-grid-actions__input { display: inline-flex; align-items: center; gap: 4px; }
+.b24-grid-actions__input .b24-input { width: 110px; }
+.b24-grid-actions__suffix { font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
+.b24-grid-actions__pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-left: auto; }
+.b24-grid-actions__size { display: inline-flex; align-items: center; gap: 8px; font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); white-space: nowrap; }
+.b24-grid-actions__size .b24-select { width: auto; min-width: 72px; }
 .b24-grid-actions__error { font-size: var(--b24-font-size-sm); color: var(--b24-color-danger); }
 /* панель прилипает к низу окна (она вне обёртки таблицы) и стыкуется с ней в одну карточку */
 .b24-table-wrap:has(+ .b24-grid-actions) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }

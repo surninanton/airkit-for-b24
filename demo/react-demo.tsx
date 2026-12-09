@@ -127,7 +127,7 @@ function DealsPage() {
   const [createOpen, setCreateOpen] = useState(false);
 
   const filtered = useMemo(() => deals.filter((d) => matches(d, filter)), [deals, filter]);
-  const pageSize = 10;
+  const [pageSize, setPageSize] = useState(10);
   const pages = Math.ceil(filtered.length / pageSize);
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
@@ -253,6 +253,28 @@ function DealsPage() {
               return errors;
             }}
             groupActions={[
+              { id: 'stage', label: 'Перенести в стадию', icon: 'arrowRight', menu: true,
+                params: [{ key: 'stage', label: 'Стадия', type: 'tree', required: true, options: STAGES.map((st, i) => ({ value: st.id, label: st.name, level: i > 3 ? 1 : 0 })) }],
+                onClick: async (ids, { values }) => { await new Promise((r) => setTimeout(r, 300)); setDeals((l) => l.map((d) => (ids.includes(d.id) ? { ...d, stage: String(values.stage) as Deal['stage'] } : d))); toast('Стадия изменена', { type: 'success' }); } },
+              { id: 'price', label: 'Изменить сумму', menu: true,
+                params: [
+                  { key: 'dir', type: 'segmented', required: true, defaultValue: 'up', options: [{ value: 'up', label: 'Увеличить' }, { value: 'down', label: 'Уменьшить' }] },
+                  { key: 'amount', type: 'number', required: true, min: 0, placeholder: '0' },
+                  { key: 'unit', type: 'segmented', required: true, defaultValue: 'pct', options: [{ value: 'pct', label: '%' }, { value: 'rub', label: '₽' }] },
+                ],
+                onClick: async (ids, { values }) => {
+                  const k = values.dir === 'down' ? -1 : 1, a = Number(values.amount);
+                  setDeals((l) => l.map((d) => (ids.includes(d.id) ? { ...d, sum: Math.max(0, Math.round(values.unit === 'pct' ? d.sum * (1 + (k * a) / 100) : d.sum + k * a)) } : d)));
+                  toast('Суммы изменены', { type: 'success' });
+                } },
+              { id: 'field', label: 'Параметры сделки', menu: true,
+                params: (v) => [
+                  { key: 'field', label: 'Поле', type: 'select', required: true, options: [{ value: 'owner', label: 'Ответственный' }, { value: 'closed', label: 'Закрыта' }, { value: 'date', label: 'Дата создания' }] },
+                  ...(v.field === 'owner' ? [{ key: 'value', type: 'select' as const, required: true, options: OWNERS.map((o) => ({ value: o, label: o })) }]
+                    : v.field === 'closed' ? [{ key: 'value', type: 'boolean' as const, required: true }]
+                    : v.field === 'date' ? [{ key: 'value', type: 'date' as const, required: true }] : []),
+                ],
+                onClick: (ids, { values }) => { toast(`Поле ${values.field}: ${String(values.value)} (строк: ${ids.length})`); } },
               { id: 'export', label: 'Выгрузить', icon: 'download', menu: true, onClick: (ids, ctx) => toast(ctx.scope === 'filter' ? 'Выгружено: все по фильтру' : `Выгружено: ${ids.length}`) },
               { id: 'delete', label: 'Удалить', icon: 'trash', variant: 'tinted-danger', confirm: 'Удалить отмеченные сделки ({n})?', onClick: (ids) => {
                 setDeals((list) => list.filter((d) => !ids.includes(d.id)));
@@ -260,13 +282,11 @@ function DealsPage() {
                 toast('Сделки удалены', { type: 'success', action: { label: 'Отменить', onClick: () => setDeals(DEALS) } });
               } },
             ]}
-            footer={
-              <>
-                <span>Всего: {filtered.length}</span>
-                <span className="b24-spacer" />
-                <Pagination page={page} pages={pages} onChange={setPage} />
-              </>
-            }
+            pageSize={pageSize}
+            onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+            page={page}
+            pages={pages}
+            onPageChange={setPage}
           />
         </>
       ) : view === 'kanban' ? (

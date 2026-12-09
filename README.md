@@ -307,6 +307,24 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, onChange, o
   }} />
 ```
 
+Действия с уточнением в панели и постраничный вывод (как в админке Битрикса):
+
+```tsx
+<DataTable … pageSize={size} onPageSizeChange={setSize} page={page} pages={pages} onPageChange={setPage}   // «Показывать по» и страницы — справа в нижней панели
+  groupActions={[
+    { id: 'move', label: 'Перенести в раздел', menu: true,
+      params: [{ key: 'section', type: 'tree', required: true, options: [{ value: '0', label: 'Верхний уровень' }, { value: '5', label: 'Пицца', level: 1 }] }],
+      onClick: async (ids, { scope, values }) => { await api.move(ids, scope, values.section); } },          // промис — «Применить» в loading, throw — текст на панели
+    { id: 'price', label: 'Изменить цену', menu: true,
+      params: [{ key: 'dir', type: 'segmented', defaultValue: 'up', options: [{ value: 'up', label: 'Увеличить' }, { value: 'down', label: 'Уменьшить' }] },
+               { key: 'n', type: 'number', required: true, min: 0 }, { key: 'unit', type: 'segmented', defaultValue: 'pct', options: [{ value: 'pct', label: '%' }, { value: 'rub', label: '₽' }] }],
+      onClick: (ids, { values }) => api.price(ids, values) },
+    { id: 'param', label: 'Параметры товара', menu: true,        // зависимые поля: тип значения зависит от выбранного поля
+      params: (v) => [{ key: 'field', type: 'select', required: true, options: fields }, ...(v.field ? [valueParam(v.field)] : [])],
+      onClick: (ids, { values }) => api.setParam(ids, values.field, values.value) },
+  ]} />
+```
+
 #### Открытие записи кликом по строке
 
 Как в списках Битрикс24: клик по строке открывает запись.
