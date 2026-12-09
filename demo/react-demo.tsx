@@ -378,7 +378,7 @@ function CreateDealModal({ open, onClose, onCreate }: { open: boolean; onClose: 
         </Field>
         <div className="b24-form-row">
           <Field label="Ответственный" required><EntitySelector value={owner} onChange={setOwner} items={USERS} /></Field>
-          <Field label="Источник"><Combobox value={source} onChange={(v) => setSource(v)} options={SOURCES} placeholder="Выберите источник" /></Field>
+          <Field label="Источник"><Combobox creatable value={source} onChange={(v) => setSource(v)} options={SOURCES} placeholder="Выберите источник" /></Field>
         </div>
         <Field label="Наблюдатели" hint="Поиск идёт «на сервере» — как bx24UserLoader() в портале">
           <EntitySelector multiple value={observers} onChange={setObservers} load={searchUsers} tabs={SELECTOR_TABS} />

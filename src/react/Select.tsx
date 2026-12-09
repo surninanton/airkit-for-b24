@@ -40,7 +40,8 @@ export interface ComboboxMultiProps extends ComboBase { multiple: true; value: s
 export type ComboboxProps = ComboboxSingleProps | ComboboxMultiProps;
 
 const toItem = (o: ComboOption): DialogItem => ({ id: o.value, title: o.label, subtitle: o.subtitle, avatar: o.avatar, group: o.group, disabled: o.disabled, data: o });
-const fromItem = (i: DialogItem): ComboOption => (i.data as ComboOption) ?? { value: String(i.id), label: i.title };
+/** у созданного вводом пункта data = { __created: true } без value — берём id и заголовок */
+const fromItem = (i: DialogItem): ComboOption => { const d = i.data as Partial<ComboOption> | undefined; return d && typeof d.value === 'string' ? (d as ComboOption) : { value: String(i.id), label: i.title }; };
 
 /** Выпадающий список с поиском и мультивыбором тегами. */
 export function Combobox(props: ComboboxProps) {
