@@ -154,3 +154,26 @@ test('toast: onClick по тексту и иконке, sticky не вытесн
   expect((await page.evaluate(() => (window as any).__log)).slice(-2)).toEqual(['call', 'close:action']);
   expect(errors()).toEqual([]);
 });
+
+test('кнопка с обводкой: в покое прозрачная с рамкой, при наведении и фокусе — заливка и белый текст', async ({ page }, info) => {
+  await open(page, '/index.html');
+  const btn = page.locator('#btn-outline');
+  const st = () => btn.evaluate((el) => { const cs = getComputedStyle(el); return { bg: cs.backgroundColor, color: cs.color, border: cs.borderTopColor }; });
+  await expect.poll(async () => (await st()).bg).toMatch(/^rgba\(\d+, \d+, \d+, 0(\.0\d*)?\)$/);
+  await expect.poll(async () => { const r = await st(); return r.color === r.border; }).toBe(true);
+  await page.keyboard.press('Tab');
+  await btn.focus();
+  await expect.poll(async () => (await st()).color).toBe('rgb(255, 255, 255)');
+  expect((await st()).bg).toMatch(/^rgb\(/);
+  if (info.project.name === 'desktop') {
+    await page.mouse.move(0, 0); await btn.evaluate((el) => (el as HTMLElement).blur());
+    await btn.hover();
+    await expect.poll(async () => (await st()).color).toBe('rgb(255, 255, 255)');
+    expect((await st()).bg).toMatch(/^rgb\(/);
+  }
+  // размеры xs / sm
+  for (const sel of ['.b24-btn--outline-success.b24-btn--sm', '.b24-btn--outline-danger.b24-btn--xs']) {
+    const b = page.locator(sel).first();
+    await expect.poll(() => b.evaluate((el) => getComputedStyle(el).backgroundColor)).toMatch(/, 0(\.0\d*)?\)$/);
+  }
+});

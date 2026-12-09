@@ -88,6 +88,19 @@
 }
 .b24-btn--link:hover { text-decoration: underline; text-decoration-color: var(--b24-color-link-underline); text-underline-offset: 3px; }
 
+/* С обводкой: в покое прозрачный фон, рамка и текст цветом акцента; при наведении и фокусе с клавиатуры — заливка и белый текст */
+.b24-btn--outline, .b24-btn--outline-success, .b24-btn--outline-danger {
+  --_bg: transparent; --_border: var(--_accent); --_color: var(--_accent);
+}
+.b24-btn--outline { --_accent: var(--b24-color-primary); --_fill: var(--b24-color-primary-hover); --_fill-active: var(--b24-color-primary-active); }
+.b24-btn--outline-success { --_accent: var(--b24-color-create); --_fill: var(--b24-color-success-hover); --_fill-active: var(--b24-color-success-active); }
+.b24-btn--outline-danger { --_accent: var(--b24-color-danger); --_fill: var(--b24-color-danger-hover); --_fill-active: var(--b24-color-danger-active); }
+.b24-btn--outline:is(:hover, :focus-visible), .b24-btn--outline-success:is(:hover, :focus-visible), .b24-btn--outline-danger:is(:hover, :focus-visible) {
+  --_bg: var(--_accent); --_bg-hover: var(--_accent); --_color: var(--b24-text-on-accent);
+}
+.b24-btn--outline:active, .b24-btn--outline-success:active, .b24-btn--outline-danger:active { --_bg: var(--_fill-active); --_bg-active: var(--_fill-active); --_border: var(--_fill-active); --_color: var(--b24-text-on-accent); }
+.b24-btn--outline:disabled, .b24-btn--outline-success:disabled, .b24-btn--outline-danger:disabled { --_bg: transparent; --_color: var(--_accent); }
+
 /* Стеклянная кнопка поверх Air-подложки */
 .b24-btn--glass {
   --_bg: var(--b24-glass-bg); --_bg-hover: var(--b24-glass-bg-hover); --_bg-active: var(--b24-glass-bg-active);

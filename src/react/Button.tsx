@@ -7,7 +7,8 @@ import { t } from '../js/i18n';
 
 export type ButtonVariant =
   | 'default' | 'primary' | 'success' | 'danger' | 'copilot'
-  | 'secondary' | 'tinted' | 'tinted-danger' | 'plain' | 'link' | 'glass';
+  | 'secondary' | 'tinted' | 'tinted-danger' | 'plain' | 'link' | 'glass'
+  | 'outline' | 'outline-success' | 'outline-danger';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
