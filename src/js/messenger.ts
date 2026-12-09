@@ -392,7 +392,7 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
     minBtn.setAttribute('aria-label', min ? t('Развернуть') : t('Свернуть'));
     minBtn.title = min ? t('Развернуть') : t('Свернуть');
     minBtn.innerHTML = icon(min ? 'chevronUp' : 'minus', { size: 18 });
-    if (!min) { badge.hidden = true; touchDock(options.id); el.classList.remove('is-overflow'); dockHost?.prepend(el); feed.scrollToBottom(); }
+    if (!min) { badge.hidden = true; touchDock(options.id); el.classList.remove('is-overflow'); feed.scrollToBottom(); }
     fitDocks();
     options.onMinimize?.(min);
   };

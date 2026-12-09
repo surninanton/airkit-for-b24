@@ -1576,3 +1576,25 @@ test('окна чата: у ряда нет общей подложки, скр�
   expect(r.host).toBe('rgba(0, 0, 0, 0)');
   expect(parseFloat(r.dock)).toBeGreaterThan(8);
 });
+
+test('окна чата: развёрнутое после сворачивания остаётся на своём месте, не меняясь местами', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'на телефоне окна — нижний лист');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, '/chat.html');
+  const xs = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.getChatDocks().forEach((d: any) => d.close());
+    const a = B.openChatDock({ id: 'ord-a', name: 'Левый', feed: { messages: [] } });
+    const b = B.openChatDock({ id: 'ord-b', name: 'Правый', feed: { messages: [] } });
+    const x = (d: any) => Math.round(d.element.getBoundingClientRect().left);
+    const before = [x(a), x(b)];
+    a.minimize();
+    a.restore();
+    const afterLeft = [x(a), x(b)];
+    b.minimize(); b.restore();
+    return { before, afterLeft, afterRight: [x(a), x(b)] };
+  });
+  expect(xs.before[0]).toBeLessThan(xs.before[1]); // новое открытое — правее, у панели
+  expect(xs.afterLeft[0]).toBeLessThan(xs.afterLeft[1]);
+  expect(xs.afterRight[0]).toBeLessThan(xs.afterRight[1]);
+});
