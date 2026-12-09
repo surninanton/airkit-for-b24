@@ -74,11 +74,13 @@ html:has(.b24-shell) .b24-im-bar { --b24-im-bar-top: var(--b24-header-height); }
   display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 12px;
   pointer-events: none;
 }
+/* .b24-root красит свой узел фоном страницы: у ряда окон подложки быть не должно, иначе скругления не видны */
+.b24-chat-docks.b24-root { background: transparent; }
 html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px); }
 .b24-chat-dock {
   pointer-events: auto; display: flex; flex-direction: column; flex: 0 0 auto;
   width: var(--b24-chat-dock-width); height: var(--b24-chat-dock-height);
-  overflow: hidden; background: var(--b24-bg-surface); border-radius: 14px 14px 0 0; box-shadow: var(--b24-shadow-3xl);
+  overflow: hidden; background: var(--b24-bg-surface); border-radius: var(--b24-radius-xl) var(--b24-radius-xl) 0 0; box-shadow: var(--b24-shadow-3xl);
   animation: b24-dock-in var(--b24-duration) var(--b24-ease, ease) both;
 }
 @keyframes b24-dock-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -99,11 +101,11 @@ html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px)
 .b24-chat-dock .b24-chat-msg { max-width: 86%; }
 .b24-chat-dock .b24-chat-composer { padding: 8px; }
 .b24-chat-dock.is-overflow { display: none; }
-.b24-chat-docks__more { pointer-events: auto; flex: 0 0 auto; align-self: flex-end; min-width: 56px; height: 44px; padding: 0 12px; font: inherit; font-weight: var(--b24-font-weight-medium); color: var(--b24-text-primary); background: var(--b24-bg-surface); border: 0; border-radius: 12px 12px 0 0; box-shadow: var(--b24-shadow-3xl); cursor: pointer; }
+.b24-chat-docks__more { pointer-events: auto; flex: 0 0 auto; align-self: flex-end; min-width: 56px; height: 44px; padding: 0 12px; font: inherit; font-weight: var(--b24-font-weight-medium); color: var(--b24-text-primary); background: var(--b24-bg-surface); border: 0; border-radius: var(--b24-radius-lg) var(--b24-radius-lg) 0 0; box-shadow: var(--b24-shadow-3xl); cursor: pointer; }
 .b24-chat-docks__more:hover { background: var(--b24-bg-hover); }
 .b24-chat-docks__more:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 /* свёрнутое — полоска с именем и счётчиком */
-.b24-chat-dock.is-minimized { width: 240px; height: auto; border-radius: 12px 12px 0 0; }
+.b24-chat-dock.is-minimized { width: 240px; height: auto; border-radius: var(--b24-radius-lg) var(--b24-radius-lg) 0 0; }
 .b24-chat-dock.is-minimized .b24-chat-dock__body { display: none; }
 .b24-chat-dock.is-minimized .b24-chat-dock__head { border-bottom: 0; min-height: 44px; }
 .b24-chat-dock.is-minimized .b24-chat-dock__meta { display: none; }

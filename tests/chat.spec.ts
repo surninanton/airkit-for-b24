@@ -1562,3 +1562,17 @@ test('сообщение: кнопки сбоку не пропадают, по�
   await page.mouse.move(2, 2);
   await expect(side).toBeHidden({ timeout: 2000 });
 });
+
+test('окна чата: у ряда нет общей подложки, скругления верхних углов видны', async ({ page }) => {
+  await open(page, '/chat.html');
+  const r = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.openChatDock({ id: 'bg1', name: 'Один', feed: { messages: [] } });
+    B.openChatDock({ id: 'bg2', name: 'Два', feed: { messages: [] } });
+    const host = getComputedStyle(document.querySelector('.b24-chat-docks')!).backgroundColor;
+    const dock = getComputedStyle(document.querySelector('.b24-chat-dock')!).borderTopLeftRadius;
+    return { host, dock };
+  });
+  expect(r.host).toBe('rgba(0, 0, 0, 0)');
+  expect(parseFloat(r.dock)).toBeGreaterThan(8);
+});
