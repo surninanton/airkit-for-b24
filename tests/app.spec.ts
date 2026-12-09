@@ -68,3 +68,27 @@ test.describe('DataTable: шапка и панель при прокрутке �
     await expect(wrap.locator('td.is-editing')).toHaveCount(0);
   });
 });
+
+test('DataTable: синхронный throw в onCellEdit показывает текст ошибки и оставляет редактор', async ({ page }) => {
+  await open(page, '/react.html');
+  const wrap = page.locator('.b24-table-wrap').first();
+  const cell = wrap.locator('tbody tr').first().locator('td[data-col="sum"]');
+  await cell.dblclick();
+  const input = cell.locator('input');
+  await input.fill('13');
+  await input.press('Enter');
+  await expect(cell.locator('.b24-cell-error')).toContainText('синхронный throw');
+  await expect(cell.locator('input')).toBeVisible();
+});
+
+test('шапка оболочки при прокрутке страницы становится плотной (html.b24-scrolled)', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'десктоп');
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await open(page, '/react.html');
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect(page.locator('html')).toHaveClass(/b24-scrolled/);
+  const bg = await page.locator('.b24-shell__header').evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toMatch(/rgba\(\d+, \d+, \d+, 0\.8/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('html')).not.toHaveClass(/b24-scrolled/);
+});

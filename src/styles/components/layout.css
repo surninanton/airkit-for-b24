@@ -238,6 +238,11 @@ html[data-b24-wallpaper] .b24-shell__sidebar {
 html[data-b24-wallpaper] .b24-shell__header {
   background: linear-gradient(rgba(var(--b24-wp-scrim, 8, 14, 30), var(--b24-wp-a-head, 0.3)), rgba(var(--b24-wp-scrim, 8, 14, 30), 0));
 }
+/* содержимое прокручено под шапку (html.b24-scrolled): шапка плотная с размытием, белые карточки не просвечивают */
+html.b24-scrolled .b24-shell__header, html.b24-scrolled[data-b24-wallpaper] .b24-shell__header {
+  background: rgba(var(--b24-wp-scrim, 8, 14, 30), 0.82);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
 html[data-b24-wallpaper] .b24-im-bar {
   background: rgba(var(--b24-wp-scrim, 8, 14, 30), var(--b24-wp-a-side, 0.4));
   -webkit-backdrop-filter: blur(var(--b24-wp-blur, 12px)); backdrop-filter: blur(var(--b24-wp-blur, 12px));

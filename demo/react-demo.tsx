@@ -219,7 +219,9 @@ function DealsPage() {
             selected={selected}
             onSelectionChange={setSelected}
             stateKey="demo-react-deals"
-            onCellEdit={async (d, key, value) => {
+            onCellEdit={(d, key, value) => {
+              if (key === 'sum' && Number(value.replace(/\s/g, '')) === 13) throw new Error('Число 13 не принимаем (синхронный throw)');
+              return (async () => {
               await new Promise((r) => setTimeout(r, 400));
               if (key === 'sum') {
                 const n = Number(value.replace(/\s/g, '').replace(',', '.'));
@@ -228,6 +230,7 @@ function DealsPage() {
               }
               if (key === 'owner') setDeals((l) => l.map((x) => (x.id === d.id ? { ...x, owner: value } : x)));
               toast('Сохранено', { type: 'success' });
+              })();
             }}
             resizable
             reorderable

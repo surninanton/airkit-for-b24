@@ -30,6 +30,7 @@ import { createRating, getRating } from './rating';
 import { setAutoInit } from './dom';
 import { initTopnavMore } from './topnav-more';
 import { initChatLayout } from './chat';
+import { watchShellScroll } from './grid-core';
 
 /**
  * Декларативная инициализация по data-атрибутам (удобно для PHP/Jinja-шаблонов):
@@ -88,6 +89,7 @@ import { initChatLayout } from './chat';
  * Повторный вызов безопасен.
  */
 export function init(root: ParentNode = document): void {
+  if (root === document) watchShellScroll();
   if (root === document) initEmbed();     // ?embed=1, window.name='b24-embed' или <html data-b24-embed>: страница без оболочки
   root.querySelectorAll<HTMLElement>('[data-b24-dropdown]').forEach((trigger) => {
     if (trigger.dataset.b24Ready) return;

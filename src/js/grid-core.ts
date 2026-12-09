@@ -439,6 +439,7 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     wrap.style.setProperty('--b24-head-shift', `${shift}px`);
     wrap.classList.toggle('is-head-float', shift > 0);
   };
+  watchShellScroll();
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
   window.addEventListener('scroll', schedule, { passive: true, capture: true });
   window.addEventListener('resize', schedule);
@@ -453,4 +454,16 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     wrap.style.removeProperty('--b24-head-shift');
     wrap.classList.remove('is-head-float');
   };
+}
+
+/** Шапка оболочки прозрачная только в верхней точке страницы: когда содержимое прокручено под неё, ставим `html.b24-scrolled`
+ *  (CSS делает шапку плотной с размытием, чтобы белые карточки не просвечивали). Вызывается из init() и при создании таблицы. */
+let shellWatch = false;
+export function watchShellScroll(): void {
+  if (shellWatch || typeof window === 'undefined') return;
+  shellWatch = true;
+  const root = document.documentElement;
+  const sync = () => root.classList.toggle('b24-scrolled', window.scrollY > 4);
+  window.addEventListener('scroll', sync, { passive: true });
+  sync();
 }
