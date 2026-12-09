@@ -290,7 +290,7 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
         </button>
         {title != null && <h1 className={cx('b24-shell__title', titleSize === 'lg' && 'b24-shell__title--lg')}>{title}</h1>}
         {search != null && (
-          <div ref={searchRef} className={cx('b24-shell__search', collapsible && 'b24-shell__search--collapsible', searchCollapsible === 'mobile' && !collapsible && 'b24-shell__search--collapsible-mobile', searchOpen && 'is-open')}>
+          <div ref={searchRef} className={cx('b24-shell__search', collapsible && 'b24-shell__search--collapsible', docked && searchCollapsible !== true && 'b24-shell__search--docked', searchCollapsible === 'mobile' && !collapsible && 'b24-shell__search--collapsible-mobile', searchOpen && 'is-open')}>
             {(!!searchCollapsible || docked) && (
               <button type="button" className="b24-btn b24-btn--glass b24-btn--icon b24-shell__search-toggle" aria-label={t('Поиск')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
                 <Icon name={searchOpen ? 'close' : 'search'} />

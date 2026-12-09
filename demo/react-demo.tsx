@@ -694,11 +694,13 @@ function StaffMembers() {
 function DockDemo() {
   const [tab, setTab] = useState('stock');
   const [q, setQ] = useState('');
-  const tabs = [['stock', 'Остатки'], ['docs', 'Документы'], ['items', 'Номенклатура'], ['catalog', 'Каталог'], ['reports', 'Отчёты'], ['settings', 'Настройки']];
+  const tabs = [['stock', 'Остатки'], ['docs', 'Документы'], ['items', 'Номенклатура'], ['catalog', 'Каталог'], ['props', 'Свойства товаров'], ['wh', 'Склады']];
   return (
     <B24Provider>
       <AppShell
-        title="Склад"
+        title="Каталог"
+        header={<><span className="b24-spacer" /><Button variant="glass" size="sm" iconOnly icon="lock" aria-label="Замок" /></>}
+        vendor={{ name: 'Онлайн Дело', links: { support: 'https://example.com/support', privacy: 'https://example.com/privacy' } }}
         search={<Input glass placeholder="Поиск" aria-label="Поиск" value={q} onChange={(e) => setQ(e.target.value)} />}
         sidebar={<Sidebar brand="Мой портал"><SidebarItem icon="home" label="Главная" active /></Sidebar>}
       >

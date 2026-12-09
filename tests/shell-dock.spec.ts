@@ -54,4 +54,26 @@ test.describe('AppShell: меню раздела при прокрутке', () 
     await expect(dock).toBeVisible();
     await expect(dock.locator('.b24-topnav__more')).toBeVisible();
   });
+
+  test('широкая шапка: все пункты в ряд без «Ещё», поле поиска не перекрывает заголовок и кнопки', async ({ page }, info) => {
+    test.skip(info.project.name === 'mobile', 'только десктоп');
+    await page.setViewportSize({ width: 1400, height: 560 });
+    await open(page, '/react.html?dock');
+    await page.evaluate(() => window.scrollTo(0, 400));
+    const dock = page.locator('.b24-shell__dock-menu');
+    await expect(dock).toBeVisible();
+    await expect(dock.locator('.b24-topnav__item:not(.b24-topnav__more):not([hidden])')).toHaveCount(6);
+    await expect(dock.locator('.b24-topnav__more')).toBeHidden();
+    const left = await dock.evaluate((el) => el.getBoundingClientRect().left);
+    const tl = await page.locator('.b24-shell__search-toggle').evaluate((el) => el.getBoundingClientRect().right);
+    expect(left - tl).toBeLessThan(24);
+
+    await page.locator('.b24-shell__search-toggle').click();
+    await expect(page.locator('.b24-shell__title')).toBeVisible();
+    await expect(page.locator('.b24-shell__header .b24-vendor, .b24-shell__header [data-b24-vendor]').first()).toBeVisible();
+    const f = await page.locator('.b24-shell__search-field').boundingBox();
+    const v = await page.locator('.b24-shell__header .b24-btn[aria-label="Замок"]').boundingBox();
+    expect(f!.x + f!.width).toBeLessThan(v!.x);
+    await expect(dock).toBeHidden();
+  });
 });
