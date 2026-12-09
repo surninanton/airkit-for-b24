@@ -159,6 +159,10 @@ export function Filter({
           ref={inputRef}
           className="b24-filter__input"
           type="search"
+          name="b24-filter-search"
+          autoComplete="off"
+          data-1p-ignore=""
+          data-lpignore="true"
           aria-label={t('Поиск')}
           placeholder={list.length ? '' : placeholder}
           value={search}

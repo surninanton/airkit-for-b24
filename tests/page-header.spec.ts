@@ -132,3 +132,10 @@ test('панель счётчиков: рядом с видом, ноль сер
   await expect(panel.locator('[data-more] .b24-counter')).toHaveText('2');
   expect(errors()).toEqual([]);
 });
+
+test('поле поиска фильтра: автозаполнение выключено', async ({ page }) => {
+  await open(page, '/staff-requests.html');
+  const el = page.locator('.b24-filter__input').first();
+  await expect(el).toHaveAttribute('autocomplete', 'off');
+  await expect(el).toHaveAttribute('name', 'b24-filter-search');
+});

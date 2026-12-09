@@ -58,7 +58,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   const bar = h('div', { class: `b24-filter${glass ? ' b24-filter--glass' : ''}${options.maxWidth === 'none' ? ' b24-filter--full' : ''}`, role: 'search' });
   if (options.maxWidth != null && options.maxWidth !== 'none') bar.style.maxWidth = typeof options.maxWidth === 'number' ? `${options.maxWidth}px` : options.maxWidth;
   const chipsEl = h('div', { class: 'b24-filter__chips' });
-  const input = h('input', { class: 'b24-filter__input', type: 'search', placeholder, 'aria-label': t('Поиск') });
+  const input = h('input', { class: 'b24-filter__input', type: 'search', placeholder, 'aria-label': t('Поиск'), autocomplete: 'off', name: 'b24-filter-search', 'data-1p-ignore': '', 'data-lpignore': 'true' });
   const filterBtn = h('button', { type: 'button', class: 'b24-filter__icon', 'aria-label': t('Открыть фильтр'), 'aria-haspopup': 'dialog' }, html(icon('filter')));
   const clearBtn = h('button', { type: 'button', class: 'b24-filter__icon', 'aria-label': t('Сбросить фильтр') }, html(icon('close')));
   bar.append(chipsEl, input, filterBtn, clearBtn);

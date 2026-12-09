@@ -83,7 +83,7 @@ export const InputGroup = forwardRef<HTMLInputElement, InputGroupProps>(function
 });
 
 export const SearchInput = forwardRef<HTMLInputElement, Omit<InputGroupProps, 'icon'>>(function SearchInput(props, ref) {
-  return <InputGroup ref={ref} type="search" icon="search" placeholder={t('Поиск')} {...props} />;
+  return <InputGroup ref={ref} type="search" icon="search" autoComplete="off" placeholder={t('Поиск')} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
