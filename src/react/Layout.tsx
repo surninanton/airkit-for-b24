@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { createContext, isValidElement, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Counter } from './Display';
 import { Icon } from './Icon';
@@ -10,6 +11,7 @@ import { t } from '../js/i18n';
 import { warnLayout } from '../js/page-header';
 import { createCounterPanel, type CounterPanelHandle, type CounterPanelOptions } from '../js/counter-panel';
 import { initTopnavMore } from '../js/topnav-more';
+import { watchShellScroll } from '../js/grid-core';
 import { Button, SplitButton } from './Button';
 import type { MenuEntry } from './Overlay';
 import { Tabs, type TabItem } from './Tabs';
@@ -78,12 +80,52 @@ export interface PageHeaderProps {
 }
 const isCreateProps = (v: unknown): v is PageHeaderCreateProps => !!v && typeof v === 'object' && !isValidElement(v);
 
+/** AppShell отдаёт меню раздела PageHeader слот в своей шапке: при прокрутке меню «прилипает» в полосу шапки */
+interface ShellDock { slot: HTMLElement | null; docked: boolean }
+const ShellDockContext = createContext<ShellDock | null>(null);
+
+function MenuItems({ menu }: { menu: NavItemProps[] }) {
+  return (
+    <>
+      {menu.map((it, i) => (!it.href && it.onClick ? (
+        // вкладка на этой же странице — кнопка
+        <button key={i} type="button" className="b24-topnav__item" aria-current={it.active ? 'page' : undefined} onClick={it.onClick}>
+          {it.label}
+          {it.counter ? <Counter value={it.counter} /> : null}
+        </button>
+      ) : (
+        <a
+          key={i}
+          className="b24-topnav__item"
+          href={it.href ?? '#'}
+          aria-current={it.active ? 'page' : undefined}
+          onClick={it.onClick ? (e) => { e.preventDefault(); it.onClick!(); } : undefined}
+        >
+          {it.label}
+          {it.counter ? <Counter value={it.counter} /> : null}
+        </a>
+      )))}
+    </>
+  );
+}
+
+/** Копия меню раздела в шапке оболочки (портал в слот AppShell) */
+function DockedMenu({ menu, slot }: { menu: NavItemProps[]; slot: HTMLElement }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => (ref.current ? initTopnavMore(ref.current) : undefined), []);
+  return createPortal(
+    <nav ref={ref} className="b24-topnav b24-shell__dock-menu" aria-label={t('Разделы')}><MenuItems menu={menu} /></nav>,
+    slot,
+  );
+}
+
 export function PageHeader({ menu, title, create, selectors, filter, tools, views, counters, counterPanel, extra, aside, vendor, light }: PageHeaderProps) {
   const ref = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLElement>(null);
   useEffect(() => { if (ref.current) warnLayout(ref.current); });
   // пункты меню раздела, что не помещаются, — в «Ещё ▾»
   const hasMenu = !!menu?.length;
+  const dock = useContext(ShellDockContext);
   useEffect(() => (hasMenu && menuRef.current ? initTopnavMore(menuRef.current) : undefined), [hasMenu]);
   const corner = (aside || vendor) && (
     <div className="b24-page-header__aside">{aside}{vendor && <Vendor onDark={!light} {...vendor} />}</div>
@@ -92,26 +134,10 @@ export function PageHeader({ menu, title, create, selectors, filter, tools, view
     <header ref={ref} className={cx('b24-page-header', light && 'b24-page-header--light')}>
       {menu?.length ? (
         <div className="b24-page-header__nav">
-          <nav ref={menuRef} className="b24-topnav b24-page-header__menu" aria-label={t('Разделы')}>
-            {menu.map((it, i) => (!it.href && it.onClick ? (
-              // вкладка на этой же странице — кнопка
-              <button key={i} type="button" className="b24-topnav__item" aria-current={it.active ? 'page' : undefined} onClick={it.onClick}>
-                {it.label}
-                {it.counter ? <Counter value={it.counter} /> : null}
-              </button>
-            ) : (
-              <a
-                key={i}
-                className="b24-topnav__item"
-                href={it.href ?? '#'}
-                aria-current={it.active ? 'page' : undefined}
-                onClick={it.onClick ? (e) => { e.preventDefault(); it.onClick!(); } : undefined}
-              >
-                {it.label}
-                {it.counter ? <Counter value={it.counter} /> : null}
-              </a>
-            )))}
+          <nav ref={menuRef} className={cx('b24-topnav b24-page-header__menu', dock?.docked && 'is-docked')} aria-label={t('Разделы')} aria-hidden={dock?.docked || undefined}>
+            <MenuItems menu={menu} />
           </nav>
+          {dock?.docked && dock.slot ? <DockedMenu menu={menu} slot={dock.slot} /> : null}
           {corner}
         </div>
       ) : null}
@@ -202,10 +228,40 @@ export interface ShellProps {
   search?: ReactNode;
   /** поиск сворачивается в лупу и раскрывается поверх шапки: true — всегда, 'mobile' — только на узком экране */
   searchCollapsible?: boolean | 'mobile';
+  /** при прокрутке меню раздела из <PageHeader menu> прилипает в полосу шапки (после заголовка), а поле поиска сворачивается в лупу;
+   *  вверху страницы всё на своих местах. По умолчанию включено; false — выключить */
+  dockMenuOnScroll?: boolean;
 }
-export function AppShell({ sidebar, header, children, collapsed: collapsedProp, onCollapsedChange, vendor, embed, title, titleSize, search, searchCollapsible }: ShellProps) {
+export function AppShell({ sidebar, header, children, collapsed: collapsedProp, onCollapsedChange, vendor, embed, title, titleSize, search, searchCollapsible, dockMenuOnScroll = true }: ShellProps) {
   const [inner, setInner] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [docked, setDocked] = useState(false);
+  // плотная шапка при прокрутке (html.b24-scrolled) — и без init()
+  useEffect(() => { if (!embed) watchShellScroll(); }, [embed]);
+  const headerRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!dockMenuOnScroll || embed) { setDocked(false); return; }
+    let raf = 0;
+    const calc = () => {
+      raf = 0;
+      const nav = mainRef.current?.querySelector<HTMLElement>('.b24-page-header__menu');
+      const head = headerRef.current;
+      const r = nav?.getBoundingClientRect();
+      // меню в потоке ушло под шапку: у скрытого меню высота нулевая — его не считаем
+      setDocked(!!nav && !!head && !!r && r.height > 0 && r.bottom <= head.getBoundingClientRect().bottom + 1);
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(calc); };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const mo = new MutationObserver(schedule);
+    if (mainRef.current) mo.observe(mainRef.current, { childList: true, subtree: true });
+    calc();
+    return () => { if (raf) cancelAnimationFrame(raf); window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); mo.disconnect(); };
+  }, [dockMenuOnScroll, embed]);
+  useEffect(() => { if (!docked && !searchCollapsible) setSearchOpen(false); }, [docked, searchCollapsible]);
+  const collapsible = searchCollapsible === true || docked;
   const searchRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!searchOpen) return;
@@ -228,14 +284,14 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
       <aside className="b24-shell__sidebar" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setMenuOpen(false); }}>
         <ShellToggleContext.Provider value={toggle}>{sidebar}</ShellToggleContext.Provider>
       </aside>
-      <header className="b24-shell__header">
+      <header ref={headerRef} className="b24-shell__header">
         <button type="button" className="b24-btn b24-btn--plain b24-btn--icon b24-shell__toggle" style={{ color: '#fff' }} aria-label={t('Меню')} onClick={toggle}>
           <Icon name="menu" />
         </button>
         {title != null && <h1 className={cx('b24-shell__title', titleSize === 'lg' && 'b24-shell__title--lg')}>{title}</h1>}
         {search != null && (
-          <div ref={searchRef} className={cx('b24-shell__search', searchCollapsible === true && 'b24-shell__search--collapsible', searchCollapsible === 'mobile' && 'b24-shell__search--collapsible-mobile', searchOpen && 'is-open')}>
-            {!!searchCollapsible && (
+          <div ref={searchRef} className={cx('b24-shell__search', collapsible && 'b24-shell__search--collapsible', searchCollapsible === 'mobile' && !collapsible && 'b24-shell__search--collapsible-mobile', searchOpen && 'is-open')}>
+            {(!!searchCollapsible || docked) && (
               <button type="button" className="b24-btn b24-btn--glass b24-btn--icon b24-shell__search-toggle" aria-label={t('Поиск')} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
                 <Icon name={searchOpen ? 'close' : 'search'} />
               </button>
@@ -243,10 +299,13 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
             <div className="b24-shell__search-field">{search}</div>
           </div>
         )}
+        <div ref={setSlot} className="b24-shell__dock" />
         {header}
         {vendor && <Vendor {...vendor} />}
       </header>
-      <main className="b24-shell__main">{children}</main>
+      <ShellDockContext.Provider value={{ slot, docked }}>
+        <main ref={mainRef} className="b24-shell__main">{children}</main>
+      </ShellDockContext.Provider>
     </div>
   );
 }

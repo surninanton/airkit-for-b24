@@ -552,6 +552,7 @@ function Demo() {
   return (
     <B24Provider theme={theme}>
       <AppShell
+        dockMenuOnScroll={false}
         vendor={{
           name: 'Кедр Софт',
           logoOnDark: 'vendor-logo-on-dark.svg',
@@ -689,4 +690,27 @@ function StaffMembers() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Demo /></StrictMode>);
+/** ?dock — оболочка с заголовком и поиском, меню раздела PageHeader прилипает в шапку при прокрутке */
+function DockDemo() {
+  const [tab, setTab] = useState('stock');
+  const [q, setQ] = useState('');
+  const tabs = [['stock', 'Остатки'], ['docs', 'Документы'], ['items', 'Номенклатура'], ['catalog', 'Каталог'], ['reports', 'Отчёты'], ['settings', 'Настройки']];
+  return (
+    <B24Provider>
+      <AppShell
+        title="Склад"
+        search={<Input glass placeholder="Поиск" aria-label="Поиск" value={q} onChange={(e) => setQ(e.target.value)} />}
+        sidebar={<Sidebar brand="Мой портал"><SidebarItem icon="home" label="Главная" active /></Sidebar>}
+      >
+        <PageHeader
+          menu={tabs.map(([id, label]) => ({ label, active: tab === id, onClick: () => setTab(id) }))}
+          title="Остатки"
+          create={{ onClick: () => {} }}
+        />
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => <Card key={i} style={{ marginBottom: 16, height: 220 }}>Карточка {i}</Card>)}
+      </AppShell>
+    </B24Provider>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode>{location.search.includes('dock') ? <DockDemo /> : <Demo />}</StrictMode>);

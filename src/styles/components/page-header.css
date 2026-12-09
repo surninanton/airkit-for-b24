@@ -9,7 +9,7 @@
  * Основная кнопка («Создать») — только в __create, сразу после заголовка. Справа — только служебное.
  * Без строки меню __aside встаёт последним в __main.
  */
-.b24-page-header { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.b24-page-header { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin-bottom: var(--b24-page-header-gap, 0px); }
 .b24-page-header__nav,
 .b24-page-header__main,
 .b24-page-header__sub { display: flex; align-items: center; flex-wrap: wrap; gap: var(--b24-space-xs); min-width: 0; }
