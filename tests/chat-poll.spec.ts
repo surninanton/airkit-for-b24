@@ -143,6 +143,12 @@ test.describe('showResults и тон системных сообщений', () 
     expect(st.w).toBeLessThanOrEqual(560);
     expect(st.h).toBeGreaterThan(40); // две строки
     await expect(page.locator('.b24-chat-system--danger')).toHaveAttribute('role', 'alert');
+    // цвет у каждого тона свой (не голубой info)
+    const bg = (sel: string) => page.locator(sel).evaluate((el) => getComputedStyle(el).backgroundColor);
+    const tokenBg = (v: string) => page.evaluate((name) => { const d = document.createElement('div'); d.style.background = `var(${name})`; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, v);
+    expect(await bg('.b24-chat-system--warning > span')).toBe(await tokenBg('--b24-bg-warning'));
+    expect(await bg('.b24-chat-system--danger > span')).toBe(await tokenBg('--b24-bg-danger'));
+    expect(await bg('.b24-chat-system--warning > span')).not.toBe(await tokenBg('--b24-bg-info'));
     // без тона — по-прежнему строка по центру
     const plain = page.locator('.b24-chat-system:not([class*="--"]) > span').first();
     expect(await plain.evaluate((el) => getComputedStyle(el).textAlign)).toBe('center');
