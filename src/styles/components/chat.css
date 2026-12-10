@@ -103,6 +103,15 @@
 }
 .b24-chat-date > span { font-weight: var(--b24-font-weight-medium); }
 .b24-chat-system > span { font-style: italic; background: transparent; }
+/* системное сообщение с тоном: плашка с цветной полосой слева */
+.b24-chat-system[class*='b24-chat-system--'] { justify-content: flex-start; padding: 0 12px; }
+.b24-chat-system[class*='b24-chat-system--'] > span {
+  --_bg: var(--b24-bg-info, var(--b24-color-soft-blue-2)); --_color: var(--b24-text-primary); --_accent: var(--b24-color-primary);
+  max-width: 560px; padding: 8px 12px; font-style: normal; font-size: var(--b24-font-size-sm); text-align: left; white-space: pre-line; overflow-wrap: anywhere;
+  color: var(--_color); background: var(--_bg); border-radius: var(--b24-radius-md); box-shadow: inset 3px 0 0 var(--_accent);
+}
+.b24-chat-system--warning > span { --_bg: var(--b24-bg-warning); --_accent: var(--b24-color-warning-strong); }
+.b24-chat-system--danger > span { --_bg: var(--b24-bg-danger); --_accent: var(--b24-color-danger); }
 
 .b24-chat-msg { display: flex; align-items: flex-end; gap: 8px; max-width: min(78%, 640px); }
 .b24-chat-msg.is-out { align-self: flex-end; flex-direction: row-reverse; }

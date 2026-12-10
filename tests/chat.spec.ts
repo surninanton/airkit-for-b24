@@ -17,7 +17,7 @@ test('чаты: список, лента, отправка, «не достав�
   await expect(feed.locator('.b24-chat-date').first()).toBeVisible();
   // лента внизу
   await expect.poll(() => feed.evaluate((f) => f.scrollHeight - f.scrollTop - f.clientHeight)).toBeLessThan(5);
-  await expect(feed.locator('.b24-chat-system')).toContainText('Диалог принят');
+  await expect(feed.locator('.b24-chat-system').first()).toContainText('Диалог принят');
   await expect(feed.locator('.b24-chat-att--geo')).toContainText('ул. Строителей, 12');
   await expect(feed.locator('.b24-chat-att--file')).toContainText('1,8 МБ');
   await expect(feed.locator('.b24-chat-att--voice audio')).toHaveCount(1);
@@ -59,7 +59,7 @@ test('чаты: «Показать раньше» — позиция прокр�
   await expect.poll(() => feed.evaluate((f) => f.scrollHeight - f.scrollTop - f.clientHeight)).toBeLessThan(5);
   const anchor = feed.locator('.b24-chat-system').first();
   await feed.evaluate((f) => { f.scrollTop = 0; });
-  await expect(feed.locator('.b24-chat-msg')).toHaveCount(25, { timeout: 5000 });
+  await expect(feed.locator('.b24-chat-msg')).toHaveCount(26, { timeout: 5000 });
   const before = await anchor.evaluate((el) => el.getBoundingClientRect().top);
   // якорь остался на месте (±2px): лента не прыгнула к началу
   const top = await feed.evaluate((f) => f.scrollTop);

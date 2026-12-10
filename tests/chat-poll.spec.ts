@@ -113,3 +113,38 @@ test('аватар с неквадратным фото остаётся кру�
   expect(Math.round(box.h)).toBe(Math.round(box.w));
   expect(Math.round(box.ih)).toBe(Math.round(box.h));
 });
+
+test.describe('showResults и тон системных сообщений', () => {
+  test.beforeEach(({}, info) => { test.skip(info.project.name === 'mobile', 'на телефоне переписка открывается из списка'); });
+  test('showResults: полосы до голоса, «К голосованию» ↔ «Результаты», голос', async ({ page }) => {
+    await open(page, '/chat.html');
+    const poll = page.locator('.b24-chat-att--poll', { hasText: 'Когда проведём планёрку?' });
+    await poll.scrollIntoViewIfNeeded();
+    await expect(poll.locator('.b24-poll__result')).toHaveCount(2);
+    await expect(poll.locator('.b24-poll__choice')).toHaveCount(0);
+    await poll.getByRole('button', { name: 'К голосованию' }).click();
+    await expect(poll.locator('.b24-poll__choice')).toHaveCount(2);
+    await poll.getByRole('button', { name: 'Результаты' }).click();
+    await expect(poll.locator('.b24-poll__result')).toHaveCount(2);
+    await poll.getByRole('button', { name: 'К голосованию' }).click();
+    await poll.getByText('Во вторник').click();
+    await expect(poll.locator('.b24-poll__result.is-mine')).toContainText('Во вторник');
+    await expect(poll.getByRole('button', { name: 'К голосованию' })).toHaveCount(0);
+  });
+
+  test('системное сообщение с тоном: плашка слева с полосой, переносы строк', async ({ page }) => {
+    await open(page, '/chat.html');
+    const warn = page.locator('.b24-chat-system--warning > span');
+    await warn.scrollIntoViewIfNeeded();
+    const st = await warn.evaluate((el) => { const c = getComputedStyle(el); return { ws: c.whiteSpace, ta: c.textAlign, shadow: c.boxShadow, w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height }; });
+    expect(st.ws).toBe('pre-line');
+    expect(st.ta).toBe('left');
+    expect(st.shadow).not.toBe('none');
+    expect(st.w).toBeLessThanOrEqual(560);
+    expect(st.h).toBeGreaterThan(40); // две строки
+    await expect(page.locator('.b24-chat-system--danger')).toHaveAttribute('role', 'alert');
+    // без тона — по-прежнему строка по центру
+    const plain = page.locator('.b24-chat-system:not([class*="--"]) > span').first();
+    expect(await plain.evaluate((el) => getComputedStyle(el).textAlign)).toBe('center');
+  });
+});

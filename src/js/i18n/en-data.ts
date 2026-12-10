@@ -233,6 +233,7 @@ export const enData: Record<string, string> = {
   'до': 'until',
   'Голосовать': 'Vote',
   'Отменить голос': 'Cancel vote',
+  'К голосованию': 'Back to voting',
   'Напомнить ({n})': 'Remind ({n})',
   'Напомнить': 'Remind',
   'Вопрос': 'Question',

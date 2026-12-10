@@ -363,6 +363,8 @@ export interface ChatPoll {
   canUnvote?: boolean;
   /** кнопка «Завершить» */
   canClose?: boolean;
+  /** показать результаты до голоса (для тех, кто завершает опрос): полосы и цифры, а кнопка «К голосованию» открывает варианты; после голоса и в завершённом опросе результаты и так видны */
+  showResults?: boolean;
   /** кнопка «Напомнить (N)»; N — notVoted */
   canRemind?: boolean;
   /** сколько ещё не проголосовало: число в «Напомнить (N)» */
@@ -403,6 +405,8 @@ export interface ChatMessage {
   mine?: boolean;
   /** in — входящее, out — наше, system — служебная строка по центру («Диалог закрыт»), note — заметка для сотрудников (жёлтая, с замком) */
   dir: 'in' | 'out' | 'system' | 'note';
+  /** для dir: 'system': тон — info | warning | danger рисуют плашку с фоном и цветной полосой слева (текст слева, переносы строк сохраняются, до 560px); без тона — серая строка по центру */
+  tone?: 'info' | 'warning' | 'danger';
   text?: string;
   time: ChatDate;
   /** подпись над пузырём: имя сотрудника в исходящих, участника — в групповом чате */
@@ -635,9 +639,12 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
 
   /** выбранное в многовариантном опросе до нажатия «Голосовать» переживает перерисовку сообщения */
   const pollPick = new Map<string, Set<number>>();
+  /** вид опроса, который выбрал сам пользователь кнопкой «Результаты» / «К голосованию» */
+  const pollView = new Map<string, 'results' | 'vote'>();
   const pollCard = (a: ChatPoll, m: ChatMessage): HTMLElement => {
     const closed = !!a.closed;
-    const results = !!a.voted || closed;
+    const canToggle = !!a.showResults && !a.voted && !closed;
+    const results = !!a.voted || closed || (canToggle && (pollView.get(m.id) ?? 'results') === 'results');
     const total = a.votersCount ?? a.options.reduce((acc, o) => acc + (o.count ?? 0), 0);
     const max = Math.max(0, ...a.options.map((o) => o.count ?? 0));
     const el = h('div', { class: `b24-chat-att b24-chat-att--poll${closed ? ' is-closed' : ''}${results ? ' is-results' : ''}` });
@@ -691,6 +698,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       acts.append(b);
       return b;
     };
+    if (canToggle) btn(results ? t('К голосованию') : t('Результаты'), 'b24-btn--secondary', () => { pollView.set(m.id, results ? 'vote' : 'results'); const host = el.parentElement; if (host) host.replaceChild(pollCard(a, m), el); else el.replaceWith(pollCard(a, m)); });
     if (!results && a.multi && !closed) voteBtn = btn(t('Голосовать'), 'b24-btn--primary', () => { const idx = [...pick].sort((x, y) => x - y); pollPick.delete(m.id); options.onPollVote?.(m.id, idx, m); }, !pick.size);
     if (a.voted && !closed && a.canUnvote) btn(t('Отменить голос'), 'b24-btn--secondary', () => options.onPollUnvote?.(m.id, m));
     if (!closed && a.canRemind) btn(a.notVoted != null ? t('Напомнить ({n})', { n: a.notVoted }) : t('Напомнить'), 'b24-btn--secondary', () => options.onPollRemind?.(m.id, m));
@@ -855,7 +863,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   };
 
   const buildMessage = (m: ChatMessage, prev?: ChatMessage): HTMLElement => {
-    if (m.dir === 'system') return h('div', { class: 'b24-chat-system', 'data-id': m.id }, h('span', {}, m.text ?? ''));
+    if (m.dir === 'system') return h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, h('span', {}, m.text ?? ''));
     const d = toDate(m.time);
     // подряд от одного автора в пределах 5 минут — без повторной подписи
     const grouped = !!prev && prev.dir === m.dir && prev.author === m.author && dayNum(toDate(prev.time)) === dayNum(d) && d.getTime() - toDate(prev.time).getTime() < 5 * 60000;
