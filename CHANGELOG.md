@@ -2,6 +2,16 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.64.0
+
+Опрос в ленте чата и окно создания опроса.
+
+- `ChatAttachment { type: 'poll' }` (тип `ChatPoll`, `ChatPollOption`): `question`, `options: [{ text, count, mine?, voters?: [{ id, name }] }]`, `multi`, `anon`, `voted`, `votersCount`, `membersCount`, `closed`, `closesAt`, `canUnvote`, `canClose`, `canRemind`, `notVoted`. До голоса и пока опрос открыт — варианты с радио (один ответ — голос уходит сразу) или флажками (кнопка «Голосовать», выбранное переживает перерисовку); после голоса или завершения — полосы с `% · число`, «✓» у своего, у победителя завершённого опроса выделение. Внизу «проголосовали N из M · до 18:00 / Завершён» и кнопки «Отменить голос», «Напомнить (N)», «Завершить». Анонимный: бейдж «Анонимный опрос», без списка голосовавших.
+- Колбэки ленты: `onPollVote(messageId, optionIdx[], message)`, `onPollUnvote`, `onPollClose`, `onPollRemind`, `onPollVoters(messageId, optionIdx, message)` (клик по варианту, когда он не анонимный и в нём есть голоса; без колбэка — подсказка с именами). Цифры обновляются через `feed.update(id, { attachments })`. Те же пропсы у `<ChatFeed>`.
+- `replyTo.attachment: 'poll'` — подпись «Опрос».
+- `pollDialog(options?)` (`B24UI.pollDialog`, экспорт из `airkit-for-b24/react`): вопрос, 2–10 вариантов (Enter — следующий или новый вариант), «Несколько ответов», «Анонимный опрос», срок (без срока, вручную, час, 3 часа, до конца дня, сутки, 3 дня, неделя) → `Promise<{ question, options, multi, anon, closesIn, closesAt } | null>`; `closesIn` — секунд до завершения (`null` — без срока).
+- Поле ответа: `onPoll` добавляет кнопку «Опрос» (значок `chart`) рядом со скрепкой; у `<ChatComposer>` тоже.
+
 ## 0.63.0
 
 `AppShell`: порядок в прилипшей шапке и `<Filter>` в поиске оболочки.

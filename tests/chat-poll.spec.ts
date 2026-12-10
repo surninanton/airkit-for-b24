@@ -1,0 +1,95 @@
+import { test, expect } from '@playwright/test';
+import { open } from './helpers';
+
+test.describe('опрос в ленте чата', () => {
+  test('голосование, полосы с процентами, отмена, завершение, кто голосовал', async ({ page }) => {
+    await open(page, '/chat.html');
+    const poll = page.locator('.b24-chat-att--poll').first();
+    await poll.scrollIntoViewIfNeeded();
+    await expect(poll.locator('.b24-poll__question')).toHaveText('Куда поедем на выходных?');
+    await expect(poll.locator('.b24-poll__kind')).toContainText('один ответ');
+    await expect(poll.locator('.b24-poll__choice')).toHaveCount(3);
+    await expect(poll.locator('.b24-poll__status')).toContainText('проголосовали 3 из 8');
+    await poll.getByText('На озеро').click();
+    await expect(poll.locator('.b24-poll__result')).toHaveCount(3);
+    const mine = poll.locator('.b24-poll__result.is-mine');
+    await expect(mine).toContainText('На озеро');
+    await expect(mine.locator('.b24-poll__num')).toHaveText('50% · 2');
+    await expect(poll.locator('.b24-poll__status')).toContainText('проголосовали 4 из 8');
+    // клик по варианту — кто выбрал
+    await poll.locator('.b24-poll__result', { hasText: 'В лес' }).click();
+    await expect(page.locator('.b24-modal')).toContainText('Анна Белова');
+    await page.keyboard.press('Escape');
+    // отмена голоса
+    await poll.getByRole('button', { name: 'Отменить голос' }).click();
+    await expect(poll.locator('.b24-poll__choice')).toHaveCount(3);
+    // завершение: победитель выделен, кнопок нет
+    await poll.getByRole('button', { name: 'Завершить' }).click();
+    await expect(poll.locator('.b24-poll__status')).toContainText('Завершён');
+    await expect(poll.locator('.b24-poll__result.is-winner')).toContainText('В лес');
+    await expect(poll.locator('.b24-poll__actions')).toHaveCount(0);
+  });
+
+  test('pollDialog: проверка, Enter — новый вариант, срок, результат', async ({ page }) => {
+    await open(page, '/chat.html');
+    await page.evaluate(() => { (window as any).__res = undefined; (window as any).B24UI.pollDialog().then((r: unknown) => { (window as any).__res = r ?? null; }); });
+    const dlg = page.locator('.b24-modal');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('.b24-poll-dialog__option')).toHaveCount(2);
+    await dlg.getByRole('button', { name: 'Создать' }).click();
+    await expect(dlg.getByRole('alert')).toHaveText('Введите вопрос');
+    await dlg.getByLabel('Вопрос').first().fill('Во сколько встретимся?');
+    await dlg.getByRole('button', { name: 'Создать' }).click();
+    await expect(dlg.getByRole('alert')).toContainText('хотя бы два');
+    const opts = dlg.locator('.b24-poll-dialog__option input');
+    await opts.nth(0).fill('10:00');
+    await opts.nth(1).fill('11:00');
+    await opts.nth(1).press('Enter');
+    await expect(dlg.locator('.b24-poll-dialog__option')).toHaveCount(3);
+    await expect(opts.nth(2)).toBeFocused();
+    await opts.nth(2).fill('12:00');
+    // до 10 вариантов
+    for (let i = 0; i < 7; i++) await dlg.getByRole('button', { name: 'Добавить вариант' }).click();
+    await expect(dlg.locator('.b24-poll-dialog__option')).toHaveCount(10);
+    await expect(dlg.getByRole('button', { name: 'Добавить вариант' })).toBeHidden();
+    for (let i = 0; i < 7; i++) await dlg.locator('.b24-poll-dialog__remove').last().click();
+    await dlg.getByText('Несколько ответов').click();
+    await dlg.getByText('Анонимный опрос').click();
+    await dlg.getByLabel('Срок').selectOption('3h');
+    await dlg.getByRole('button', { name: 'Создать' }).click();
+    await expect(dlg).toHaveCount(0);
+    const r = await page.evaluate(() => (window as any).__res);
+    expect(r).toMatchObject({ question: 'Во сколько встретимся?', options: ['10:00', '11:00', '12:00'], multi: true, anon: true, closesIn: 10800 });
+  });
+
+  test('кнопка «Опрос» в composer, multi и анонимный, replyTo «Опрос»', async ({ page }) => {
+    await open(page, '/chat.html');
+    await page.locator('.b24-chat-composer__poll').click();
+    const dlg = page.locator('.b24-modal');
+    await dlg.getByLabel('Вопрос').first().fill('Что заказать?');
+    const opts = dlg.locator('.b24-poll-dialog__option input');
+    await opts.nth(0).fill('Пицца');
+    await opts.nth(1).fill('Роллы');
+    await dlg.getByText('Несколько ответов').click();
+    await dlg.getByText('Анонимный опрос').click();
+    await dlg.getByRole('button', { name: 'Создать' }).click();
+    const poll = page.locator('.b24-chat-att--poll', { hasText: 'Что заказать?' });
+    await expect(poll.locator('.b24-poll__kind')).toHaveText('Анонимный опрос · несколько ответов');
+    const vote = poll.getByRole('button', { name: 'Голосовать' });
+    await expect(vote).toBeDisabled();
+    await poll.getByText('Пицца').click();
+    await poll.getByText('Роллы').click();
+    await expect(vote).toBeEnabled();
+    await vote.click();
+    await expect(poll.locator('.b24-poll__result')).toHaveCount(2);
+    // анонимный: клик по варианту ничего не открывает
+    await expect(poll.locator('button.b24-poll__result')).toHaveCount(0);
+    await expect(poll.locator('.b24-poll__result.is-mine')).toHaveCount(2);
+    const rp = await page.evaluate(() => {
+      const el = document.createElement('div'); document.body.append(el);
+      const f = (window as any).B24UI.createChatFeed(el, { messages: [{ id: 'x', dir: 'in', time: new Date(), text: 'ок', replyTo: { id: 'y', attachment: 'poll' } }] });
+      const text = el.querySelector('.b24-chat-msg__reply-text')?.textContent; f.destroy(); el.remove(); return text;
+    });
+    expect(rp).toBe('Опрос');
+  });
+});

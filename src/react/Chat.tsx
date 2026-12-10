@@ -149,11 +149,11 @@ export interface ChatFeedProps extends Omit<ChatFeedOptions, 'messages'> {
  * Лента: передавайте весь список messages — кит сам поймёт, что пришло сверху («Показать раньше», позиция сохраняется)
  * или снизу (прокрутка вниз, если пользователь был у низа или сообщение наше).
  */
-export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick, showAvatars, emptyText, noteLabel, reactionsHint, reactionsInBubble, onReact, quickReactions, onReply, onEdit, copy, actions, decorate, formatting, onReplyClick, onQuote, onForward, hasNewer, onLoadNewer, onLoadAround, feedRef }: ChatFeedProps) {
+export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick, showAvatars, emptyText, noteLabel, reactionsHint, reactionsInBubble, onReact, quickReactions, onReply, onEdit, copy, actions, decorate, formatting, onReplyClick, onQuote, onForward, hasNewer, onLoadNewer, onLoadAround, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, feedRef }: ChatFeedProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatFeedHandle | null>(null);
-  const cbs = useRef({ onLoadMore, onRetry, onPhotoClick, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward });
-  cbs.current = { onLoadMore, onRetry, onPhotoClick, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward };
+  const cbs = useRef({ onLoadMore, onRetry, onPhotoClick, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters });
+  cbs.current = { onLoadMore, onRetry, onPhotoClick, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters };
   useEffect(() => {
     h.current = createChatFeed(host.current!, {
       messages, hasMore, hasNewer, showAvatars, emptyText, quickReactions, copy, noteLabel, reactionsHint, reactionsInBubble, formatting,
@@ -170,6 +170,11 @@ export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick,
       onLoadAround: onLoadAround ? (id) => cbs.current.onLoadAround!(id) : undefined,
       onRetry: onRetry ? (m) => cbs.current.onRetry?.(m) : undefined,
       onPhotoClick: onPhotoClick ? (a, m) => cbs.current.onPhotoClick?.(a, m) : undefined,
+      onPollVote: onPollVote ? (id, idx, m) => cbs.current.onPollVote?.(id, idx, m) : undefined,
+      onPollUnvote: onPollUnvote ? (id, m) => cbs.current.onPollUnvote?.(id, m) : undefined,
+      onPollClose: onPollClose ? (id, m) => cbs.current.onPollClose?.(id, m) : undefined,
+      onPollRemind: onPollRemind ? (id, m) => cbs.current.onPollRemind?.(id, m) : undefined,
+      onPollVoters: onPollVoters ? (id, i, m) => cbs.current.onPollVoters?.(id, i, m) : undefined,
     });
     if (feedRef) feedRef.current = h.current;
     return () => { h.current?.destroy(); if (feedRef) feedRef.current = null; };
@@ -190,14 +195,14 @@ export interface ChatComposerProps extends ChatComposerOptions {
   composerRef?: MutableRefObject<ChatComposerHandle | null>;
 }
 /** Поле ответа: Enter — отправить, Shift+Enter — новая строка; false из onSend — текст остаётся */
-export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage }: ChatComposerProps) {
+export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll }: ChatComposerProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatComposerHandle | null>(null);
-  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage });
-  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage };
+  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll });
+  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll };
   useEffect(() => {
     h.current = createChatComposer(host.current!, {
-      placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers,
+      placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers, onPoll: onPoll ? () => cbs.current.onPoll?.() : undefined,
       onReplyCancel: onReplyCancel ? () => cbs.current.onReplyCancel?.() : undefined,
       onQuickReplyCreate: onQuickReplyCreate ? () => cbs.current.onQuickReplyCreate?.() : undefined,
       onQuickReplyManage: onQuickReplyManage ? () => cbs.current.onQuickReplyManage?.() : undefined,

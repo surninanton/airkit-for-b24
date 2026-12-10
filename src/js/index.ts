@@ -25,10 +25,11 @@ export { createUploader, formatSize, type UploaderOptions, type UploaderHandle, 
 export { createEntityEditor, formatMoney, type EntityEditorOptions, type EntityEditorHandle, type EditorField, type EditorSection, type EditorValues, type EditorFieldType } from './editor';
 export { initComposer, initTimelinePin, setTimelinePinned, autoResize, formatTimelineTime, type ComposerHandle } from './timeline';
 export { initTopnavMore } from './topnav-more';
+export { pollDialog, type PollDialogResult, type PollDialogOptions } from './poll-dialog';
 export {
   createChatList, createChatRail, chatMenuItems, createChatFeed, createChatComposer, initChatLayout, formatChatListTime, formatChatDay,
   type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatDate,
-  type ChatMessage, type ChatAttachment, type ChatFeedOptions, type ChatFeedHandle, type ChatAroundResult, type ChatScrollOptions, type ChatSelectAction, type ChatPinnedMessage, type ChatFeedBackground, type ChatMentionsOptions, type ChatMentionCandidate,
+  type ChatMessage, type ChatAttachment, type ChatPoll, type ChatPollOption, type ChatFeedOptions, type ChatFeedHandle, type ChatAroundResult, type ChatScrollOptions, type ChatSelectAction, type ChatPinnedMessage, type ChatFeedBackground, type ChatMentionsOptions, type ChatMentionCandidate,
   type ChatComposerOptions, type ChatComposerHandle, type ChatQuickReply, type ChatQuickFolder, type ChatQuickReplies, type ChatLayoutHandle,
 } from './chat';
 export {

@@ -145,6 +145,28 @@
 .b24-chat-att.is-disabled:hover { background: color-mix(in srgb, var(--b24-text-subtle) 8%, transparent); }
 .b24-chat-att--voice audio { height: 32px; max-width: 240px; min-width: 0; flex: 1 1 auto; }
 
+/* Опрос в ленте (ChatAttachment { type: 'poll' }) */
+.b24-chat-att--poll { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: min(340px, 100%); min-width: 240px; padding: 8px 2px 2px; }
+.b24-poll__head { display: flex; align-items: flex-start; gap: 8px; }
+.b24-poll__head > svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 2px; color: var(--b24-color-primary); }
+.b24-poll__question { font-weight: var(--b24-font-weight-semibold); overflow-wrap: anywhere; }
+.b24-poll__kind { margin-top: -4px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-poll__options { display: flex; flex-direction: column; gap: 6px; }
+.b24-poll__choice { display: flex; align-items: flex-start; padding: 4px 0; }
+.b24-poll__choice > span { overflow-wrap: anywhere; }
+.b24-poll__result { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 5px 10px 5px 8px; font: inherit; color: inherit; text-align: left; background: color-mix(in srgb, var(--b24-text-subtle) 8%, transparent); border: 0; border-radius: 8px; overflow: hidden; }
+button.b24-poll__result { cursor: pointer; }
+button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-subtle) 14%, transparent); }
+.b24-poll__bar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--b24-color-primary) 18%, transparent); border-radius: inherit; transition: width var(--b24-duration-base, 200ms); }
+.b24-poll__result.is-mine .b24-poll__bar { background: color-mix(in srgb, var(--b24-color-primary) 30%, transparent); }
+.b24-poll__result.is-winner .b24-poll__bar { background: color-mix(in srgb, var(--b24-color-success) 32%, transparent); }
+.b24-poll__result.is-winner .b24-poll__text { font-weight: var(--b24-font-weight-semibold); }
+.b24-poll__mark { position: relative; flex: 0 0 16px; display: inline-flex; color: var(--b24-color-primary); }
+.b24-poll__text { position: relative; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.b24-poll__num { position: relative; flex: 0 0 auto; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); font-variant-numeric: tabular-nums; }
+.b24-poll__foot { font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-poll__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 /* Поле ответа */
 .b24-chat-composer { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; background: var(--b24-bg-surface); border-top: 1px solid var(--b24-divider); }
 .b24-chat-composer__quick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -541,3 +563,14 @@
 .b24-chat-rail__icon.has-color { width: 40px; height: 32px; margin: -2px 0; color: #1f2933; background: var(--b24-chat-rail-color); border-radius: 10px; }
 .b24-chat-rail__item.is-active .b24-chat-rail__icon.has-color, .b24-chat-rail__item[aria-current] .b24-chat-rail__icon.has-color { box-shadow: 0 0 0 2px var(--b24-color-primary); }
 .b24-chat-rail__icon.has-color .b24-chat-rail__counter { left: 28px; }
+
+/* Окно создания опроса (pollDialog) */
+.b24-poll-dialog { display: flex; flex-direction: column; gap: var(--b24-space-md); }
+.b24-poll-dialog__question { resize: vertical; min-height: 56px; height: auto; }
+.b24-poll-dialog__options { display: flex; flex-direction: column; gap: 6px; }
+.b24-poll-dialog__option { display: flex; align-items: center; gap: 4px; }
+.b24-poll-dialog__option > input { flex: 1 1 auto; min-width: 0; }
+.b24-poll-dialog__add { align-self: flex-start; }
+.b24-poll-dialog__flags { display: flex; flex-wrap: wrap; gap: var(--b24-space-md); }
+.b24-poll-dialog .b24-field > .b24-select + .b24-input { margin-top: 6px; }
+.b24-poll-dialog__error { font-size: var(--b24-font-size-sm); color: var(--b24-color-danger); }

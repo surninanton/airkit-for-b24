@@ -329,7 +329,45 @@ export type ChatAttachment =
   | { type: 'sticker'; url?: string; label?: string }
   /** video: player — адрес встроенного плеера (iframe, VK video_ext.php): превью с ▶, по клику плеер в пузыре 16:9; без player — превью-ссылка на url; без обоих — неактивная плашка */
   | { type: 'video'; player?: string; url?: string; thumb?: string; name?: string; duration?: number }
-  | { type: 'geo'; lat: number; lng: number; label?: string; url?: string };
+  | { type: 'geo'; lat: number; lng: number; label?: string; url?: string }
+  /** опрос: до голоса — варианты (радио / флажки), после голоса или завершения — полосы с процентами; действия — колбэки ленты onPollVote / onPollUnvote / onPollClose / onPollRemind / onPollVoters */
+  | ({ type: 'poll' } & ChatPoll);
+
+export interface ChatPollOption {
+  text: string;
+  /** сколько человек выбрали */
+  count?: number;
+  /** вы выбрали этот вариант («✓») */
+  mine?: boolean;
+  /** кто выбрал (не для анонимного опроса): клик по варианту → onPollVoters, подсказка с именами */
+  voters?: Array<{ id: string | number; name: string }>;
+}
+export interface ChatPoll {
+  question: string;
+  options: ChatPollOption[];
+  /** можно выбрать несколько вариантов (флажки и кнопка «Голосовать») */
+  multi?: boolean;
+  /** анонимный: без списка голосовавших, бейдж «Анонимный опрос» */
+  anon?: boolean;
+  /** вы проголосовали */
+  voted?: boolean;
+  /** проголосовало человек (знаменатель процентов; по умолчанию — сумма count) */
+  votersCount?: number;
+  /** всего участников: «проголосовали N из M» */
+  membersCount?: number;
+  /** опрос завершён */
+  closed?: boolean;
+  /** срок: «до 18:00» */
+  closesAt?: ChatDate;
+  /** кнопка «Отменить голос» (после голоса, пока опрос открыт) */
+  canUnvote?: boolean;
+  /** кнопка «Завершить» */
+  canClose?: boolean;
+  /** кнопка «Напомнить (N)»; N — notVoted */
+  canRemind?: boolean;
+  /** сколько ещё не проголосовало: число в «Напомнить (N)» */
+  notVoted?: number;
+}
 
 export interface ChatReaction {
   emoji: string;
@@ -349,7 +387,7 @@ export interface ChatReplyRef {
   id: string;
   author?: string;
   text?: string;
-  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | (string & {});
+  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | 'poll' | (string & {});
   quote?: boolean;
 }
 export interface ChatMessageAction {
@@ -456,6 +494,16 @@ export interface ChatFeedOptions {
   /** повторить отправку («не доставлено» → «Повторить») */
   onRetry?: (message: ChatMessage) => void;
   onPhotoClick?: (attachment: ChatAttachment & { type: 'photo' }, message: ChatMessage) => void;
+  /** опрос: проголосовали (индексы вариантов; у одиночного — один). Обновите цифры через feed.update(id, { attachments }) */
+  onPollVote?: (messageId: string, optionIdx: number[], message: ChatMessage) => void;
+  /** «Отменить голос» */
+  onPollUnvote?: (messageId: string, message: ChatMessage) => void;
+  /** «Завершить» */
+  onPollClose?: (messageId: string, message: ChatMessage) => void;
+  /** «Напомнить (N)» */
+  onPollRemind?: (messageId: string, message: ChatMessage) => void;
+  /** клик по варианту в неанонимном опросе: показать, кто выбрал (voters лежат в option.voters) */
+  onPollVoters?: (messageId: string, optionIdx: number, message: ChatMessage) => void;
   emptyText?: string;
   /** подпись заметок (dir: 'note') над текстом; по умолчанию «Видят только сотрудники» */
   noteLabel?: string;
@@ -585,8 +633,75 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   let stick = true;
   let programmatic = false;
 
+  /** выбранное в многовариантном опросе до нажатия «Голосовать» переживает перерисовку сообщения */
+  const pollPick = new Map<string, Set<number>>();
+  const pollCard = (a: ChatPoll, m: ChatMessage): HTMLElement => {
+    const closed = !!a.closed;
+    const results = !!a.voted || closed;
+    const total = a.votersCount ?? a.options.reduce((acc, o) => acc + (o.count ?? 0), 0);
+    const max = Math.max(0, ...a.options.map((o) => o.count ?? 0));
+    const el = h('div', { class: `b24-chat-att b24-chat-att--poll${closed ? ' is-closed' : ''}${results ? ' is-results' : ''}` });
+    el.append(h('div', { class: 'b24-poll__head' }, html(icon('chart', { size: 16 })), h('span', { class: 'b24-poll__question' }, a.question)));
+    const kind = [a.anon ? t('Анонимный опрос') : t('Опрос'), a.multi ? t('несколько ответов') : t('один ответ')].join(' · ');
+    el.append(h('div', { class: 'b24-poll__kind' }, kind));
+    const list = h('div', { class: 'b24-poll__options', role: results ? 'list' : a.multi ? 'group' : 'radiogroup', 'aria-label': a.question });
+    const pick = pollPick.get(m.id) ?? new Set<number>();
+    pollPick.set(m.id, pick);
+    let voteBtn: HTMLButtonElement | null = null;
+    a.options.forEach((o, i) => {
+      if (!results) {
+        const input = h('input', { type: a.multi ? 'checkbox' : 'radio', name: `b24-poll-${m.id}`, value: String(i) }) as HTMLInputElement;
+        input.checked = pick.has(i);
+        input.addEventListener('change', () => {
+          if (a.multi) { if (input.checked) pick.add(i); else pick.delete(i); if (voteBtn) voteBtn.disabled = !pick.size; return; }
+          pollPick.delete(m.id);
+          options.onPollVote?.(m.id, [i], m);
+        });
+        list.append(h('label', { class: 'b24-check b24-poll__choice' }, input, h('span', {}, o.text)));
+        return;
+      }
+      const count = o.count ?? 0;
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      const names = !a.anon && o.voters?.length ? o.voters.map((v) => v.name).join(', ') : '';
+      const clickable = !a.anon && !!options.onPollVoters && count > 0;
+      const row = h(clickable ? 'button' : 'div', { class: `b24-poll__result${o.mine ? ' is-mine' : ''}${closed && count > 0 && count === max ? ' is-winner' : ''}`, role: clickable ? undefined : 'listitem', title: names || undefined, ...(clickable ? { type: 'button' } : {}) },
+        h('span', { class: 'b24-poll__bar', style: `width:${pct}%` }),
+        h('span', { class: 'b24-poll__mark', 'aria-hidden': 'true' }, o.mine ? html(icon('check', { size: 14 })) : ''),
+        h('span', { class: 'b24-poll__text' }, o.text),
+        h('span', { class: 'b24-poll__num' }, `${pct}% · ${count}`));
+      if (o.mine) row.setAttribute('aria-label', `${o.text}, ${t('ваш выбор')}, ${pct}%, ${count}`);
+      if (clickable) row.addEventListener('click', () => options.onPollVoters!(m.id, i, m));
+      list.append(row);
+    });
+    el.append(list);
+    const foot: Array<string | HTMLElement> = [];
+    const parts = [t('проголосовали {n}', { n: total }) + (a.membersCount != null ? ` ${t('из {m}', { m: a.membersCount })}` : '')];
+    if (closed) parts.push(t('Завершён'));
+    else if (a.closesAt != null) {
+      const d = toDate(a.closesAt);
+      parts.push(`${t('до')} ${dayNum(d) === dayNum(new Date()) ? '' : `${formatChatDay(d)}, `}${hm(d)}`);
+    }
+    foot.push(h('span', { class: 'b24-poll__status' }, parts.join(' · ')));
+    el.append(h('div', { class: 'b24-poll__foot' }, ...foot));
+    const acts = h('div', { class: 'b24-poll__actions' });
+    const btn = (text: string, cls: string, fn: () => void, disabled = false) => {
+      const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${cls}` }, text) as HTMLButtonElement;
+      b.disabled = disabled;
+      b.addEventListener('click', fn);
+      acts.append(b);
+      return b;
+    };
+    if (!results && a.multi && !closed) voteBtn = btn(t('Голосовать'), 'b24-btn--primary', () => { const idx = [...pick].sort((x, y) => x - y); pollPick.delete(m.id); options.onPollVote?.(m.id, idx, m); }, !pick.size);
+    if (a.voted && !closed && a.canUnvote) btn(t('Отменить голос'), 'b24-btn--secondary', () => options.onPollUnvote?.(m.id, m));
+    if (!closed && a.canRemind) btn(a.notVoted != null ? t('Напомнить ({n})', { n: a.notVoted }) : t('Напомнить'), 'b24-btn--secondary', () => options.onPollRemind?.(m.id, m));
+    if (!closed && a.canClose) btn(t('Завершить'), 'b24-btn--secondary', () => options.onPollClose?.(m.id, m));
+    if (acts.childElementCount) el.append(acts);
+    return el;
+  };
+
   const attachment = (a: ChatAttachment, m: ChatMessage): HTMLElement => {
     switch (a.type) {
+      case 'poll': return pollCard(a, m);
       case 'photo': {
         // без адреса (вложение без ссылки): не битая картинка и не ссылка на текущую страницу, а неактивная плашка
         if (!a.url && !a.thumb) return h('div', { class: 'b24-chat-att b24-chat-att--file is-disabled' }, html(icon('image')), h('span', { class: 'b24-chat-att__body' }, h('span', { class: 'b24-chat-att__name' }, a.name ?? t('Фото'))));
@@ -729,7 +844,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   /** Блок «ответ на…» в пузыре: полоска акцента, автор, 1–2 строки; клик — к исходному сообщению. */
   const replyBlock = (m: ChatMessage): HTMLElement => {
     const r = m.replyTo!;
-    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер') };
+    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), poll: t('Опрос') };
     const body = r.text?.trim() ? (options.formatting ? toPlain(r.text) : r.text) : r.attachment ? kinds[r.attachment] ?? r.attachment : '';
     const el = h('div', { class: `b24-chat-msg__reply${r.quote ? ' is-quote' : ''}`, role: 'button', tabindex: '0', 'data-reply-id': r.id, title: t('Перейти к сообщению') },
       r.quote ? html(icon('quote', { size: 12 })) : '', r.author ? h('span', { class: 'b24-chat-msg__reply-author' }, r.author) : '', h('span', { class: 'b24-chat-msg__reply-text' }, body));
@@ -1322,6 +1437,8 @@ export interface ChatComposerOptions {
   emoji?: boolean;
   /** стикеры: в панели эмодзи (emoji: true) вкладки «Эмодзи | Стикеры»; паки — массив или загрузка при первом открытии вкладки; клик по стикеру — onSticker(item, pack) и панель закрывается. Недавние — в хранилище кита ('b24-stickers:recent', до 20) */
   stickers?: StickersOptions;
+  /** кнопка «Опрос» (значок chart) рядом со скрепкой; клик — onPoll (обычно открыть pollDialog() и отправить результат) */
+  onPoll?: () => void;
 }
 export interface ChatComposerHandle {
   element: HTMLElement;
@@ -2039,6 +2156,11 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     setQuickReplies: setQuick,
     destroy() { document.removeEventListener('keydown', onVoiceKey); if (dTimer) saveDraft(); if (vs) { vs.cancelled = true; if (vs.rec.state !== 'inactive') vs.rec.stop(); voiceCleanup(); } clearTimeout(mTimer); unResize(); dropCleanup.forEach((fn) => fn()); root.remove(); },
   };
+  if (options.onPoll) {
+    const pollBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__poll', 'aria-label': t('Опрос'), title: t('Опрос') }, html(icon('chart'))) as HTMLButtonElement;
+    pollBtn.addEventListener('click', () => options.onPoll?.());
+    handle.slots.actions.append(pollBtn);
+  }
   const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers }) : null;
   if (emojiBtn) { const base = handle.destroy; handle.destroy = () => { emojiBtn.destroy(); base(); }; }
   paintModes();

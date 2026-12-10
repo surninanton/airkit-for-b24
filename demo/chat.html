@@ -120,6 +120,8 @@
       { id: 'm7', dir: 'out', author: 'Оператор Елена', time: day(1, 18, 10), text: 'Напомню завтра утром.', status: 'failed', error: 'клиент ограничил сообщения от бота' },
       { id: 'm8', dir: 'in', time: ago(3), attachments: [{ type: 'voice', url: voice, duration: 2 }] },
       { id: 'm9', dir: 'in', time: ago(2), text: 'А доставка до Кутлинки сколько стоит?' },
+      { id: 'poll1', dir: 'in', author: 'Мария Орлова', time: ago(1), attachments: [{ type: 'poll', question: 'Куда поедем на выходных?', multi: false, votersCount: 3, membersCount: 8, closesAt: new Date(Date.now() + 5 * 3600e3), canClose: true, canRemind: true, notVoted: 5,
+        options: [{ text: 'В лес', count: 2, voters: [{ id: 1, name: 'Анна Белова' }, { id: 2, name: 'Игорь Лукин' }] }, { text: 'На озеро', count: 1, voters: [{ id: 3, name: 'Олег Рябов' }] }, { text: 'Остаёмся дома', count: 0, voters: [] }] }] },
     ],
   };
   const sample = (d) => [
@@ -161,6 +163,20 @@
     }, 500)),
     reactionsHint: 'Нажмите, чтобы поставить или убрать свою',
     onPhotoClick: (a) => B24UI.openLightbox([{ src: a.url, caption: a.name ?? '', alt: a.name ?? '' }], 0, { label: 'Просмотр изображения', prevLabel: 'Предыдущее', nextLabel: 'Следующее' }),
+    // опрос: цифры считает «сервер» — здесь прямо в демо
+    onPollVote: (id, idx) => {
+      const m = feeds[active].find((x) => x.id === id); const a = m.attachments[0];
+      const options = a.options.map((o, i) => idx.includes(i) ? { ...o, count: (o.count ?? 0) + 1, mine: true, voters: [...(o.voters ?? []), { id: 'me', name: 'Вы' }] } : o);
+      feed.update(id, { attachments: [{ ...a, options, voted: true, votersCount: (a.votersCount ?? 0) + 1, canUnvote: true }] });
+    },
+    onPollUnvote: (id) => {
+      const m = feeds[active].find((x) => x.id === id); const a = m.attachments[0];
+      const options = a.options.map((o) => o.mine ? { ...o, count: Math.max(0, o.count - 1), mine: false, voters: (o.voters ?? []).filter((v) => v.id !== 'me') } : o);
+      feed.update(id, { attachments: [{ ...a, options, voted: false, votersCount: Math.max(0, (a.votersCount ?? 1) - 1) }] });
+    },
+    onPollClose: (id) => { const a = feeds[active].find((x) => x.id === id).attachments[0]; feed.update(id, { attachments: [{ ...a, closed: true }] }); },
+    onPollRemind: () => B24UI.toast('Напоминание отправлено'),
+    onPollVoters: (id, i) => { const o = feeds[active].find((x) => x.id === id).attachments[0].options[i]; B24UI.modal({ title: o.text, content: (o.voters ?? []).map((v) => v.name).join(', ') || 'Пока никто', buttons: [{ text: 'Закрыть', variant: 'secondary' }] }); },
     onRetry: (m) => {
       feed.update(m.id, { status: 'sending', error: undefined });
       setTimeout(() => feed.update(m.id, { status: 'delivered' }), 700);
@@ -169,6 +185,12 @@
   window.__feed = feed; window.__list = list; window.__bar = () => bar; window.__openDock = (id) => openDock(id);
   const composer = window.__composer = B24UI.createChatComposer(document.getElementById('chat-composer'), {
     emoji: true,
+    onPoll: async () => {
+      const r = await B24UI.pollDialog();
+      if (!r) return;
+      const m = { id: `poll-${Date.now()}`, dir: 'out', author: 'Вы', time: new Date(), status: 'sent', attachments: [{ type: 'poll', question: r.question, multi: r.multi, anon: r.anon, votersCount: 0, membersCount: 8, closesAt: r.closesAt ?? undefined, canClose: true, canRemind: true, notVoted: 8, options: r.options.map((text) => ({ text, count: 0, voters: [] })) }] };
+      feeds[active] = [...feeds[active], m]; feed.setMessages(feeds[active]);
+    },
     // файлы можно бросать на всю переписку; проверка размера, числа и типа — для перетаскивания, вставки и скрепки
     dropTarget: document.querySelector('#chat .b24-chat__main'),
     accept: 'image/*,.pdf,.txt',
