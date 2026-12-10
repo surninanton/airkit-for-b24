@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { open } from './helpers';
 
 test.describe('опрос в ленте чата', () => {
+  test.beforeEach(({}, info) => { test.skip(info.project.name === 'mobile', 'на телефоне переписка открывается из списка'); });
   test('голосование, полосы с процентами, отмена, завершение, кто голосовал', async ({ page }) => {
     await open(page, '/chat.html');
     const poll = page.locator('.b24-chat-att--poll').first();
@@ -92,4 +93,23 @@ test.describe('опрос в ленте чата', () => {
     });
     expect(rp).toBe('Опрос');
   });
+});
+
+test('аватар с неквадратным фото остаётся кругом', async ({ page }) => {
+  await open(page, '/chat.html');
+  const box = await page.evaluate(() => new Promise<{ w: number; h: number; iw: number; ih: number }>((res) => {
+    const el = document.createElement('div');
+    el.innerHTML = "<span class='b24-avatar b24-avatar--lg'><img alt='' src=\"data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='360'%3E%3Crect width='120' height='360' fill='%23369'/%3E%3C/svg%3E\"></span>";
+    document.body.append(el);
+    const img = el.querySelector('img')!;
+    const done = () => {
+      const r = el.querySelector('.b24-avatar')!.getBoundingClientRect();
+      const i = img.getBoundingClientRect();
+      el.remove();
+      res({ w: r.width, h: r.height, iw: i.width, ih: i.height });
+    };
+    if (img.complete) done(); else img.onload = done;
+  }));
+  expect(Math.round(box.h)).toBe(Math.round(box.w));
+  expect(Math.round(box.ih)).toBe(Math.round(box.h));
 });
