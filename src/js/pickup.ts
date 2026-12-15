@@ -33,6 +33,10 @@ export interface PickupOrder {
   readyAt?: number | string | Date;
   /** оценка, минут до готовности (для «скоро» и экрана очереди) */
   eta?: number;
+  /** цвет полосы слева (CSS-цвет) — статус заказа в приложении. Если задан, полоса красится им, цвета ожидания на неё не влияют, а просрочка показывается бейджем «просрочен N мин» */
+  accent?: string;
+  /** обещанное время готовности: у готовящегося заказа после него появляется бейдж «просрочен N мин» */
+  dueAt?: number | string | Date;
   note?: string;
 }
 
@@ -46,7 +50,15 @@ export function pickupProgress(o: PickupOrder): number {
 export const pickupReady = (o: PickupOrder): boolean => o.ready ?? ((o.items ?? []).length > 0 && (o.items ?? []).every((i) => i.done));
 
 /* ── Рабочее место ─────────────────────────────────────── */
-export interface PickupIssueOptions { print: boolean }
+export interface PickupIssueOptions { print: boolean; /** заказ ещё готовится (только при issueCooking) */ cooking: boolean }
+export interface PickupIssueLabels {
+  /** подпись кнопки «Напечатать ФЧ и выдать» */
+  print?: string;
+  /** подпись кнопки «Выдать» */
+  plain?: string;
+  /** не показывать кнопку с печатью чека */
+  hidePrint?: boolean;
+}
 export interface PickupDeskOptions {
   orders?: PickupOrder[];
   /** минут ожидания: после warn — оранжевый, после late — красный и «Просрочено» (по умолчанию 30 и 45) */
@@ -54,8 +66,14 @@ export interface PickupDeskOptions {
   waitLate?: number;
   /** состав надо отметить целиком, прежде чем выдавать (по умолчанию да) */
   requireChecklist?: boolean;
-  /** «Выдать» / «Напечатать ФЧ и выдать»; промис — ждём, ошибка — заказ остаётся */
-  onIssue?: (order: PickupOrder, options: PickupIssueOptions) => void | Promise<void>;
+  /** «Выдать» / «Напечатать ФЧ и выдать»; промис — ждём, ошибка — заказ остаётся, `false` — тихая отмена (заказ остаётся, кнопки активны, без ошибки в консоли) */
+  onIssue?: (order: PickupOrder, options: PickupIssueOptions) => void | boolean | Promise<void | boolean>;
+  /** можно выдавать и готовящийся заказ: позиции в карточке кликабельны, кнопки выдачи доступны (при полной отметке состава); «Заказ ещё готовится» остаётся строкой «Готовится: a из b» (по умолчанию нет) */
+  issueCooking?: boolean;
+  /** вызывается перед onIssue (окно «точно выдать?», выбор оплаты); `false` — выдачу отменили: ничего не делаем, кнопки снова активны */
+  beforeIssue?: (order: PickupOrder, options: PickupIssueOptions) => boolean | Promise<boolean>;
+  /** подписи кнопок выдачи под заказ; `hidePrint` прячет кнопку с печатью чека */
+  issueLabels?: (order: PickupOrder) => PickupIssueLabels | void;
   onCall?: (order: PickupOrder) => void;
   /** оператор отметил позицию при выдаче (проверка состава) */
   onItemToggle?: (order: PickupOrder, index: number, done: boolean) => void;
@@ -106,12 +124,16 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
     const wait = minutesSince(o.readyAt);
     const tone = k === 'soon' ? 'soon' : k === 'late' ? 'late' : wait >= warn ? 'warn' : 'ok';
     const right = k === 'soon' ? (o.eta != null ? t('через {n} мин').replace('{n}', String(o.eta)) : t('готовится')) : t('{n} мин').replace('{n}', String(wait));
-    const el = h('button', { type: 'button', class: `b24-pickup__order is-${tone}${o.id === selected ? ' is-selected' : ''}`, 'data-id': o.id },
+    // просрочка бейджем: готовый — сверх waitLate (при accent), готовящийся — после dueAt
+    const lateMin = k === 'late' && o.accent ? Math.max(1, wait - late) : k === 'soon' && o.dueAt != null && Date.now() > +new Date(o.dueAt) ? Math.max(1, minutesSince(o.dueAt)) : 0;
+    const el = h('button', { type: 'button', class: `b24-pickup__order is-${tone}${o.accent ? ' has-accent' : ''}${o.id === selected ? ' is-selected' : ''}`, 'data-id': o.id },
       h('span', { class: 'b24-pickup__no' }, `№${o.no}`),
       h('span', { class: 'b24-pickup__who' }, o.name),
       h('span', { class: 'b24-pickup__wait' }, right),
+      ...(lateMin ? [h('span', { class: 'b24-pickup__overdue' }, t('просрочен {n} мин', { n: lateMin }))] : []),
       h('span', { class: 'b24-pickup__meta' }, [o.total != null ? formatMoney(o.total) : '', o.pay ?? '', o.paid ? t('оплачен') : ''].filter(Boolean).join(' · ')),
       ...(k === 'soon' ? [h('span', { class: 'b24-pickup__bar' }, h('i', { style: `width:${pickupProgress(o)}%` }))] : []));
+    if (o.accent) el.style.borderLeftColor = o.accent;
     el.addEventListener('click', () => select(o.id));
     return el;
   };
@@ -147,11 +169,13 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
     const k = kind(o);
     const items = o.items ?? [];
     const cooking = k === 'soon';
-    const mark = (i: PickupItem) => (cooking ? i.done : i.packed);
+    const packMode = !cooking || !!options.issueCooking;
+    const mark = (i: PickupItem) => (packMode ? i.packed : i.done);
     const done = items.filter(mark).length;
     const needCheck = (options.requireChecklist ?? true) && items.length > 0;
     const allChecked = done === items.length;
-    const canIssue = k !== 'soon' && (!needCheck || allChecked);
+    const canIssue = (k !== 'soon' || !!options.issueCooking) && (!needCheck || allChecked);
+    const cookedCount = items.filter((i) => i.done).length;
     const head = h('div', { class: 'b24-pickup__dhead' },
       h('div', {}, h('div', { class: 'b24-pickup__dno' }, `№${o.no}`, o.brand ? h('span', { class: 'b24-pickup__brand' }, o.brand) : ''),
         h('div', { class: 'b24-pickup__dname' }, o.name)));
@@ -165,26 +189,31 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
       h('span', {}, o.paid ? `● ${t('Оплачен')}${o.pay ? ` · ${o.pay}` : ''}` : `${t('К оплате')}${o.pay ? ` · ${o.pay}` : ''}`));
     const checklist = h('div', { class: 'b24-pickup__items' });
     items.forEach((it, i) => {
-      const row = h('button', { type: 'button', class: `b24-pickup__item${mark(it) ? ' is-done' : ''}`, 'aria-pressed': String(!!mark(it)), disabled: cooking },
+      const row = h('button', { type: 'button', class: `b24-pickup__item${mark(it) ? ' is-done' : ''}`, 'aria-pressed': String(!!mark(it)), disabled: !packMode },
         h('span', { class: 'b24-pickup__box', 'aria-hidden': 'true' }, mark(it) ? html(icon('check', { size: 16 })) : ''),
         h('span', { class: 'b24-pickup__iname' }, it.name), it.qty && it.qty > 1 ? h('span', { class: 'b24-pickup__qty' }, `× ${it.qty}`) : '');
       row.addEventListener('click', () => { it.packed = !it.packed; options.onItemToggle?.(o, i, !!it.packed); paintDetail(); });
       checklist.append(row);
     });
-    const progress = h('div', { class: 'b24-pickup__dprog' }, h('span', {}, k === 'soon' ? t('Готовится: {a} из {b}').replace('{a}', String(done)).replace('{b}', String(items.length)) : t('Состав: {a} из {b}').replace('{a}', String(done)).replace('{b}', String(items.length))),
+    const progress = h('div', { class: 'b24-pickup__dprog' }, h('span', {}, k === 'soon' ? t('Готовится: {a} из {b}').replace('{a}', String(cookedCount)).replace('{b}', String(items.length)) : t('Состав: {a} из {b}').replace('{a}', String(done)).replace('{b}', String(items.length))),
       h('span', { class: 'b24-pickup__bar' }, h('i', { style: `width:${pickupProgress(o)}%` })));
+    const labels = options.issueLabels?.(o) ?? {};
     const mk = (print: boolean, label: string, cls: string) => {
       const b = h('button', { type: 'button', class: `b24-btn b24-btn--lg ${cls}`, 'data-issue': print ? 'print' : 'plain' }, label) as HTMLButtonElement;
       b.disabled = !canIssue || (print && !!o.fiscal);
       b.addEventListener('click', async () => {
-        b.disabled = true;
-        try { await options.onIssue?.(o, { print }); orders = orders.filter((x) => x.id !== o.id); selected = null; input.value = ''; query = ''; paintList(); paintDetail(); input.focus(); }
-        catch (e) { console.error(e); b.disabled = false; }
+        const opts: PickupIssueOptions = { print, cooking };
+        actions.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+        try {
+          if (options.beforeIssue && (await options.beforeIssue(o, opts)) === false) { paintDetail(); return; }
+          if ((await options.onIssue?.(o, opts)) === false) { paintDetail(); return; }
+          orders = orders.filter((x) => x.id !== o.id); selected = null; input.value = ''; query = ''; paintList(); paintDetail(); input.focus();
+        } catch (e) { console.error(e); paintDetail(); }
       });
       return b;
     };
-    const actions = h('div', { class: 'b24-pickup__actions' }, mk(true, t('Напечатать ФЧ и выдать'), 'b24-btn--success'), mk(false, t('Выдать'), 'b24-btn--secondary'));
-    const hint = !canIssue ? h('div', { class: 'b24-pickup__lock' }, k === 'soon' ? t('Заказ ещё готовится') : t('Отметьте весь состав — тогда можно выдавать')) : '';
+    const actions: HTMLElement = h('div', { class: 'b24-pickup__actions' }, ...(labels.hidePrint ? [] : [mk(true, labels.print ?? t('Напечатать ФЧ и выдать'), 'b24-btn--success')]), mk(false, labels.plain ?? t('Выдать'), 'b24-btn--secondary'));
+    const hint = !canIssue ? h('div', { class: 'b24-pickup__lock' }, k === 'soon' && !options.issueCooking ? t('Заказ ещё готовится') : t('Отметьте весь состав — тогда можно выдавать')) : '';
     detail.append(head, pay, progress, checklist, ...(o.note ? [h('div', { class: 'b24-pickup__note' }, o.note)] : []), hint, actions);
   };
 

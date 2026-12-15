@@ -781,7 +781,7 @@ bar.setActions([{ id: 'phone', icon: 'phone', label: 'Телефон', variant: 
 
 ## Выдача заказов (самовывоз)
 
-`createPickupDesk(el, { orders, onIssue, onCall, requireChecklist? })` — рабочее место выдачи: поиск (№, 4+ цифры телефона, имя), очередь, карточка с проверкой состава и две кнопки: «Напечатать ФЧ и выдать» (`onIssue(order, { print: true })`) и «Выдать». `createQueueBoard(el, { cooking, ready, sound?, showMinutes?, pageSize? })` — экран очереди для клиентов. Заказ: `{ id, no, name, phone, brand, total, pay, paid, fiscal, readyAt, eta, items: [{ name, qty, done }] }`; `done` — позиция приготовлена (прогресс), `packed` — проверена при выдаче. Пример: `demo/pickup.html`.
+`createPickupDesk(el, { orders, onIssue, onCall, requireChecklist? })` — рабочее место выдачи: поиск (№, 4+ цифры телефона, имя), очередь, карточка с проверкой состава и две кнопки: «Напечатать ФЧ и выдать» (`onIssue(order, { print: true })`) и «Выдать». `createQueueBoard(el, { cooking, ready, sound?, showMinutes?, pageSize? })` — экран очереди для клиентов. Заказ: `{ id, no, name, phone, brand, total, pay, paid, fiscal, readyAt, eta, items: [{ name, qty, done }] }`; `done` — позиция приготовлена (прогресс), `packed` — проверена при выдаче. Опции: `issueCooking` (выдача готовящегося заказа), `beforeIssue(order, { print, cooking })` (`false` — отмена; так же отменяет `onIssue`, вернувший `false`), `issueLabels(order)` → `{ print, plain, hidePrint }`. Поля заказа: `accent` (цвет полосы слева; тогда просрочка — бейдж «просрочен N мин»), `dueAt` (обещанное время готовящегося). Пример: `demo/pickup.html`.
 
 ## Панель счётчиков
 
