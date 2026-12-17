@@ -326,10 +326,16 @@ const DEFAULT_ACTIONS = (): CallCardAction[] => [
   { id: 'transfer', label: t('Перевести'), icon: 'phoneForward' },
 ];
 /** Круглая кнопка действия звонка (зелёная «Ответить», красные «Отклонить» и «Завершить») с подписью под ней. */
+/** «Ответить» срабатывает по нажатию (pointerdown, основная кнопка), а не по отпусканию: перерисовка или сдвиг под курсором между нажатием и отпусканием не теряют ответ.
+ *  Следующий за ним click от мыши, пера и пальца (detail > 0) игнорируется; клавиатура (Enter/Space) и программный click() (detail 0) работают как обычно. */
+function onPress(b: HTMLElement, fn: () => void): void {
+  b.addEventListener('pointerdown', (e) => { if (e.button === 0 && e.isPrimary) fn(); });
+  b.addEventListener('click', (e) => { if ((e as MouseEvent).detail === 0) fn(); });
+}
 function roundCta(cls: string, ico: IconName, label: string, onClick: () => void): HTMLElement {
   const green = cls.includes('answer');
   const b = h('button', { type: 'button', class: `b24-callcard__round ${green ? 'is-answer' : 'is-end'} ${cls}`, 'aria-label': label, title: label }, html(icon(ico, { size: 24 })));
-  b.addEventListener('click', onClick);
+  if (green) onPress(b, onClick); else b.addEventListener('click', onClick);
   return h('span', { class: 'b24-callcard__cta' }, b, h('span', { class: 'b24-callcard__cta-label' }, label));
 }
 export const formatCallTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
@@ -489,7 +495,8 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
     miniEnd.title = endLabel;
     miniEnd.hidden = state === 'ended' && !options.onClose;
     miniEnd.classList.toggle('is-close', state === 'ended');
-    miniEnd.innerHTML = icon(state === 'ended' ? 'close' : 'phone', { size: 16 });
+    const endIco = state === 'ended' ? 'close' : 'phone';
+    if (miniEnd.dataset.ico !== endIco) { miniEnd.dataset.ico = endIco; miniEnd.innerHTML = icon(endIco, { size: 16 }); }
     paintStatus();
     paintButtons();
     clearInterval(timer);
@@ -525,7 +532,7 @@ export function createCallCard(host: HTMLElement, options: CallCardOptions = {})
   miniRestore.addEventListener('click', () => setMinimized(false));
   mini.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('button')) setMinimized(false); });
   miniEnd.addEventListener('click', () => { if (state === 'incoming') options.onDecline?.(); else if (state === 'ended') options.onClose?.(); else options.onHangup?.(); });
-  miniAnswer.addEventListener('click', () => options.onAnswer?.());
+  onPress(miniAnswer, () => options.onAnswer?.());
 
   // перетаскивание плавающей карточки (за всю верхнюю строку) и свёрнутой полоски (позиции хранятся отдельно)
   const draggable = floating && options.draggable !== false;

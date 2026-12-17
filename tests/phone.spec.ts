@@ -851,3 +851,55 @@ test('B24UI из b24ui.js — обычный объект: toast можно по
   });
   expect(ok).toBe(true);
 });
+
+test('карточка звонка: «Ответить» — по нажатию (один вызов), клавиатура работает, «Отклонить» остаётся на click', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__log = [];
+    w.__card = w.B24UI.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false, onAnswer: () => w.__log.push('answer'), onDecline: () => w.__log.push('decline') });
+  });
+  const log = () => page.evaluate(() => (window as any).__log.slice());
+  const ans = page.locator('.b24-callcard--floating .b24-callcard__answer');
+  const dec = page.locator('.b24-callcard--floating .b24-callcard__decline');
+  const center = async (l: typeof ans) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  // нажатие: вызов уже на pointerdown, после отпускания дубля нет
+  const a = await center(ans);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  expect(await log()).toEqual(['answer']);
+  await page.mouse.up();
+  expect(await log()).toEqual(['answer']);
+  // нажали на кнопке, ушли и отпустили в стороне: ответ уже принят
+  await page.mouse.down();
+  await page.mouse.move(a.x - 200, a.y + 200);
+  await page.mouse.up();
+  expect(await log()).toEqual(['answer', 'answer']);
+  // клавиатура
+  await page.evaluate(() => { (window as any).__log.length = 0; });
+  await ans.focus();
+  await page.keyboard.press('Enter');
+  expect(await log()).toEqual(['answer']);
+  // «Отклонить»: на pointerdown ничего, отвели курсор — отмена, click — вызов
+  const d = await center(dec);
+  await page.evaluate(() => { (window as any).__log.length = 0; });
+  await page.mouse.move(d.x, d.y);
+  await page.mouse.down();
+  expect(await log()).toEqual([]);
+  await page.mouse.move(d.x - 200, d.y + 200);
+  await page.mouse.up();
+  expect(await log()).toEqual([]);
+  await dec.click();
+  expect(await log()).toEqual(['decline']);
+});
+
+test('карточка звонка: тик таймера и смена текста не пересоздают кнопки', async ({ page }) => {
+  await open(page, '/phone.html');
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__card = w.B24UI.createCallCard(document.body, { floating: true, state: 'incoming', name: 'Мария', number: '89991234567', storageKey: false });
+    w.__btn = document.querySelector('.b24-callcard--floating .b24-callcard__answer');
+    w.__card.setState('incoming', { text: 'Звонит 5 с' }); w.__card.setInfo({ meta: 'Доставка' });
+  });
+  expect(await page.evaluate(() => (window as any).__btn === document.querySelector('.b24-callcard--floating .b24-callcard__answer'))).toBe(true);
+});
