@@ -2727,6 +2727,47 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
   narrow.addEventListener('change', syncAsideBtn);
   el.addEventListener('click', onClick, true);
   el.addEventListener('keydown', onKey);
+  /* шапка диалога: кнопки действий, не поместившиеся рядом с названием, уходят в меню «⋯» (кнопка панели остаётся на виду) */
+  const headCleanups: Array<() => void> = [];
+  el.querySelectorAll<HTMLElement>('.b24-chat__head').forEach((head) => {
+    const TITLE_MIN = 140;
+    const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat__head-more', 'aria-haspopup': 'menu', 'aria-label': t('Ещё'), title: t('Ещё'), hidden: '' }, html(icon('more', { size: 20 }))) as HTMLButtonElement;
+    const actionsOf = () => Array.from(head.children).filter((c): c is HTMLButtonElement => c instanceof HTMLButtonElement && c !== more && !c.matches('[data-b24-chat-back], [data-b24-chat-aside]') && (!c.hidden || c.dataset.b24Collapsed === '1'));
+    const labelOf = (b: HTMLElement) => (b.textContent ?? '').trim() || b.getAttribute('aria-label') || b.title || '';
+    let busy = false;
+    const fitHead = () => {
+      if (busy) return;
+      busy = true;
+      mo.disconnect();
+      const acts = actionsOf();
+      acts.forEach((b) => { b.hidden = false; delete b.dataset.b24Collapsed; });
+      more.hidden = true;
+      const title = head.querySelector<HTMLElement>('.b24-chat__head-title');
+      if (title && head.clientWidth) {
+        const squeezed = () => title.clientWidth < TITLE_MIN;
+        if (squeezed()) {
+          if (!more.parentElement) head.insertBefore(more, head.querySelector('[data-b24-chat-aside]'));
+          more.hidden = false;
+          for (let i = acts.length - 1; i >= 0 && squeezed(); i--) { acts[i].hidden = true; acts[i].dataset.b24Collapsed = '1'; }
+          if (!acts.some((b) => b.dataset.b24Collapsed === '1')) more.hidden = true;
+        }
+      }
+      mo.observe(head, { childList: true });
+      busy = false;
+    };
+    const mo = new MutationObserver(() => { if (!busy) fitHead(); });
+    more.addEventListener('click', () => {
+      const items = actionsOf().filter((b) => b.dataset.b24Collapsed === '1').map((b) => ({ label: labelOf(b), disabled: b.disabled, onClick: () => b.click() }));
+      const r = more.getBoundingClientRect();
+      openContextMenu(r.left, r.bottom + 4, items);
+    });
+    let raf = 0;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitHead); }) : null;
+    ro?.observe(head);
+    mo.observe(head, { childList: true });
+    fitHead();
+    headCleanups.push(() => { cancelAnimationFrame(raf); ro?.disconnect(); mo.disconnect(); more.remove(); actionsOf().forEach((b) => { b.hidden = false; delete b.dataset.b24Collapsed; }); });
+  });
   /* границы колонок: тянуть мышью или пальцем, ←/→ с клавиатуры, двойной клик — вернуть по умолчанию */
   const resizeCleanups: Array<() => void> = [];
   if (layoutOptions.resizable !== false) {
@@ -2793,7 +2834,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
       el.dispatchEvent(new CustomEvent('b24-chat-aside-toggle', { bubbles: true, detail: { open: next } }));
       layoutOptions.onAsideToggle?.(next);
     },
-    destroy() { resizeCleanups.forEach((f) => f()); narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
+    destroy() { headCleanups.forEach((f) => f()); resizeCleanups.forEach((f) => f()); narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
   };
   syncAsideBtn();
   return handle;
