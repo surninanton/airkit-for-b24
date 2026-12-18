@@ -58,6 +58,7 @@ export { ChatLayout, ChatHeader, ChatRail, ChatList, ChatFeed, ChatComposer, Mes
 export { notifySound, desktopNotify, requestNotifyPermission, claimNotify } from '../js/notify';
 export { openEmojiPicker, searchEmoji, getRecentEmoji, type EmojiPickerOptions } from '../js/emoji';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from '../js/chat-templates';
+export { createChatAside, type ChatAsideOptions, type ChatAsideHandle, type ChatAsideTab, type ChatAsideTabId, type ChatAsideItem, type ChatAsideMediaItem, type ChatAsideFileItem, type ChatAsideLinkItem, type ChatAsideVoiceItem, type ChatAsidePinnedItem } from '../js/chat-aside';
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from '../js/poll-dialog';
 export { pickUser, pickMembers, matchMember, type Member, type PickUserOptions, type PickGroup, type PickGroupItem, type PickTitleField, type PickMembersResult } from '../js/members';
 export type { MessengerBarItem, MessengerBarAction } from '../js/messenger';

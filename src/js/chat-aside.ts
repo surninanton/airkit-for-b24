@@ -1,0 +1,238 @@
+import { icon, type IconName } from '../icons';
+import { h, html } from './dom';
+import { t } from './i18n';
+import { createAudioPlayer } from './audio-player';
+import { openLightbox, type GalleryItem } from './site';
+import { formatChatDay, type ChatDate } from './chat';
+
+/* ── Содержимое правой панели диалога ─────────────────────────
+ * createChatAside(host, { tabs, onLoad, onOpen }) внутри .b24-chat__aside: вкладки «Участники · Медиа · Файлы · Ссылки · Голосовые · Закреплённые».
+ * «Участники» — ваш контент (tab.content), остальные подгружаются порциями при прокрутке: onLoad(tab, cursor) → { items, next }.
+ */
+export type ChatAsideTabId = 'members' | 'media' | 'files' | 'links' | 'voices' | 'pinned';
+
+export interface ChatAsideMediaItem { id: string; kind?: 'photo' | 'video'; src: string; thumb?: string; poster?: string; duration?: number; name?: string; date?: ChatDate; author?: string }
+export interface ChatAsideFileItem { id: string; name: string; size?: number; mime?: string; date?: ChatDate; author?: string; url?: string }
+export interface ChatAsideLinkItem { id: string; url: string; title?: string; domain?: string; date?: ChatDate; author?: string }
+export interface ChatAsideVoiceItem { id: string; url: string; duration?: number; author?: string; date?: ChatDate }
+/** закреплённое (вкладка «Закреплённые»): текст, автор, цвет метки закрепа */
+export interface ChatAsidePinnedItem { id: string; text?: string; author?: string; date?: ChatDate; color?: string; colorName?: string; scope?: 'me' | 'all'; canUnpin?: boolean }
+export type ChatAsideItem = ChatAsideMediaItem | ChatAsideFileItem | ChatAsideLinkItem | ChatAsideVoiceItem | ChatAsidePinnedItem;
+
+export interface ChatAsideTab {
+  id: ChatAsideTabId;
+  /** подпись вкладки (по умолчанию «Участники», «Медиа»…) */
+  label?: string;
+  /** «Участники» и любая вкладка с готовым содержимым: узел или функция (вызывается при первом показе) */
+  content?: HTMLElement | (() => HTMLElement);
+  /** своя отрисовка элемента списка вместо встроенной */
+  render?: (item: ChatAsideItem) => HTMLElement;
+  /** текст пустой вкладки */
+  emptyText?: string;
+}
+export interface ChatAsideOptions {
+  tabs: Array<ChatAsideTabId | ChatAsideTab>;
+  /** активная вкладка (по умолчанию первая) */
+  active?: ChatAsideTabId;
+  /** порция элементов вкладки: cursor — `next` из прошлого ответа (у первой порции undefined); `next` не задан или null — больше нет */
+  onLoad?: (tab: ChatAsideTabId, cursor: string | number | undefined) => Promise<{ items: ChatAsideItem[]; next?: string | number | null }>;
+  /** клик по элементу: прокрутить ленту к сообщению (id элемента) */
+  onOpen?: (tab: ChatAsideTabId, item: ChatAsideItem) => void;
+  /** клик по плитке «Медиа» открывает лайтбокс (по умолчанию да; тогда onOpen для медиа не вызывается) */
+  mediaLightbox?: boolean;
+  onTabChange?: (tab: ChatAsideTabId) => void;
+}
+export interface ChatAsideHandle {
+  element: HTMLElement;
+  /** переключить вкладку */
+  setTab(id: ChatAsideTabId): void;
+  readonly tab: ChatAsideTabId;
+  /** сбросить и загрузить заново вкладку (без аргумента — все) */
+  refresh(id?: ChatAsideTabId): void;
+  destroy(): void;
+}
+
+const LABELS: Record<ChatAsideTabId, () => string> = {
+  members: () => t('Участники'), media: () => t('Медиа'), files: () => t('Файлы'), links: () => t('Ссылки'), voices: () => t('Голосовые'), pinned: () => t('Закреплённые'),
+};
+const EMPTY: Record<ChatAsideTabId, () => string> = {
+  members: () => t('Участников нет'), media: () => t('Фото и видео пока нет'), files: () => t('Файлов пока нет'), links: () => t('Ссылок пока нет'), voices: () => t('Голосовых пока нет'), pinned: () => t('Закреплённых сообщений нет'),
+};
+const fmtSize = (n?: number) => (n == null ? '' : n < 1024 ? `${n} ${t('Б')}` : n < 1048576 ? `${Math.round(n / 1024)} ${t('КБ')}` : `${(n / 1048576).toFixed(1).replace('.', ',')} ${t('МБ')}`);
+const fmtDur = (s?: number) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+const domainOf = (url: string) => { try { return new URL(url, location.href).hostname.replace(/^www\./, ''); } catch { return url; } };
+const dateOf = (d?: ChatDate) => (d == null ? '' : formatChatDay(d));
+const meta = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(' · ');
+const fileIcon = (f: ChatAsideFileItem): IconName => (/^video\//.test(f.mime ?? '') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name) ? 'video' : /^image\//.test(f.mime ?? '') || /\.(png|jpe?g|gif|webp|heic)$/i.test(f.name) ? 'image' : 'file');
+
+interface TabState { items: ChatAsideItem[]; cursor: string | number | undefined; done: boolean; loading: boolean; error: boolean; started: boolean; list: HTMLElement; panel: HTMLElement; sentinel: HTMLElement; status: HTMLElement }
+
+export function createChatAside(host: HTMLElement, options: ChatAsideOptions): ChatAsideHandle {
+  const tabs: ChatAsideTab[] = options.tabs.map((x) => (typeof x === 'string' ? { id: x } : x));
+  let active: ChatAsideTabId = options.active && tabs.some((x) => x.id === options.active) ? options.active : tabs[0]?.id ?? 'members';
+  const root = h('div', { class: 'b24-chat-aside' });
+  const strip = h('div', { class: 'b24-chat-aside__tabs', role: 'tablist', 'aria-label': t('Панель диалога') });
+  const body = h('div', { class: 'b24-chat-aside__body' });
+  root.append(strip, body);
+  host.append(root);
+  const states = new Map<ChatAsideTabId, TabState>();
+  const btns = new Map<ChatAsideTabId, HTMLButtonElement>();
+  const uid = Math.random().toString(36).slice(2, 7);
+  const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { const id = (e.target as HTMLElement).dataset.tab as ChatAsideTabId; void load(id); } }, { root: body, rootMargin: '120px' }) : null;
+
+  const open = (id: ChatAsideTabId, item: ChatAsideItem) => options.onOpen?.(id, item);
+  const mediaItems = (st: TabState) => st.items as ChatAsideMediaItem[];
+
+  const renderItem = (tab: ChatAsideTab, item: ChatAsideItem, st: TabState): HTMLElement => {
+    if (tab.render) return tab.render(item);
+    switch (tab.id) {
+      case 'media': {
+        const m = item as ChatAsideMediaItem;
+        const video = m.kind === 'video';
+        const cover = video ? m.poster ?? m.thumb : m.thumb ?? m.src;
+        const b = h('button', { type: 'button', class: `b24-chat-aside__tile${video ? ' is-video' : ''}`, 'data-id': m.id, 'aria-label': m.name ?? (video ? t('Видео') : t('Фото')) },
+          ...(cover ? [h('img', { src: cover, alt: '', loading: 'lazy' })] : []),
+          ...(video ? [h('span', { class: 'b24-chat-aside__play', 'aria-hidden': 'true' }, html(icon('play', { size: 16 }))), ...(m.duration != null ? [h('span', { class: 'b24-chat-aside__dur' }, fmtDur(m.duration))] : [])] : []));
+        b.addEventListener('click', () => {
+          if (options.mediaLightbox === false) { open('media', m); return; }
+          const all = mediaItems(st);
+          const gallery: GalleryItem[] = all.map((x) => ({ src: x.src, video: x.kind === 'video', poster: x.poster ?? x.thumb, caption: x.name ?? '', alt: x.name ?? (x.kind === 'video' ? t('Видео') : t('Фото')) }));
+          openLightbox(gallery, Math.max(0, all.indexOf(m)), { label: t('Просмотр изображения'), prevLabel: t('Предыдущее'), nextLabel: t('Следующее') });
+        });
+        return b;
+      }
+      case 'files': {
+        const f = item as ChatAsideFileItem;
+        const b = h('button', { type: 'button', class: 'b24-chat-aside__row', 'data-id': f.id },
+          h('span', { class: 'b24-chat-aside__ico', 'aria-hidden': 'true' }, html(icon(fileIcon(f), { size: 20 }))),
+          h('span', { class: 'b24-chat-aside__text' }, h('span', { class: 'b24-chat-aside__name' }, f.name), h('span', { class: 'b24-chat-aside__meta' }, meta(fmtSize(f.size), dateOf(f.date), f.author))));
+        b.addEventListener('click', () => open('files', f));
+        return b;
+      }
+      case 'links': {
+        const l = item as ChatAsideLinkItem;
+        const b = h('button', { type: 'button', class: 'b24-chat-aside__row', 'data-id': l.id, title: l.url },
+          h('span', { class: 'b24-chat-aside__ico', 'aria-hidden': 'true' }, html(icon('link', { size: 20 }))),
+          h('span', { class: 'b24-chat-aside__text' }, h('span', { class: 'b24-chat-aside__name' }, l.title || l.url), h('span', { class: 'b24-chat-aside__meta' }, meta(l.domain ?? domainOf(l.url), dateOf(l.date)))));
+        b.addEventListener('click', () => open('links', l));
+        return b;
+      }
+      case 'voices': {
+        const v = item as ChatAsideVoiceItem;
+        const player = h('div', { class: 'b24-chat-aside__player' });
+        createAudioPlayer(player, { src: v.url, duration: v.duration, compact: true, speeds: [1], preload: 'none', label: t('Голосовое сообщение') });
+        const head = h('button', { type: 'button', class: 'b24-chat-aside__vhead' }, h('span', { class: 'b24-chat-aside__name' }, v.author ?? t('Голосовое сообщение')), h('span', { class: 'b24-chat-aside__meta' }, dateOf(v.date)));
+        head.addEventListener('click', () => open('voices', v));
+        return h('div', { class: 'b24-chat-aside__voice', 'data-id': v.id }, head, player);
+      }
+      default: {
+        const p = item as ChatAsidePinnedItem;
+        const b = h('button', { type: 'button', class: 'b24-chat-aside__row', 'data-id': p.id },
+          h('span', { class: 'b24-chat-aside__ico', 'aria-hidden': 'true', ...(p.color ? { style: `color:${p.color}` } : {}) }, html(icon('pin', { size: 20 }))),
+          h('span', { class: 'b24-chat-aside__text' }, h('span', { class: 'b24-chat-aside__name' }, p.text ?? ''), h('span', { class: 'b24-chat-aside__meta' }, meta(p.author, dateOf(p.date)))));
+        b.addEventListener('click', () => open('pinned', p));
+        return b;
+      }
+    }
+  };
+
+  const paintStatus = (tab: ChatAsideTab, st: TabState) => {
+    if (st.error) {
+      const retry = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, t('Повторить'));
+      retry.addEventListener('click', () => { st.error = false; paintStatus(tab, st); void load(tab.id); });
+      st.status.replaceChildren(h('span', {}, t('Не удалось загрузить')), retry);
+    } else if (st.loading) {
+      st.status.replaceChildren(h('span', { class: 'b24-spinner b24-spinner--sm', role: 'status', 'aria-label': t('Загрузка') }));
+    } else if (st.started && !st.items.length && st.done) {
+      st.status.replaceChildren(h('div', { class: 'b24-empty b24-chat-aside__empty' }, h('p', { class: 'b24-empty__text' }, tab.emptyText ?? EMPTY[tab.id]())));
+    } else st.status.replaceChildren();
+  };
+
+  async function load(id: ChatAsideTabId): Promise<void> {
+    const st = states.get(id);
+    const tab = tabs.find((x) => x.id === id);
+    if (!st || !tab || st.loading || st.done || st.error || !options.onLoad || tab.content) return;
+    st.loading = true; st.started = true;
+    paintStatus(tab, st);
+    try {
+      const res = await options.onLoad(id, st.cursor);
+      const fresh = res.items ?? [];
+      st.items.push(...fresh);
+      st.list.append(...fresh.map((x) => renderItem(tab, x, st)));
+      const prev = st.cursor;
+      st.cursor = res.next ?? undefined;
+      st.done = res.next == null || (!fresh.length && res.next === prev);
+    } catch (e) {
+      console.error('[airkit-for-b24] chat aside onLoad:', e);
+      st.error = true;
+    }
+    st.loading = false;
+    paintStatus(tab, st);
+    // порция могла не заполнить панель: пусть наблюдатель посмотрит на метку ещё раз
+    if (!st.done && !st.error && io && active === id) { io.unobserve(st.sentinel); io.observe(st.sentinel); }
+  }
+
+  const reset = (id: ChatAsideTabId) => {
+    const st = states.get(id);
+    if (!st) return;
+    st.items = []; st.cursor = undefined; st.done = false; st.error = false; st.started = false; st.loading = false;
+    st.list.replaceChildren(); st.status.replaceChildren();
+  };
+
+  for (const tab of tabs) {
+    const list = h('div', { class: `b24-chat-aside__list${tab.id === 'media' ? ' is-grid' : ''}` });
+    const status = h('div', { class: 'b24-chat-aside__status' });
+    const sentinel = h('div', { class: 'b24-chat-aside__sentinel', 'data-tab': tab.id, 'aria-hidden': 'true' });
+    const panel = h('div', { class: 'b24-chat-aside__panel', role: 'tabpanel', id: `b24-aside-${uid}-${tab.id}`, 'aria-labelledby': `b24-aside-${uid}-tab-${tab.id}`, hidden: '' });
+    if (tab.content) {
+      const node = typeof tab.content === 'function' ? null : tab.content;
+      if (node) panel.append(node);
+    } else panel.append(list, status, sentinel);
+    body.append(panel);
+    states.set(tab.id, { items: [], cursor: undefined, done: false, loading: false, error: false, started: false, list, panel, sentinel, status });
+    const btn = h('button', { type: 'button', class: 'b24-chat-aside__tab', role: 'tab', id: `b24-aside-${uid}-tab-${tab.id}`, 'aria-controls': panel.id, 'aria-selected': 'false', tabindex: '-1', 'data-tab': tab.id }, tab.label ?? LABELS[tab.id]()) as HTMLButtonElement;
+    btn.addEventListener('click', () => handle.setTab(tab.id));
+    strip.append(btn);
+    btns.set(tab.id, btn);
+  }
+  strip.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+    const ids = tabs.map((x) => x.id);
+    const i = ids.indexOf(active);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+    e.preventDefault();
+    handle.setTab(ids[next]);
+    btns.get(ids[next])?.focus();
+  });
+
+  const show = (id: ChatAsideTabId, notify: boolean) => {
+    active = id;
+    for (const tab of tabs) {
+      const st = states.get(tab.id)!;
+      const on = tab.id === id;
+      st.panel.hidden = !on;
+      const b = btns.get(tab.id)!;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      b.classList.toggle('is-active', on);
+      if (io) { if (on) io.observe(st.sentinel); else io.unobserve(st.sentinel); }
+    }
+    const tab = tabs.find((x) => x.id === id)!;
+    const st = states.get(id)!;
+    if (typeof tab.content === 'function' && !st.panel.childElementCount) st.panel.append(tab.content());
+    if (!io) void load(id);
+    else if (!st.started) void load(id);
+    btns.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    if (notify) options.onTabChange?.(id);
+  };
+
+  const handle: ChatAsideHandle = {
+    element: root,
+    get tab() { return active; },
+    setTab(id) { if (tabs.some((x) => x.id === id) && id !== active) show(id, true); },
+    refresh(id) { for (const x of id ? [id] : tabs.map((y) => y.id)) { reset(x); if (x === active) { if (io) { const st = states.get(x)!; io.unobserve(st.sentinel); io.observe(st.sentinel); } void load(x); } } },
+    destroy() { io?.disconnect(); root.remove(); },
+  };
+  if (tabs.length) show(active, false);
+  return handle;
+}

@@ -268,7 +268,7 @@ export function init(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('.b24-chat[data-b24-chat]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initChatLayout(el);
+    initChatLayout(el, { asideOpen: el.dataset.b24ChatAsideOpen !== 'false' });
   });
 
   // меню раздела: не поместившиеся пункты — в «Ещё ▾» (data-b24-more="off" — выключить)

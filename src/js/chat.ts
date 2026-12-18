@@ -2579,17 +2579,26 @@ export interface ChatLayoutHandle {
   openDialog(): void;
   /** назад к списку (телефон) */
   back(): void;
-  /** показать / скрыть карточку (на ≤1100px она выезжает поверх) */
+  /** показать / скрыть правую панель: на широком экране она сворачивается в ноль, на ≤1100px выезжает поверх */
   toggleAside(open?: boolean): void;
+  /** панель сейчас показана */
+  isAsideOpen(): boolean;
   destroy(): void;
 }
+export interface ChatLayoutOptions {
+  /** кнопка [data-b24-chat-aside] или toggleAside() показали или скрыли панель (open — новое состояние). То же событие `b24-chat-aside-toggle` (detail.open) всплывает от каркаса */
+  onAsideToggle?: (open: boolean) => void;
+  /** начальное состояние панели на широком экране (сохранённое приложением); по умолчанию показана. На ≤1100px панель всегда стартует скрытой */
+  asideOpen?: boolean;
+}
+const NARROW_ASIDE = '(max-width: 1100px)';
 
 /** .b24-chat: кнопки [data-b24-chat-back] — назад к списку, [data-b24-chat-aside] — карточка. Подключается и через init() ([data-b24-chat]). */
-export function initChatLayout(el: HTMLElement): ChatLayoutHandle {
+export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions = {}): ChatLayoutHandle {
   // пустые кнопки «назад» и «набор» получают значок сами (свой — data-b24-icon="имя"); с содержимым не трогаем
-  el.querySelectorAll<HTMLElement>('[data-b24-chat-back], [data-b24-chat-open]').forEach((b) => {
+  el.querySelectorAll<HTMLElement>('[data-b24-chat-back], [data-b24-chat-open], [data-b24-chat-aside]').forEach((b) => {
     if (b.childElementCount || b.textContent?.trim()) return;
-    const name = (b.dataset.b24Icon as IconName | undefined) ?? (b.hasAttribute('data-b24-chat-back') ? 'arrowLeft' : 'phone');
+    const name = (b.dataset.b24Icon as IconName | undefined) ?? (b.hasAttribute('data-b24-chat-back') ? 'arrowLeft' : b.hasAttribute('data-b24-chat-aside') ? 'panelRight' : 'phone');
     b.innerHTML = icon(name, { size: b.hasAttribute('data-b24-chat-open') ? 24 : 20 });
   });
   // фаза захвата: список перерисовывает строку в своём обработчике, и цель клика к всплытию уже не в документе
@@ -2604,14 +2613,27 @@ export function initChatLayout(el: HTMLElement): ChatLayoutHandle {
     }
   };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && el.classList.contains('is-aside-open')) { e.stopPropagation(); handle.toggleAside(false); } };
+  const narrow = window.matchMedia(NARROW_ASIDE);
+  // кнопка панели: состояние в aria-pressed / aria-expanded
+  const syncAsideBtn = () => el.querySelectorAll<HTMLElement>('[data-b24-chat-aside]').forEach((b) => { const o = String(handle.isAsideOpen()); b.setAttribute('aria-pressed', o); b.setAttribute('aria-expanded', o); });
+  if (layoutOptions.asideOpen === false) el.classList.add('is-aside-collapsed');
+  narrow.addEventListener('change', syncAsideBtn);
   el.addEventListener('click', onClick, true);
   el.addEventListener('keydown', onKey);
   const handle: ChatLayoutHandle = {
     element: el,
     openDialog() { el.classList.add('is-dialog-open'); },
     back() { el.classList.remove('is-dialog-open'); el.querySelector<HTMLElement>('.b24-chat-list__item.is-active')?.focus(); },
-    toggleAside(open) { el.classList.toggle('is-aside-open', open ?? !el.classList.contains('is-aside-open')); },
-    destroy() { el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
+    isAsideOpen: () => (narrow.matches ? el.classList.contains('is-aside-open') : !el.classList.contains('is-aside-collapsed')),
+    toggleAside(open) {
+      const next = open ?? !handle.isAsideOpen();
+      if (narrow.matches) el.classList.toggle('is-aside-open', next); else el.classList.toggle('is-aside-collapsed', !next);
+      syncAsideBtn();
+      el.dispatchEvent(new CustomEvent('b24-chat-aside-toggle', { bubbles: true, detail: { open: next } }));
+      layoutOptions.onAsideToggle?.(next);
+    },
+    destroy() { narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
   };
+  syncAsideBtn();
   return handle;
 }

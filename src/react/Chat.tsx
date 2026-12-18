@@ -28,18 +28,24 @@ export interface ChatLayoutProps {
   dialogOpen?: boolean;
   /** «назад» на телефоне */
   onBack?: () => void;
+  /** панель показали или скрыли (кнопкой в шапке): запомните состояние и верните его в asideOpen */
+  onAsideToggle?: (open: boolean) => void;
+  /** начальное состояние панели на широком экране (по умолчанию показана) */
+  asideOpen?: boolean;
   /** высота каркаса (по умолчанию calc(100vh - 200px)) */
   height?: number | string;
   className?: string;
   children: ReactNode;
 }
-export function ChatLayout({ rail, list, aside, dialogOpen, onBack, height, className, children }: ChatLayoutProps) {
+export function ChatLayout({ rail, list, aside, dialogOpen, onBack, onAsideToggle, asideOpen, height, className, children }: ChatLayoutProps) {
   const ref = useRef<HTMLDivElement>(null);
   const handle = useRef<ChatLayoutHandle | null>(null);
   const back = useRef(onBack);
   back.current = onBack;
+  const toggled = useRef(onAsideToggle);
+  toggled.current = onAsideToggle;
   useEffect(() => {
-    const h = initChatLayout(ref.current!);
+    const h = initChatLayout(ref.current!, { asideOpen, onAsideToggle: (o) => toggled.current?.(o) });
     handle.current = h;
     return () => h.destroy();
   }, []);
@@ -73,7 +79,7 @@ export function ChatHeader({ title, meta, avatar, actions, asideToggle }: { titl
       {actions}
       {asideToggle && (
         <button type="button" className="b24-btn b24-btn--plain b24-btn--icon b24-chat__aside-toggle" data-b24-chat-aside aria-label={t('Карточка')}>
-          <Icon name="user" />
+          <Icon name="panelRight" />
         </button>
       )}
     </div>

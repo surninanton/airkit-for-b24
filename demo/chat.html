@@ -80,7 +80,7 @@
     onSelect: (id) => B24UI.toast(`Раздел: ${id}`),
   });
   document.querySelector('[data-b24-chat-back]').innerHTML = B24UI.icon('arrowLeft');
-  document.querySelector('[data-b24-chat-aside]').innerHTML = B24UI.icon('user');
+  document.querySelector('[data-b24-chat-aside]').innerHTML = B24UI.icon('panelRight');
 
   // локальные «вложения»: картинка — SVG, голосовое — 2 секунды тона, собранные в WAV
   const photo = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffd27a"/><stop offset="1" stop-color="#e2793a"/></radialGradient></defs><rect width="480" height="320" fill="#f4efe6"/><circle cx="240" cy="160" r="130" fill="url(#g)"/><g fill="#c0392b"><circle cx="190" cy="120" r="18"/><circle cx="290" cy="130" r="16"/><circle cx="230" cy="200" r="17"/><circle cx="300" cy="210" r="14"/><circle cx="170" cy="190" r="13"/></g></svg>');
@@ -274,6 +274,25 @@
     }),
   });
   const aside = document.getElementById('chat-aside');
+  // содержимое панели вкладками (?aside): «Участники» — карточка, остальное подгружается порциями
+  const membersBox = document.createElement('div');
+  const asidePanel = new URLSearchParams(location.search).has('aside') ? B24UI.createChatAside(aside, {
+    tabs: ['members', 'media', 'files', 'links', 'voices', 'pinned'].map((id) => (id === 'members' ? { id, content: membersBox } : id)),
+    onLoad: (tab, cursor) => new Promise((resolve) => setTimeout(() => {
+      const page = cursor ?? 0, per = tab === 'media' ? 12 : 8;
+      const items = Array.from({ length: per }, (_, i) => {
+        const n = page * per + i + 1;
+        if (tab === 'media') return n % 4 === 0 ? { id: `a${n}`, kind: 'video', src: 'media/clip.webm', poster: 'media/clip.jpg', duration: 2 + n, name: `Видео ${n}` } : { id: `a${n}`, kind: 'photo', src: 'media/clip.jpg', name: `Фото ${n}` };
+        if (tab === 'files') return { id: `a${n}`, name: `Счёт-${n}.pdf`, size: 120000 * n, date: new Date(Date.now() - n * 86400000), author: 'Мария Образцова' };
+        if (tab === 'links') return { id: `a${n}`, url: `https://example.com/page/${n}`, title: `Страница ${n}`, date: new Date(Date.now() - n * 86400000) };
+        if (tab === 'voices') return { id: `a${n}`, url: voice, duration: 2, author: n % 2 ? 'Мария Образцова' : 'Оператор Елена', date: new Date(Date.now() - n * 3600000) };
+        return { id: `a${n}`, text: `Закреплённое сообщение ${n}`, author: 'Оператор Елена', date: new Date(Date.now() - n * 86400000) };
+      });
+      resolve({ items, next: page < 2 ? page + 1 : null });
+    }, 120)),
+    onOpen: (tab, item) => B24UI.toast(`К сообщению ${item.id} (${tab})`),
+  }) : null;
+  window.__asidePanel = asidePanel;
   const open = (id) => {
     active = id;
     const d = dialogs.find((x) => x.id === id);
@@ -286,8 +305,7 @@
     feed.setMessages(feeds[id] ?? (feeds[id] = sample(d)));
     feed.setHasMore(id === 'd1');
     composer.setDisabled(!!d.muted, d.muted ? 'Диалог закрыт. Новое сообщение клиента откроет его снова.' : undefined);
-    aside.innerHTML = '';
-    aside.append(B24UI.html(`<div class="b24-rows">
+    const card = B24UI.html(`<div class="b24-rows">
       <div class="b24-user">${B24UI.avatarHtml(d.name, undefined, 'lg')}<span class="b24-user__name">${B24UI.escapeHtml(d.name)}</span></div>
       <div class="b24-props">
         <div class="b24-prop"><span class="b24-prop__label">Канал</span><span class="b24-prop__value">${B24UI.escapeHtml(ch)}</span></div>
@@ -296,7 +314,8 @@
         <div class="b24-prop"><span class="b24-prop__label">Адрес</span><span class="b24-prop__value">ул. Строителей, 12</span></div>
       </div>
       <button type="button" class="b24-btn b24-btn--success b24-btn--sm">Создать заказ</button>
-    </div>`));
+    </div>`);
+    if (asidePanel) membersBox.replaceChildren(card); else { aside.innerHTML = ''; aside.append(card); }
   };
   open('d1');
   document.getElementById('chat-close').addEventListener('click', () => {
