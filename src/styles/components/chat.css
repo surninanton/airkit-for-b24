@@ -274,6 +274,11 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-composer__mode.is-note.is-active { color: #8a6500; background: #fff3c4; border-color: #e0b63a; }
 .b24-chat-composer__mode:disabled { opacity: 0.5; cursor: not-allowed; }
 .b24-chat-composer__mode:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-chat-composer__modebtn { flex: 0 0 auto; align-self: flex-end; border-radius: 50%; color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3, #e5f4ff); }
+.b24-chat-composer__modebtn[hidden] { display: none; }
+.b24-chat-composer__modebtn:hover:not(:disabled) { background: var(--b24-color-soft-blue-2, #cfeaff); }
+.b24-chat-composer__modebtn.is-note, .b24-chat-composer__modebtn.is-note:hover:not(:disabled) { color: #8a6500; background: #fff3c4; box-shadow: inset 0 0 0 1px #e0b63a; }
+.b24-chat-composer__modebtn:disabled { opacity: 0.5; cursor: not-allowed; }
 .b24-chat-composer.is-mode-note .b24-chat-composer__input { background: #fff8dc; border-color: #e0b63a; }
 .b24-chat-composer.is-mode-note .b24-chat-composer__input:focus { background: #fffbe8; border-color: #c99a1c; }
 

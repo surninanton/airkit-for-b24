@@ -1303,6 +1303,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     return r;
   };
   ro?.observe(list);
+  ro?.observe(root); // поле ввода выросло и лента стала ниже — прижатая к низу остаётся прижатой
 
   render();
   requestAnimationFrame(() => handle.scrollToBottom());
@@ -1723,11 +1724,28 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   /* режимы ответа */
   const modeList = options.modes ?? [];
   let mode: string | undefined = options.mode ?? modeList.find((m) => !m.disabled)?.id;
+  // два режима — одна круглая кнопка в конце строки ввода (глаз: клиент видит / скрыто, цвет — по режиму); больше — переключатель над полем
+  const modeBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__modebtn', hidden: '' }) as HTMLButtonElement;
+  modeBtn.addEventListener('click', () => { const next = modeList.find((m) => m.id !== mode); if (next) handle.setMode(next.id); input.focus(); });
+  row.insertBefore(modeBtn, send);
   const paintModes = () => {
-    modesEl.hidden = modeList.length < 2;
+    const single = modeList.length === 2;
+    modesEl.hidden = modeList.length < 3;
+    modeBtn.hidden = !single;
     const cur = modeList.find((m) => m.id === mode);
     root.classList.toggle('is-mode-note', cur?.tone === 'note');
     input.placeholder = cur?.placeholder ?? options.placeholder ?? t('Написать сообщение…');
+    if (single && cur) {
+      const next = modeList.find((m) => m.id !== cur.id)!;
+      const hidden = cur.tone === 'note';
+      modeBtn.classList.toggle('is-note', hidden);
+      modeBtn.dataset.mode = cur.id;
+      modeBtn.replaceChildren(html(icon(hidden ? 'eyeOff' : 'eye', { size: 20 })));
+      modeBtn.disabled = !!next.disabled;
+      modeBtn.setAttribute('aria-label', cur.label);
+      modeBtn.setAttribute('aria-pressed', String(hidden));
+      modeBtn.title = next.disabled ? (next.disabledReason ?? cur.label) : t('{cur}. Нажмите, чтобы выбрать: {next}', { cur: cur.label, next: next.label });
+    }
     modesEl.replaceChildren(...modeList.map((m) => {
       const b = h('button', {
         type: 'button', role: 'radio', class: `b24-chat-composer__mode${m.tone === 'note' ? ' is-note' : ''}${m.id === mode ? ' is-active' : ''}`,

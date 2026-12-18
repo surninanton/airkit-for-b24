@@ -55,8 +55,16 @@ test('скрытый режим: заметка в ленте — жёлтая, 
   await open(page, '/chat.html');
   await openDialog(page);
   const comp = page.locator('#chat-composer');
-  await expect(comp.locator('.b24-chat-composer__mode')).toHaveText(['Ответ клиенту', 'Скрытое сообщение']);
-  await comp.locator('.b24-chat-composer__mode[data-mode="note"]').click();
+  // два режима — одна круглая кнопка-глаз в конце строки ввода, после поля и перед «Отправить»
+  const eye = comp.locator('.b24-chat-composer__modebtn');
+  await expect(comp.locator('.b24-chat-composer__modes')).toBeHidden();
+  await expect(eye).toHaveAttribute('aria-label', 'Ответ клиенту');
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  const order = await comp.locator('.b24-chat-composer__row').evaluate((r) => [...r.children].map((c) => c.className.split(' ').find((x) => /__(input|modebtn|send)$/.test(x))));
+  expect(order.filter(Boolean)).toEqual(['b24-chat-composer__input', 'b24-chat-composer__modebtn', 'b24-chat-composer__send']);
+  await eye.click();
+  await expect(eye).toHaveAttribute('aria-label', 'Скрытое сообщение');
+  await expect(eye).toHaveAttribute('aria-pressed', 'true');
   await expect(comp.locator('.b24-chat-composer')).toHaveClass(/is-mode-note/);
   await expect(comp.locator('textarea')).toHaveAttribute('placeholder', 'Заметка: клиент её не увидит');
   await comp.locator('textarea').fill('Позвонить после обеда');
@@ -68,10 +76,10 @@ test('скрытый режим: заметка в ленте — жёлтая, 
   expect(bg).toBe('rgb(255, 243, 196)');
   // недоступный режим: кнопка disabled с причиной, выбор возвращается к доступному
   await page.evaluate(() => (window as unknown as { __composer: { setModeDisabled(id: string, d: boolean, r: string): void } }).__composer.setModeDisabled('note', true, 'Клиент ещё не написал'));
-  const noteBtn = comp.locator('.b24-chat-composer__mode[data-mode="note"]');
-  await expect(noteBtn).toBeDisabled();
-  await expect(noteBtn).toHaveAttribute('title', 'Клиент ещё не написал');
-  await expect(comp.locator('.b24-chat-composer__mode[data-mode="reply"]')).toHaveClass(/is-active/);
+  await expect(eye).toHaveAttribute('aria-label', 'Ответ клиенту');
+  await expect(eye).toBeDisabled();
+  await expect(eye).toHaveAttribute('title', 'Клиент ещё не написал');
+  await expect(comp.locator('.b24-chat-composer')).not.toHaveClass(/is-mode-note/);
 });
 
 test('окно чата: свои кнопки в шапке; лайтбокс с нейтральными подписями', async ({ page }) => {
