@@ -293,6 +293,21 @@
     ...(new URLSearchParams(location.search).has('schedule') ? {
       sendMenu: { silent: true, schedule: true },
       onScheduledOpen: () => {
+        if (new URLSearchParams(location.search).get('schedule') === 'view') {
+          const sync = () => { composer.setScheduled(window.__scheduled.length); };
+          window.__sview = B24UI.createChatScheduledView(document.getElementById('chat-main'), {
+            items: window.__scheduled,
+            headerActions: [{ label: 'Удалить все', icon: 'trash', danger: true, onClick: () => { window.__scheduled = []; window.__sview.setItems([]); sync(); } }],
+            onBack: () => { window.__sview.destroy(); window.__sview = null; sync(); },
+            onSendNow: (id) => { window.__sched_calls.push(`now:${id}`); },
+            onReschedule: async (id) => { const it = window.__scheduled.find((x) => x.id === id); const r = await B24UI.pickSendTime({ title: 'Изменить время', value: it.at, silent: it.silent }); if (r) { it.at = r.at; it.silent = r.silent; window.__sview.update(id, { at: r.at, silent: r.silent }); } },
+            onEditSave: (id, text) => { const it = window.__scheduled.find((x) => x.id === id); it.text = text; window.__sview.update(id, { text }); window.__sched_calls.push(`save:${id}`); },
+            onDelete: (id) => { window.__scheduled = window.__scheduled.filter((x) => x.id !== id); window.__sview.remove(id); sync(); },
+            onSend: (text, ctx) => { const it = { id: `s${msgId++}`, text, at: ctx.scheduleAt, silent: !!ctx.silent }; window.__scheduled.push(it); window.__sview.add(it); sync(); },
+            composer: { emoji: true, voice: true, onVoice: () => true },
+          });
+          return;
+        }
         const box = document.createElement('div');
         const lst = B24UI.createChatScheduledList(box, {
           items: window.__scheduled,

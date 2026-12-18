@@ -589,6 +589,8 @@ export interface ChatFeedOptions {
   messages?: ChatMessage[];
   /** канал: все посты слева (без «свой / чужой»), широким пузырём, с подписью автора; под постом — сводка треда или кнопка «Обсудить» (onDiscuss) */
   channel?: boolean;
+  /** подпись разделителя дат вместо «Сегодня / Вчера / 16 ноября» (например «Отправка завтра») */
+  dayLabel?: (date: Date) => string;
   /** плоская лента без пузырей и разделителей дат: аватар, имя и время в строку, ниже текст (исходное сообщение в колонке треда) */
   flat?: boolean;
   /** канал: «Обсудить» под постом без треда — открыть пустой тред */
@@ -1252,7 +1254,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     for (const m of messages) {
       const d = toDate(m.time);
       if (!options.flat && (!prev || dayNum(toDate(prev.time)) !== dayNum(d))) {
-        out.push(h('div', { class: 'b24-chat-date', role: 'separator' }, h('span', {}, formatChatDay(d))));
+        out.push(h('div', { class: 'b24-chat-date', role: 'separator' }, h('span', {}, options.dayLabel ? options.dayLabel(d) : formatChatDay(d))));
         prev = undefined;
       }
       const el = buildMessage(m, prev);
