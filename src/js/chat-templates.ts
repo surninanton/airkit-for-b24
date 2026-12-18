@@ -171,7 +171,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     }
     if (!templates.length && !collections.length) { list.replaceChildren(h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('Шаблонов пока нет'))); return; }
     const cur = tabs.find((x) => x.id === activeId);
-    list.replaceChildren(...(cur && cur.items.length ? cur.items.map((x) => row(x)) : [h('div', { class: 'b24-tpl-lib__none' }, t('В коллекции пока нет шаблонов'))]));
+    list.replaceChildren(...(cur && cur.items.length ? cur.items.map((x) => row(x)) : [h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('В коллекции пока нет шаблонов'))]));
   };
   search.addEventListener('input', () => { query = search.value; paint(); });
   tabsEl.addEventListener('keydown', (e) => {

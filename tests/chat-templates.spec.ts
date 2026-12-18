@@ -5,10 +5,14 @@ import { open } from './helpers';
 async function openTab(page: Page, name: string) {
   const lib = page.locator('.b24-tpl-lib-modal');
   await lib.locator('.b24-tpl-lib__tab', { hasText: name }).waitFor({ state: 'attached' });
-  const tab = lib.locator('.b24-tpl-lib__tab:not([hidden])', { hasText: name });
-  if (await tab.count()) { await tab.getByRole('tab').click(); return; }
-  await lib.locator('.b24-tpl-lib__more').click();
-  await page.locator('.b24-context-menu').getByRole('menuitem', { name: new RegExp(name) }).click();
+  for (let i = 0; i < 20; i++) {
+    const tab = lib.locator('.b24-tpl-lib__tab:not([hidden])', { hasText: name });
+    if (await tab.count()) { await tab.getByRole('tab').click(); return; }
+    const more = lib.locator('.b24-tpl-lib__more:not([hidden])');
+    if (await more.count()) { await more.click(); await page.locator('.b24-context-menu').getByRole('menuitem', { name: new RegExp(name) }).click(); return; }
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`вкладка «${name}» не найдена`);
 }
 
 test.describe('шаблоны ответов коллекциями', () => {
@@ -140,6 +144,25 @@ test.describe('шаблоны ответов коллекциями', () => {
     await expect(lib.locator('.b24-tpl-lib__row')).toContainText('Шаблон 11');
   });
 
+  test('окно постоянного размера: не меняется при смене вкладки и поиске, шапка и низ на месте', async ({ page }) => {
+    await open(page, '/chat.html?tpl');
+    await page.locator('#chat-composer .b24-chat-composer__reply--folders').click();
+    const lib = page.locator('.b24-tpl-lib-modal');
+    const box = async () => (await lib.evaluate((e) => { const m = e as HTMLElement; return [m.offsetWidth, m.offsetHeight]; }));
+    const first = await box();
+    expect(first[0]).toBe(640);
+    expect(first[1]).toBe(Math.min(600, Math.round(800 * 0.8)));
+    await openTab(page, 'Оплата');
+    expect(await box()).toEqual(first);
+    await lib.locator('.b24-tpl-lib__search').fill('такого нет');
+    await expect(lib.locator('.b24-tpl-lib__empty')).toBeVisible();
+    expect(await box()).toEqual(first);
+    await lib.locator('.b24-tpl-lib__search').fill('');
+    // подвал внизу окна, список прокручивается сам
+    const gap = await lib.locator('.b24-modal__footer').evaluate((e) => (e.offsetParent as HTMLElement).offsetHeight - (e.offsetTop + e.offsetHeight));
+    expect(gap).toBeLessThan(2);
+  });
+
   test('длинные названия и тексты обрезаются многоточием, без горизонтальной полосы', async ({ page }) => {
     await open(page, '/chat.html?tpl');
     await page.locator('#chat-composer .b24-chat-composer__reply--folders').click();
@@ -209,6 +232,8 @@ test.describe('шаблоны ответов коллекциями', () => {
     await form.locator('[data-act="add-collection"]').click();
     await expect(form.getByLabel('Благодарности')).toBeChecked();
     await page.locator('.b24-modal', { has: form }).getByRole('button', { name: 'Сохранить' }).click();
+    await expect(page.locator('.b24-tpl-form')).toHaveCount(0);
+    await expect(page.locator('.b24-overlay.is-closing')).toHaveCount(0);
     await openTab(page, 'Благодарности');
     await expect(lib.locator('.b24-tpl-lib__row', { hasText: 'Спасибо' })).toHaveCount(1);
   });
