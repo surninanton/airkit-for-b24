@@ -211,6 +211,7 @@
         { id: 't3', title: 'Время доставки', text: 'Доставка — 60 минут.', collections: ['deliv', 'greet'] },
         { id: 't4', title: 'Ссылка на оплату', text: 'Отправили ссылку на оплату в СМС.', collections: ['pay'] },
         { id: 't5', title: 'Спасибо', text: 'Спасибо за заказ!', collections: [] },
+        { id: 't6', title: 'Подробные условия возврата и обмена товара надлежащего качества', text: 'Уважаемый клиент, возврат товара надлежащего качества возможен в течение четырнадцати дней с момента получения при сохранении товарного вида, потребительских свойств и чека.', collections: ['pay'] },
       ],
     };
     const push = () => window.__composer.setTemplates({ collections: state.collections.map((c) => ({ ...c })), templates: state.templates.map((x) => ({ ...x })) });

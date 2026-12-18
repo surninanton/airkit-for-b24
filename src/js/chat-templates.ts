@@ -3,6 +3,7 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { modal, confirm } from './modal';
 import { showFloat } from './float';
+import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
 
 /* ── Шаблоны ответов коллекциями ─────────────────────────────
  * Данные отдаёт приложение целиком: collections[] и templates[{ id, title, text, collections: [id…] }].
@@ -33,13 +34,17 @@ export interface TemplateLibraryOptions {
   onPick: (template: ChatTemplate) => void;
   onStar?: (id: string, on: boolean) => void;
   onEdit?: (id: string) => void;
-  /** «Новый шаблон» (внизу окна) и «+ шаблон» у коллекции (collectionId) */
+  /** «Добавить ▸ Шаблон»: id активной коллекции (у вкладки «Без коллекции» — undefined) */
   onCreate?: (collectionId?: string) => void;
   onRenameCollection?: (id: string) => void;
-  /** «Удалить коллекцию» у заголовка коллекции; подтверждение — на вашей стороне, шаблоны остаются */
+  /** «Удалить коллекцию» в меню вкладки; подтверждение — на вашей стороне, шаблоны остаются */
   onDeleteCollection?: (id: string) => void;
-  /** «Новая коллекция» внизу окна */
+  /** «Добавить ▸ Коллекцию» */
   onCreateCollection?: () => void;
+  /** вкладка, открытая в прошлый раз ('' — «Без коллекции»); нет такой — первая избранная или первая по порядку */
+  tab?: string;
+  /** пользователь выбрал вкладку: запомните её на время жизни поля */
+  onTab?: (id: string) => void;
   onClose?: () => void;
 }
 export interface TemplateLibraryHandle { refresh(): void; close(): void; element: HTMLElement }
@@ -47,14 +52,20 @@ export interface TemplateLibraryHandle { refresh(): void; close(): void; element
 const firstLine = (s: string) => (s.split(/\r?\n/).find((x) => x.trim()) ?? '').trim();
 const matches = (tpl: ChatTemplate, q: string) => tpl.title.toLowerCase().includes(q) || tpl.text.toLowerCase().includes(q);
 
-/** Окно «Все шаблоны»: поиск, коллекции (сворачиваются, ★ «над полем ввода»), «Без коллекции». Клик по шаблону вставляет его и закрывает окно. */
+/**
+ * Окно «Все шаблоны»: поиск, коллекции вкладками (не влезшие — в «Ещё ▾»), список шаблонов активной коллекции.
+ * Действия коллекции — меню «⋯» у активной вкладки и правый клик. Клик по шаблону вставляет его и закрывает окно.
+ */
 export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibraryHandle {
-  const collapsed = new Set<string>();
   let query = '';
+  let active: string | undefined = opts.tab;
   const search = h('input', { type: 'search', class: 'b24-input b24-tpl-lib__search', placeholder: t('Поиск по названию и тексту'), 'aria-label': t('Поиск шаблона'), autocomplete: 'off' }) as HTMLInputElement;
-  const list = h('div', { class: 'b24-tpl-lib__list' });
-  const body = h('div', { class: 'b24-tpl-lib' }, search, list);
+  const tabsEl = h('div', { class: 'b24-tpl-lib__tabs', role: 'tablist', 'aria-label': t('Коллекции') });
+  const list = h('div', { class: 'b24-tpl-lib__list', role: 'tabpanel' });
+  const body = h('div', { class: 'b24-tpl-lib' }, search, tabsEl, list);
   let handle: ReturnType<typeof modal>;
+  let activeId: string | undefined;
+  let overflow: Array<{ id: string; label: string }> = [];
 
   const pick = (tpl: ChatTemplate) => { void handle.close(); opts.onPick(tpl); };
   const row = (tpl: ChatTemplate, withCollections = false): HTMLElement => {
@@ -75,76 +86,132 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     return el;
   };
 
+  const select = (id: string) => { active = id; opts.onTab?.(id); paint(); };
+  const hasActions = !!(opts.onStar || opts.onRenameCollection || opts.onDeleteCollection);
+  const menuItems = (id: string): ContextMenuItem[] => {
+    const on = opts.isStarred(id);
+    return [
+      ...(opts.onStar ? [{ label: t('Показывать над полем ввода'), icon: 'star' as const, checked: on, onClick: () => opts.onStar!(id, !on) }] : []),
+      ...(opts.onRenameCollection ? [{ label: t('Переименовать'), icon: 'edit' as const, onClick: () => opts.onRenameCollection!(id) }] : []),
+      ...(opts.onDeleteCollection ? [{ separator: true }, { label: t('Удалить коллекцию'), icon: 'trash' as const, danger: true, onClick: () => opts.onDeleteCollection!(id) }] : []),
+    ];
+  };
+  const openAt = (el: HTMLElement, items: ContextMenuItem[]) => { const r = el.getBoundingClientRect(); openContextMenu(r.left, r.bottom + 4, items); };
+
+  /** вкладки, не влезшие по ширине, прячутся и уходят в «Ещё ▾»; активная всегда на виду */
+  const fit = () => {
+    const tabs = [...tabsEl.querySelectorAll<HTMLElement>(':scope > [data-tab]')];
+    const more = tabsEl.querySelector<HTMLElement>(':scope > .b24-tpl-lib__more');
+    overflow = [];
+    if (!more) return;
+    tabs.forEach((x) => { x.hidden = false; });
+    more.hidden = true;
+    const avail = tabsEl.clientWidth;
+    if (!avail) return;
+    const gap = parseFloat(getComputedStyle(tabsEl).columnGap) || 0;
+    const widths = tabs.map((x) => x.offsetWidth);
+    const total = widths.reduce((a, w) => a + w, 0) + gap * Math.max(0, tabs.length - 1);
+    if (total <= avail) return;
+    more.hidden = false;
+    const room = avail - more.offsetWidth - gap;
+    const shown = new Set<number>();
+    let used = 0;
+    for (let i = 0; i < tabs.length; i++) {
+      const w = widths[i] + (shown.size ? gap : 0);
+      if (used + w > room) break;
+      shown.add(i); used += w;
+    }
+    const ai = tabs.findIndex((x) => x.dataset.tab === activeId);
+    if (ai >= 0 && !shown.has(ai)) {
+      const need = widths[ai] + (shown.size ? gap : 0);
+      const order = [...shown].sort((a, b) => b - a);
+      while (order.length && used + need > room) { const k = order.shift()!; shown.delete(k); used -= widths[k] + gap; }
+      shown.add(ai);
+    }
+    tabs.forEach((x, i) => { x.hidden = !shown.has(i); });
+    overflow = tabs.filter((_, i) => !shown.has(i)).map((x) => ({ id: x.dataset.tab!, label: x.dataset.label ?? '' }));
+  };
+
   const paint = () => {
     const { collections, templates } = opts.data();
     const q = query.trim().toLowerCase();
-    const nodes: HTMLElement[] = [];
-    if (q) {
-      const found = templates.filter((x) => matches(x, q));
-      nodes.push(...found.map((x) => row(x, true)));
-      if (!found.length) nodes.push(h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('Ничего не найдено')));
-      list.replaceChildren(...nodes);
-      return;
-    }
-    const section = (id: string, title: string, items: ChatTemplate[], extra?: HTMLElement[]) => {
-      const open = !collapsed.has(id);
-      const head = h('div', { class: 'b24-tpl-lib__head' });
-      const toggle = h('button', { type: 'button', class: 'b24-tpl-lib__toggle', 'aria-expanded': String(open) },
-        h('span', { class: 'b24-tpl-lib__chev', 'aria-hidden': 'true' }, html(icon(open ? 'chevronDown' : 'chevronRight', { size: 14 }))),
-        h('span', { class: 'b24-tpl-lib__name' }, title), h('span', { class: 'b24-tpl-lib__count' }, String(items.length)));
-      toggle.addEventListener('click', () => { if (collapsed.has(id)) collapsed.delete(id); else collapsed.add(id); paint(); });
-      head.append(toggle, ...(extra ?? []));
-      const sec = h('section', { class: 'b24-tpl-lib__sec', 'data-collection': id }, head);
-      if (open) sec.append(...(items.length ? items.map((x) => row(x)) : [h('div', { class: 'b24-tpl-lib__none' }, t('В коллекции пока нет шаблонов'))]));
-      return sec;
-    };
-    for (const c of collections) {
-      const on = opts.isStarred(c.id);
-      const extra: HTMLElement[] = [];
-      if (opts.onStar) {
-        const star = h('button', { type: 'button', class: `b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-tpl-lib__star${on ? ' is-on' : ''}`, 'aria-pressed': String(on), 'aria-label': t('Показывать над полем ввода'), title: t('Показывать над полем ввода') }, html(icon('star', { size: 16 })));
-        star.addEventListener('click', () => opts.onStar!(c.id, !on));
-        extra.push(star);
-      }
-      if (opts.onRenameCollection) {
-        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm', 'data-act': 'rename' }, t('Переименовать'));
-        b.addEventListener('click', () => opts.onRenameCollection!(c.id));
-        extra.push(b);
-      }
-      if (opts.onDeleteCollection) {
-        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm', 'data-act': 'delete' }, t('Удалить коллекцию'));
-        b.addEventListener('click', () => opts.onDeleteCollection!(c.id));
-        extra.push(b);
-      }
-      if (opts.onCreate) {
-        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm', 'data-act': 'add' }, `+ ${t('шаблон')}`);
-        b.addEventListener('click', () => opts.onCreate!(c.id));
-        extra.push(b);
-      }
-      nodes.push(section(c.id, c.name, templates.filter((x) => x.collections?.includes(c.id)), extra));
-    }
     const ids = new Set(collections.map((c) => c.id));
     const loose = templates.filter((x) => !(x.collections ?? []).some((id) => ids.has(id)));
-    if (loose.length || !collections.length) nodes.push(section('', t('Без коллекции'), loose));
-    if (!templates.length && !collections.length) nodes.push(h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('Шаблонов пока нет')));
-    list.replaceChildren(...nodes);
+    const tabs = [
+      ...collections.map((c) => ({ id: c.id, name: c.name, items: templates.filter((x) => x.collections?.includes(c.id)), real: true })),
+      ...(loose.length || !collections.length ? [{ id: '', name: t('Без коллекции'), items: loose, real: false }] : []),
+    ];
+    activeId = tabs.some((x) => x.id === active) ? active : (tabs.find((x) => x.real && opts.isStarred(x.id)) ?? tabs[0])?.id;
+    const searching = !!q;
+    tabsEl.hidden = !tabs.length;
+    tabsEl.classList.toggle('is-disabled', searching);
+    const nodes: HTMLElement[] = tabs.map((c) => {
+      const on = !searching && c.id === activeId;
+      const star = c.real && opts.isStarred(c.id) ? h('span', { class: 'b24-tpl-lib__tabstar', 'aria-label': t('Показывается над полем ввода'), role: 'img' }, html(icon('star', { size: 12 }))) : null;
+      const btn = h('button', { type: 'button', class: 'b24-tpl-lib__tabbtn', role: 'tab', 'aria-selected': String(on), tabindex: on ? '0' : '-1', ...(searching ? { disabled: '' } : {}) },
+        ...(star ? [star] : []), h('span', { class: 'b24-tpl-lib__name' }, c.name), h('span', { class: 'b24-tpl-lib__count' }, String(c.items.length)));
+      btn.addEventListener('click', () => select(c.id));
+      const tab = h('div', { class: `b24-tpl-lib__tab${on ? ' is-active' : ''}`, 'data-tab': c.id, 'data-label': `${c.name} · ${c.items.length}`, ...(c.real ? { 'data-collection': c.id } : {}) }, btn);
+      if (on && c.real && hasActions) {
+        const more = h('button', { type: 'button', class: 'b24-tpl-lib__tabmore', 'data-act': 'more', 'aria-haspopup': 'menu', 'aria-label': `${t('Действия коллекции')}: ${c.name}`, title: t('Действия коллекции') }, html(icon('more', { size: 16 })));
+        more.addEventListener('click', () => openAt(more, menuItems(c.id)));
+        tab.append(more);
+      }
+      return tab;
+    });
+    const moreTabs = h('button', { type: 'button', class: 'b24-tpl-lib__tabbtn b24-tpl-lib__more', hidden: '', 'aria-haspopup': 'menu', ...(searching ? { disabled: '' } : {}) }, h('span', {}, t('Ещё')), html(icon('chevronDown', { size: 14 })));
+    moreTabs.addEventListener('click', () => openAt(moreTabs, overflow.map((o) => ({ label: o.label, onClick: () => select(o.id) }))));
+    tabsEl.replaceChildren(...nodes, moreTabs);
+    fit();
+
+    if (searching) {
+      const found = templates.filter((x) => matches(x, q));
+      list.replaceChildren(...(found.length ? found.map((x) => row(x, true)) : [h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('Ничего не найдено'))]));
+      return;
+    }
+    if (!templates.length && !collections.length) { list.replaceChildren(h('div', { class: 'b24-empty b24-tpl-lib__empty' }, t('Шаблонов пока нет'))); return; }
+    const cur = tabs.find((x) => x.id === activeId);
+    list.replaceChildren(...(cur && cur.items.length ? cur.items.map((x) => row(x)) : [h('div', { class: 'b24-tpl-lib__none' }, t('В коллекции пока нет шаблонов'))]));
   };
   search.addEventListener('input', () => { query = search.value; paint(); });
+  tabsEl.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const vis = [...tabsEl.querySelectorAll<HTMLElement>(':scope > [data-tab]:not([hidden])')];
+    const i = vis.findIndex((x) => x.dataset.tab === activeId);
+    const n = vis[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (n) { e.preventDefault(); select(n.dataset.tab!); tabsEl.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus(); }
+  });
+  contextMenu(tabsEl, (_e, target) => {
+    if (query.trim()) return null;
+    const id = target.closest<HTMLElement>('[data-collection]')?.dataset.collection;
+    const items = id ? menuItems(id) : [];
+    return items.length ? items : null;
+  }, { selector: '[data-collection]' });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fit()).observe(tabsEl);
   paint();
 
+  const addItems = (): ContextMenuItem[] => [
+    ...(opts.onCreate ? [{ label: t('Шаблон'), onClick: () => opts.onCreate!(activeId || undefined) }] : []),
+    ...(opts.onCreateCollection ? [{ label: t('Коллекцию'), onClick: () => opts.onCreateCollection!() }] : []),
+  ];
+  const canAdd = !!(opts.onCreate || opts.onCreateCollection);
   handle = modal({
     title: t('Все шаблоны'),
     content: body,
     size: 'md',
     onClose: () => opts.onClose?.(),
     buttons: [
-      ...(opts.onCreate ? [{ text: t('Новый шаблон'), variant: 'primary', closes: false, onClick: () => { opts.onCreate!(); return false; } }] : []),
-      ...(opts.onCreateCollection ? [{ text: t('Новая коллекция'), variant: 'secondary', closes: false, onClick: () => { opts.onCreateCollection!(); return false; } }] : []),
+      ...(canAdd ? [{ text: t('Добавить'), variant: 'primary', closes: false, onClick: () => { const b = handle.element.querySelector<HTMLElement>('[data-act="add"]'); if (b) openAt(b, addItems()); return false; } }] : []),
       { text: t('Закрыть'), variant: 'link' },
     ],
   });
   handle.element.classList.add('b24-tpl-lib-modal');
-  requestAnimationFrame(() => search.focus());
+  fit();
+  if (canAdd) {
+    const add = handle.element.querySelector<HTMLElement>('.b24-modal__footer button');
+    if (add) { add.dataset.act = 'add'; add.setAttribute('aria-haspopup', 'menu'); add.append(html(icon('chevronDown', { size: 14 }))); }
+  }
+  requestAnimationFrame(() => { search.focus(); fit(); });
   return { refresh: paint, close: () => { void handle.close(); }, element: handle.element };
 }
 

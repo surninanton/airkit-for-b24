@@ -2216,6 +2216,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   let quickColl: ChatQuickCollection[] | undefined = options.quickCollections;
   let starSet = new Set<string>();
   let library: TemplateLibraryHandle | null = null;
+  let libTab: string | undefined;
   const resetStars = () => { starSet = new Set(quickColl ? quickColl.map((c) => c.id) : (tplData?.collections ?? []).filter((c) => c.starred).map((c) => c.id)); };
   const pickTemplate = (tpl: ChatTemplate) => { handle.insert(tpl.text); options.onTemplatePick?.(tpl.id, tpl); };
   const showLibrary = () => {
@@ -2229,6 +2230,8 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       onRenameCollection: options.onCollectionRename,
       onDeleteCollection: options.onCollectionDelete,
       onCreateCollection: options.onCollectionCreate,
+      tab: libTab,
+      onTab: (id) => { libTab = id; },
       onClose: () => { library = null; },
     });
   };
