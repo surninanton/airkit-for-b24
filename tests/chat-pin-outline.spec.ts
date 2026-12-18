@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { open } from './helpers';
 
-test('закреплённое сообщение: окантовка цветом закрепа, «для себя» — пунктиром, заливка не меняется, снимается с открепом', async ({ page }) => {
+test('закреплённое сообщение: тонкая полоса слева цветом закрепа, me/all одинаково, заливка не меняется, снимается с открепом', async ({ page }) => {
   await open(page, '/chat.html');
   await page.evaluate(() => {
     const B = (window as any).B24UI;
@@ -27,25 +27,29 @@ test('закреплённое сообщение: окантовка цвето
     { id: 'c', color: 'rgb(30, 100, 220)', scope: 'all' }, { id: 'd', color: 'rgb(229, 72, 77)', scope: 'all' },
     { id: 'e', color: 'rgb(140, 60, 200)', scope: 'all' }, { id: 'f', color: 'rgb(47, 158, 68)', scope: 'me' },
   ]));
-  const ol = (id: string) => bubble(id).evaluate((e) => { const c = getComputedStyle(e); return [c.outlineColor, c.outlineStyle, c.outlineWidth]; });
-  expect(await ol('a')).toEqual(['rgb(229, 72, 77)', 'solid', '2px']);
-  expect(await ol('b')).toEqual(['rgb(47, 158, 68)', 'dashed', '2px']);
-  expect(await ol('c')).toEqual(['rgb(30, 100, 220)', 'solid', '2px']);
-  expect(await ol('d')).toEqual(['rgb(229, 72, 77)', 'solid', '2px']);
-  expect(await ol('f')).toEqual(['rgb(47, 158, 68)', 'dashed', '2px']);
-  // мягкое свечение того же цвета
-  expect(await bubble('a').evaluate((e) => getComputedStyle(e).boxShadow)).toContain('0px 0px 0px 4px');
+  // полоса слева (3px, приглушённая), без рамки и свечения по периметру; для всех и для себя — одинаково
+  const sh = (id: string) => bubble(id).evaluate((e) => ({ shadow: getComputedStyle(e).boxShadow, outline: getComputedStyle(e).outlineStyle }));
+  for (const id of ['a', 'b', 'c', 'd', 'f']) {
+    const r = await sh(id);
+    expect(r.outline, id).toBe('none');
+    expect(r.shadow, id).toContain('inset');
+    expect(r.shadow, id).toContain('3px 0px 0px 0px');
+    expect(r.shadow, id).not.toContain('4px');
+  }
+  expect((await sh('a')).shadow.split('inset').pop()).toEqual((await sh('d')).shadow.split('inset').pop());
+  const stripe = await page.evaluate(() => { const e = document.querySelector('#pin-feed .b24-chat-msg[data-id="a"] .b24-chat-msg__bubble')!; const c = document.createElement('i'); c.style.color = 'color-mix(in srgb, rgb(229, 72, 77) 60%, transparent)'; document.body.append(c); const v = getComputedStyle(c).color; c.remove(); return [v, getComputedStyle(e).boxShadow]; });
+  expect(stripe[1]).toContain(stripe[0]);
   // заливка пузыря та же: свои — голубые, скрытые — жёлтые
   expect(await bg('a')).toBe(before.a);
   expect(await bg('b')).toBe(before.b);
   expect(await bg('c')).toBe(before.c);
-  // стикер: окантовка у самой картинки, у пузыря её нет
-  expect(await bubble('e').evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('none');
-  expect(await msg('e').locator('.b24-chat-att--sticker img').evaluate((e) => [getComputedStyle(e).outlineColor, getComputedStyle(e).outlineStyle])).toEqual(['rgb(140, 60, 200)', 'solid']);
+  // стикер без пузыря — полоса слева от картинки
+  expect(await msg('e').locator('.b24-chat-att--sticker').evaluate((e) => [getComputedStyle(e).borderLeftWidth, getComputedStyle(e).borderLeftStyle])).toEqual(['3px', 'solid']);
+  expect(await bubble('e').evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
   // открепили — окантовки нет
   await page.evaluate(() => (window as any).__pf.setPinned([{ id: 'b', color: 'rgb(47, 158, 68)', scope: 'me' }]));
   await expect(msg('a')).not.toHaveClass(/is-pinned/);
-  expect(await bubble('a').evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('none');
+  expect(await bubble('a').evaluate((e) => getComputedStyle(e).boxShadow)).not.toContain('inset');
   await page.evaluate(() => (window as any).__pf.setPinned(null));
   await expect(page.locator('#pin-feed .b24-chat-msg.is-pinned')).toHaveCount(0);
 });
