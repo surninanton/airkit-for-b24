@@ -112,10 +112,16 @@ test.describe('закрепы списком', () => {
     await cur.locator('.b24-chat-aside__chip', { hasText: 'Красный' }).click();
     await expect(cur.locator('.b24-chat-aside__pin')).toHaveCount(2);
     await cur.locator('.b24-chat-aside__chip', { hasText: 'Все' }).click();
-    await cur.locator('[data-sort="color"]').click();
+    await expect(cur.locator('.b24-chat-aside__sort')).toHaveCount(0);
+    await expect(cur.locator('.b24-chat-aside__sortbtn')).toHaveAttribute('aria-label', 'Сортировка: По дате');
+    await cur.locator('.b24-chat-aside__sortbtn').click();
+    await page.locator('.b24-context-menu').getByRole('menuitemcheckbox', { name: 'По цвету' }).click();
+    await expect(cur.locator('.b24-chat-aside__sortbtn')).toHaveAttribute('data-sort', 'color');
     const order = await cur.locator('.b24-chat-aside__pin').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
     expect(order).toEqual(['m5', 'm2', 'm3']);
-    await cur.locator('[data-sort="date"]').click();
+    await cur.locator('.b24-chat-aside__sortbtn').click();
+    await expect(page.locator('.b24-context-menu').getByRole('menuitemcheckbox', { name: 'По цвету' })).toHaveAttribute('aria-checked', 'true');
+    await page.locator('.b24-context-menu').getByRole('menuitemcheckbox', { name: 'По дате' }).click();
     expect(await cur.locator('.b24-chat-aside__pin').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id))).toEqual(['m5', 'm3', 'm2']);
     // ✕ только у canUnpin; открепление обновляет и полосу
     await expect(cur.locator('.b24-chat-aside__pin[data-id="m5"] .b24-chat-aside__unpin')).toHaveCount(0);

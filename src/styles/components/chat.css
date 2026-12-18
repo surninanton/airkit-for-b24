@@ -728,6 +728,7 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 
 /* вкладка «Закреплённые»: фильтр по цвету, сортировка, ✕ */
 .b24-chat-aside__pins { display: flex; flex-direction: column; gap: 8px; }
+.b24-chat-aside__sortbtn { margin-left: auto; color: var(--b24-text-secondary); }
 .b24-chat-aside__chips, .b24-chat-aside__sort { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .b24-chat-aside__chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; margin: 0; font: inherit; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); background: var(--b24-bg-surface-2, #f1f4f7); border: 0; border-radius: var(--b24-radius-pill); cursor: pointer; }
 .b24-chat-aside__chip small { color: var(--b24-text-subtle); }

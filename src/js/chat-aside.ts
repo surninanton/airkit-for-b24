@@ -1,6 +1,7 @@
 import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
+import { openContextMenu } from './context-menu';
 import { createAudioPlayer } from './audio-player';
 import { openLightbox, type GalleryItem } from './site';
 import { formatChatDay, type ChatDate } from './chat';
@@ -105,12 +106,14 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
       return b;
     };
     const chips = h('div', { class: 'b24-chat-aside__chips', role: 'group', 'aria-label': t('Фильтр по цвету') }, chip(t('Все'), pins.length, null), ...(keys.length > 1 || keys.some((x) => x.key) ? keys.map((x) => chip(x.key || t('Без цвета'), x.n, x.key, x.color)) : []));
-    const sortBtn = (id: 'date' | 'color', label: string) => {
-      const b = h('button', { type: 'button', class: `b24-chat-aside__chip${pinSort === id ? ' is-on' : ''}`, 'aria-pressed': String(pinSort === id), 'data-sort': id }, label);
-      b.addEventListener('click', () => { pinSort = id; paintPinned(); });
-      return b;
-    };
-    const sorter = h('div', { class: 'b24-chat-aside__sort', role: 'group', 'aria-label': t('Сортировка') }, h('span', { class: 'b24-chat-aside__meta' }, `${t('Сортировка')}:`), sortBtn('date', t('По дате')), sortBtn('color', t('По цвету')));
+    // сортировка — значок ⇅ в конце ряда фильтров; клик открывает выбор «По дате» / «По цвету»
+    const sortLabel = pinSort === 'color' ? t('По цвету') : t('По дате');
+    const sortBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-aside__sortbtn', 'data-sort': pinSort, 'aria-haspopup': 'menu', 'aria-label': `${t('Сортировка')}: ${sortLabel}`, title: `${t('Сортировка')}: ${sortLabel}` }, html(icon('sort', { size: 18 })));
+    sortBtn.addEventListener('click', () => {
+      const r = sortBtn.getBoundingClientRect();
+      openContextMenu(r.right - 4, r.bottom + 4, (['date', 'color'] as const).map((id) => ({ label: id === 'date' ? t('По дате') : t('По цвету'), checked: pinSort === id, onClick: () => { pinSort = id; paintPinned(); } })));
+    });
+    chips.append(sortBtn);
     const ts = (p: ChatAsidePinnedItem) => (p.date == null ? 0 : +new Date(p.date));
     let shown = pins.filter((p) => pinFilter == null || pinKey(p) === pinFilter);
     shown = [...shown].sort((a, b) => (pinSort === 'color' ? keys.findIndex((x) => x.key === pinKey(a)) - keys.findIndex((x) => x.key === pinKey(b)) || ts(b) - ts(a) : ts(b) - ts(a)));
@@ -128,7 +131,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
       return row;
     });
     pinBox.replaceChildren(
-      ...(pins.length ? [chips, sorter] : []),
+      ...(pins.length ? [chips] : []),
       h('div', { class: 'b24-chat-aside__list' }, ...rows),
       ...(!pins.length ? [h('div', { class: 'b24-empty b24-chat-aside__empty' }, h('p', { class: 'b24-empty__text' }, EMPTY.pinned()))] : []));
   };
