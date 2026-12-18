@@ -42,6 +42,19 @@ test.describe('ширина колонок чата', () => {
     expect(await w(aside)).toBe(a0);
   });
 
+  test('сохранённая ширина панели не оставляет пустую колонку, когда панель свёрнута (в том числе после перезагрузки)', async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await page.addInitScript(() => localStorage.setItem('b24-chat-size:chat', JSON.stringify({ list: null, aside: 420 })));
+    await open(page, '/chat.html');
+    const gap = () => page.evaluate(() => { const c = document.querySelector('#chat')!.getBoundingClientRect(), m = document.querySelector('#chat .b24-chat__main')!.getBoundingClientRect(); return Math.round(c.right - m.right); });
+    expect(await gap()).toBe(420);
+    await page.locator('[data-b24-chat-aside]').click();
+    await expect(page.locator('#chat')).toHaveClass(/is-aside-collapsed/);
+    expect(await gap()).toBe(0);
+    await page.locator('[data-b24-chat-aside]').click();
+    expect(await gap()).toBe(420);
+  });
+
   test('панель свёрнута — границы нет; resizable: false — границ нет вовсе', async ({ page }) => {
     await open(page, '/chat.html?aside');
     await page.locator('[data-b24-chat-aside]').click();

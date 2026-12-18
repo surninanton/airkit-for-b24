@@ -44,7 +44,8 @@
 .b24-chat__head [data-b24-chat-aside][aria-pressed='true'] { color: var(--b24-color-primary); }
 /* широкий экран: панель сворачивается в ноль (на ≤1100px она выезжает поверх по is-aside-open) */
 @media (min-width: 1101px) {
-  .b24-chat.is-aside-collapsed { --b24-chat-aside-width: 0px; }
+  /* !important: сохранённую пользователем ширину (инлайн-переменная от границы) «свёрнуто» не перебивает иначе, и колонка остаётся пустой */
+  .b24-chat.is-aside-collapsed { --b24-chat-aside-width: 0px !important; }
   .b24-chat.is-aside-collapsed .b24-chat__aside { display: none; }
 }
 .b24-chat__empty { flex: 1 1 auto; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--b24-text-subtle); }
