@@ -235,6 +235,9 @@
   background: transparent; border: 0; border-radius: 6px; cursor: pointer;
 }
 .b24-toast__action:hover { background: rgba(255, 255, 255, 0.1); }
+.b24-toast__action--secondary { color: inherit; font-weight: var(--b24-font-weight-medium); opacity: 0.9; }
+.b24-toast__action--secondary:hover { opacity: 1; }
+.b24-toast__action-caret { display: inline-flex; margin-left: 2px; vertical-align: -3px; }
 .b24-toast__close {
   flex: 0 0 auto; display: inline-grid; place-items: center;
   width: 24px; height: 24px; padding: 0;

@@ -1,6 +1,7 @@
 import { icon, type IconName } from '../icons';
 import { animateOut, frameAnchorY, h, html, isInFrame } from './dom';
 import { t } from './i18n';
+import { openContextMenu, type ContextMenuItem } from './context-menu';
 
 export type ToastType = 'default' | 'success' | 'danger' | 'warning' | 'primary';
 
@@ -9,6 +10,8 @@ export interface ToastOptions {
   /** мс; 0 — не закрывать автоматически */
   duration?: number;
   action?: { label: string; onClick: () => void; /** иконка слева от подписи кнопки, например 'phone' */ icon?: IconName };
+  /** вторая кнопка после action: с `menu` — выпадающее меню кита («Отложить» → на 1 / 2 / 3 часа), выбор пункта закрывает тост (reason 'snooze', если у пункта нет keepOpen: true); без меню — `onClick` (reason 'action2') */
+  secondaryAction?: { label: string; icon?: IconName; onClick?: () => void; menu?: Array<ContextMenuItem & { keepOpen?: boolean }> };
   position?: 'bottom-left' | 'top-right';
   closable?: boolean;
   /** одинаковый текст и тип не плодят новые тосты: у видимого растёт счётчик «×2» и перезапускается таймер (по умолчанию да) */
@@ -24,7 +27,7 @@ export interface ToastOptions {
   /** тост не вытесняется переполнением стопки (limit); закрывается только кнопкой, крестиком, по таймеру или handle.close(). Для «sticky»-пушей: closable: false + duration: 0 + sticky: true */
   sticky?: boolean;
 }
-export type ToastCloseReason = 'user' | 'action' | 'timeout' | 'limit' | 'api' | 'click';
+export type ToastCloseReason = 'user' | 'action' | 'action2' | 'snooze' | 'timeout' | 'limit' | 'api' | 'click';
 
 /** Видимых тостов в стопке не больше — самые старые закрываются */
 export const TOAST_LIMIT = 4;
@@ -117,7 +120,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
     if (res) options = { ...options, ...res };
     if (base.lockPosition) options.position = base.position ?? 'bottom-left';
   }
-  const { type = 'default', duration = 4000, action, position = 'bottom-left', closable = true, dedupe = true, key, onClose, onClick, closeOnClick, sticky } = options;
+  const { type = 'default', duration = 4000, action, secondaryAction, position = 'bottom-left', closable = true, dedupe = true, key, onClose, onClick, closeOnClick, sticky } = options;
   const dedupeKey = key != null ? `key:${key}` : `${type}:${message}`;
   const existing = dedupe ? Array.from(getStack(position).children).find((t) => (t as HTMLElement).dataset.key === dedupeKey && !(t as HTMLElement).dataset.closing) as (HTMLElement & { b24Bump?: (text?: string) => ToastHandle }) | undefined : undefined;
   if (existing?.b24Bump) return existing.b24Bump(key != null ? message : undefined);
@@ -128,6 +131,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let menuOpen = false;
   el.dataset.key = dedupeKey;
   let count = 1;
   const close = async (reason: ToastCloseReason = 'api') => {
@@ -143,6 +147,23 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
   if (action) {
     const btn = h('button', { type: 'button', class: 'b24-toast__action' }, ...(action.icon ? [h('span', { class: 'b24-toast__action-icon', 'aria-hidden': 'true' }, html(icon(action.icon, { size: 16 })))] : []), action.label);
     btn.addEventListener('click', () => { action.onClick(); void close('action'); });
+    el.append(btn);
+  }
+  if (secondaryAction) {
+    const sa = secondaryAction;
+    const btn = h('button', { type: 'button', class: 'b24-toast__action b24-toast__action--secondary', ...(sa.menu ? { 'aria-haspopup': 'menu' } : {}) }, ...(sa.icon ? [h('span', { class: 'b24-toast__action-icon', 'aria-hidden': 'true' }, html(icon(sa.icon, { size: 16 })))] : []), sa.label, ...(sa.menu ? [h('span', { class: 'b24-toast__action-caret', 'aria-hidden': 'true' }, html(icon('chevronDown', { size: 14 })))] : []));
+    if (sa.menu) {
+      const wrap = (items: Array<ContextMenuItem & { keepOpen?: boolean }>): ContextMenuItem[] => items.map((it) => {
+        const { keepOpen, ...rest } = it;
+        return { ...rest, ...(it.children ? { children: wrap(it.children) } : {}), ...(it.onClick ? { onClick: () => { it.onClick!(); if (!keepOpen) void close('snooze'); } } : {}) };
+      });
+      btn.addEventListener('click', () => {
+        const r = btn.getBoundingClientRect();
+        clearTimeout(timer);
+        menuOpen = true;
+        openContextMenu(r.left, r.top - 4, wrap(sa.menu!), { onClose: () => { menuOpen = false; if (!closed) start(); } });
+      });
+    } else btn.addEventListener('click', () => { sa.onClick?.(); void close('action2'); });
     el.append(btn);
   }
   if (closable) {
@@ -165,7 +186,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
 
   const start = () => { if (duration > 0) timer = setTimeout(() => void close('timeout'), duration); };
   el.addEventListener('mouseenter', () => clearTimeout(timer));
-  el.addEventListener('mouseleave', start);
+  el.addEventListener('mouseleave', () => { if (!menuOpen) start(); });
 
   (el as HTMLElement & { b24Bump?: (text?: string) => ToastHandle; b24Close?: (r: ToastCloseReason) => Promise<void> }).b24Close = close;
   (el as HTMLElement & { b24Bump?: (text?: string) => ToastHandle }).b24Bump = (text?: string) => {

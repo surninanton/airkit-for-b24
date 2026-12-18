@@ -2,6 +2,10 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.91.0
+
+- `toast(text, { secondaryAction: { label, icon?, menu?, onClick? } })` — вторая кнопка после `action` (заказ pizzairoll). С `menu` (пункты `ContextMenuItem`, у пункта `onClick`, `keepOpen: true` — не закрывать тост) клик открывает контекстное меню кита; выбор пункта закрывает тост с `reason: 'snooze'`. Пока меню открыто, таймер тоста стоит. Без `menu` — `onClick` и `reason: 'action2'`. `ToastCloseReason` дополнен `'action2'` и `'snooze'`.
+
 ## 0.90.0
 
 Режим «Отложенная отправка» вместо окна-списка (заказ pizzairoll).

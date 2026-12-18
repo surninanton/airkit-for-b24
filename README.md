@@ -684,7 +684,9 @@ B24UI.setToastInterceptor((message, o) => (message === 'шум' ? false : { ...o
 
 `toast(text, { onClick, closeOnClick, sticky, action: { label, icon } })`: `onClick(e)` — клик по тексту и иконке (рука, role=button, Enter/пробел), тост остаётся, пока не вернули `true` или не задан `closeOnClick`; `sticky: true` — не вытесняется стопкой; `action.icon` — иконка у кнопки действия. Пуш, закрываемый только кнопкой: `{ closable: false, duration: 0, sticky: true, onClick: openOrder, action: { label: 'Позвонить', icon: 'phone', onClick: call } }`.
 
-`toast(text, { onClose, key })`: `onClose(reason)` вызывается один раз, `reason` — `'user'` (крестик), `'action'` (кнопка действия), `'timeout'`, `'limit'` (вытеснен, когда в стопке больше `TOAST_LIMIT`), `'api'` (`handle.close()`). Постоянное уведомление (`duration: 0`) запоминает «закрыто пользователем» по `reason === 'user'`. `key` — ключ дедупликации: тост с тем же ключом не плодится, а обновляет текст и счётчик ×N (без `key` — по типу и тексту).
+`toast(text, { secondaryAction: { label, icon, menu: [{ label, onClick, keepOpen? }] } })`: вторая кнопка после `action`; с `menu` открывает меню кита («Отложить» → на 1 / 2 / 3 часа), выбор пункта закрывает тост (`reason: 'snooze'`, кроме пунктов с `keepOpen: true`), пока меню открыто — таймер тоста стоит; без `menu` — `onClick` и `reason: 'action2'`.
+
+`toast(text, { onClose, key })`: `onClose(reason)` вызывается один раз, `reason` — `'user'` (крестик), `'action'` (кнопка действия), `'action2'` (вторая кнопка без меню), `'snooze'` (пункт меню второй кнопки), `'timeout'`, `'limit'` (вытеснен, когда в стопке больше `TOAST_LIMIT`), `'api'` (`handle.close()`). Постоянное уведомление (`duration: 0`) запоминает «закрыто пользователем» по `reason === 'user'`. `key` — ключ дедупликации: тост с тем же ключом не плодится, а обновляет текст и счётчик ×N (без `key` — по типу и тексту).
 
 ## Обои страницы и читаемость
 
