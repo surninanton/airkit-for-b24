@@ -88,6 +88,8 @@
   inset: 0;
   z-index: var(--b24-z-modal);
   display: grid;
+  /* трек сетки не растягивается содержимым окна (длинная строка с nowrap): иначе окно уезжает от центра */
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--b24-space-lg);
   background: var(--b24-bg-overlay);
@@ -101,6 +103,7 @@
   display: flex;
   flex-direction: column;
   width: min(var(--b24-modal-width, 520px), 100%);
+  min-width: 0;
   max-height: calc(100vh - 40px);
   background: var(--b24-bg-surface);
   border-radius: var(--b24-radius-2xl);

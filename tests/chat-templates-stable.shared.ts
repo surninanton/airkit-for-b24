@@ -9,7 +9,7 @@ async function openLib(page: Page) {
     const host = document.createElement('div'); document.body.append(host);
     const collections = [{ id: 'fast', name: 'Быстрые', starred: true }, { id: 'none', name: 'Раз' }, { id: 'one', name: 'Одна' }];
     const templates = [
-      ...Array.from({ length: 5 }, (_, i) => ({ id: `f${i}`, title: `Быстрый ${i}`, text: `Текст быстрого ${i}`, collections: ['fast'] })),
+      ...Array.from({ length: 5 }, (_, i) => ({ id: `f${i}`, title: `Быстрый ${i}`, text: i === 2 ? 'Можете создавать шаблоны ответов и складывать в папки. Например создать папку Акции, и туда сохранять заготовленные ответы условий. Вы можете шаблон создать прямо из сообщения.' : `Текст быстрого ${i}`, collections: ['fast'] })),
       { id: 'o1', title: 'Единственный', text: 'Один шаблон', collections: ['one'] },
     ];
     B.createChatComposer(host, { onSend: () => true, templates: { collections, templates }, onCollectionStar: () => {}, onCollectionRename: () => {}, onCollectionDelete: () => {}, onTemplateEdit: () => {}, onTemplateCreate: () => {}, onCollectionCreate: () => {} });
@@ -27,6 +27,24 @@ const rects = (page: Page) => page.evaluate(() => {
 export function defineStable(mode: string, classic: boolean) {
   test.describe(`окно шаблонов не сдвигается — ${mode}`, () => {
     test.beforeEach(({}, info) => { test.skip(info.project.name === 'mobile', 'на телефоне окно — лист'); });
+
+    for (const [vw, vh] of [[1617, 1099], [1308, 1022], [1440, 760], [1280, 800]] as const) test(`положение окна не зависит от содержимого вкладки, ${vw}×${vh}`, async ({ page }) => {
+      await page.setViewportSize({ width: vw, height: vh });
+      const lib = await openLib(page);
+      const tab = (id: string) => lib.locator(`.b24-tpl-lib__tab[data-collection="${id}"] [role=tab]`);
+      await tab('fast').click();
+      await expect(lib.locator('.b24-tpl-lib__row')).toHaveCount(5);
+      const full = await rects(page);
+      await tab('none').click();
+      await expect(lib.locator('.b24-tpl-lib__empty')).toBeVisible();
+      const empty = await rects(page);
+      expect(empty.modal).toEqual(full.modal);
+      // по центру окна
+      expect(full.modal![0]).toBeCloseTo((vw - 640) / 2, 0);
+      const ov = await page.locator('.b24-overlay').last().evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
+      expect(ov.sw).toBeLessThanOrEqual(ov.cw);
+      expect(ov.sh).toBeLessThanOrEqual(ov.ch);
+    });
 
     test('вкладка с 5 шаблонами, пустая вкладка, пустой поиск — одинаковые рамки', async ({ page }) => {
       page.setViewportSize({ width: 1280, height: 800 });
