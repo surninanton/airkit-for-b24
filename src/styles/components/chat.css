@@ -712,6 +712,17 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-pinbar.has-list .b24-chat-pinbar__body { color: var(--b24-text-primary); }
 .b24-chat-pinbar.has-list .b24-chat-pinbar__body > svg { flex: 0 0 auto; color: var(--b24-color-primary); }
 .b24-chat-pinbar__list { margin-left: auto; }
+/* закреплённое сообщение: окантовка цветом закрепа (--b24-pin-color) и мягкое свечение; заливка пузыря не меняется */
+.b24-chat-msg.is-pinned { --_pin: var(--b24-pin-color, var(--b24-text-subtle)); }
+.b24-chat-msg.is-pinned .b24-chat-msg__bubble { outline: 2px solid var(--_pin); outline-offset: 0; box-shadow: var(--b24-shadow-2xs), 0 0 0 4px color-mix(in srgb, var(--_pin) 18%, transparent); }
+.b24-chat-msg.is-pinned.is-note .b24-chat-msg__bubble { box-shadow: inset 0 0 0 1px #ecd07a, 0 0 0 4px color-mix(in srgb, var(--_pin) 18%, transparent); }
+.b24-chat-msg.is-pinned.is-failed .b24-chat-msg__bubble { box-shadow: inset 0 0 0 1px var(--b24-color-danger), 0 0 0 4px color-mix(in srgb, var(--_pin) 18%, transparent); }
+.b24-chat-msg.is-pinned.is-pinned-me .b24-chat-msg__bubble { outline-style: dashed; }
+.b24-chat-feed.is-selecting .b24-chat-msg.is-pinned.is-selected .b24-chat-msg__bubble { box-shadow: 0 0 0 2px var(--b24-color-primary), 0 0 0 6px color-mix(in srgb, var(--_pin) 18%, transparent); }
+/* стикер без пузыря — окантовка у самой картинки */
+.b24-chat-msg.is-pinned.is-sticker .b24-chat-msg__bubble { outline: 0; box-shadow: none; }
+.b24-chat-msg.is-pinned.is-sticker .b24-chat-att--sticker img { border-radius: 14px; outline: 2px solid var(--_pin); box-shadow: 0 0 0 4px color-mix(in srgb, var(--_pin) 18%, transparent); }
+.b24-chat-msg.is-pinned.is-pinned-me.is-sticker .b24-chat-att--sticker img { outline-style: dashed; }
 .b24-chat-msg__pin { display: inline-flex; align-items: center; margin-right: 4px; color: var(--b24-text-subtle); }
 .b24-chat-msg__pin svg { display: block; }
 

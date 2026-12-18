@@ -452,7 +452,7 @@ export interface ChatSelectAction {
 }
 export interface ChatPinnedMessage {
   id: string; author?: string; text?: string; canUnpin?: boolean;
-  /** цвет метки закрепа (CSS-цвет): полоса сверху, значок 📌 в пузыре закреплённого сообщения */
+  /** цвет метки закрепа (CSS-цвет): полоса сверху, значок 📌 и мягкая окантовка пузыря закреплённого сообщения (scope 'me' — пунктиром) */
   color?: string;
   /** название цвета («Красный») — подсказка и фильтры во вкладке «Закреплённые» */
   colorName?: string;
@@ -1237,8 +1237,15 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   /** значки 📌 в пузырях закреплённых сообщений, уже отрисованных в ленте */
   const markPins = () => {
     list.querySelectorAll('.b24-chat-msg__pin').forEach((e) => e.remove());
+    // окантовка пузыря цветом закрепа: «для всех» — сплошная, «для себя» — пунктир; снимается вместе с открепом
+    list.querySelectorAll<HTMLElement>('.b24-chat-msg.is-pinned').forEach((e) => { e.classList.remove('is-pinned', 'is-pinned-me'); e.style.removeProperty('--b24-pin-color'); });
     for (const p of pinList) {
-      const meta = list.querySelector<HTMLElement>(`.b24-chat-msg[data-id="${CSS.escape(p.id)}"] .b24-chat-msg__meta`);
+      const msg = list.querySelector<HTMLElement>(`.b24-chat-msg[data-id="${CSS.escape(p.id)}"]`);
+      if (!msg || msg.classList.contains('is-deleted')) continue;
+      msg.classList.add('is-pinned');
+      msg.classList.toggle('is-pinned-me', p.scope === 'me');
+      if (p.color) msg.style.setProperty('--b24-pin-color', p.color);
+      const meta = msg.querySelector<HTMLElement>('.b24-chat-msg__meta');
       if (meta && !meta.querySelector('.b24-chat-msg__pin')) meta.prepend(pinBadge(p));
     }
   };
