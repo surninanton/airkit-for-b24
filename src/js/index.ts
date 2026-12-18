@@ -25,6 +25,7 @@ export { createUploader, formatSize, type UploaderOptions, type UploaderHandle, 
 export { createEntityEditor, formatMoney, type EntityEditorOptions, type EntityEditorHandle, type EditorField, type EditorSection, type EditorValues, type EditorFieldType } from './editor';
 export { initComposer, initTimelinePin, setTimelinePinned, autoResize, formatTimelineTime, type ComposerHandle } from './timeline';
 export { initTopnavMore } from './topnav-more';
+export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from './chat-templates';
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from './poll-dialog';
 export {
   createChatList, createChatRail, chatMenuItems, createChatFeed, createChatComposer, initChatLayout, formatChatListTime, formatChatDay,

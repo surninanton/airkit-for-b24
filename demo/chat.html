@@ -190,6 +190,40 @@
     },
   });
   window.__feed = feed; window.__list = list; window.__bar = () => bar; window.__openDock = (id) => openDock(id);
+  // шаблоны коллекциями (?tpl): данные хранит «сервер» — здесь массив в памяти
+  function tplOptions() {
+    const state = {
+      collections: [{ id: 'greet', name: 'Приветствия', starred: true }, { id: 'deliv', name: 'Доставка', starred: true }, { id: 'pay', name: 'Оплата' }],
+      templates: [
+        { id: 't1', title: 'Здравствуйте', text: 'Здравствуйте! Чем могу помочь?', collections: ['greet'] },
+        { id: 't2', title: 'Заказ у курьера', text: 'Заказ передан курьеру.\nОжидайте звонка.', collections: ['deliv'] },
+        { id: 't3', title: 'Время доставки', text: 'Доставка — 60 минут.', collections: ['deliv', 'greet'] },
+        { id: 't4', title: 'Ссылка на оплату', text: 'Отправили ссылку на оплату в СМС.', collections: ['pay'] },
+        { id: 't5', title: 'Спасибо', text: 'Спасибо за заказ!', collections: [] },
+      ],
+    };
+    const push = () => window.__composer.setTemplates({ collections: state.collections.map((c) => ({ ...c })), templates: state.templates.map((x) => ({ ...x })) });
+    return {
+      templates: { collections: state.collections, templates: state.templates },
+      onCollectionStar: (id, on) => { state.collections.find((c) => c.id === id).starred = on; push(); },
+      onTemplateEdit: async (id) => {
+        const tpl = state.templates.find((x) => x.id === id);
+        const r = await B24UI.templateForm({ template: tpl, collections: state.collections });
+        if (!r) return;
+        if (r.remove) state.templates = state.templates.filter((x) => x.id !== id); else Object.assign(tpl, r);
+        push();
+      },
+      onTemplateCreate: async (cid) => {
+        const r = await B24UI.templateForm({ collections: state.collections, defaultCollections: cid ? [cid] : [] });
+        if (r && !r.remove) { state.templates.push({ id: `t${Date.now()}`, ...r }); push(); }
+      },
+      onCollectionRename: async (id) => {
+        const c = state.collections.find((x) => x.id === id);
+        const name = await B24UI.prompt({ title: 'Переименовать коллекцию', label: 'Название', value: c.name });
+        if (name) { c.name = name; push(); }
+      },
+    };
+  }
   const composer = window.__composer = B24UI.createChatComposer(document.getElementById('chat-composer'), {
     emoji: true,
     onPoll: async () => {
@@ -204,7 +238,7 @@
     maxSize: 5 * 1024 * 1024,
     maxFiles: 5,
     clearFailedOnSend: true,
-    quickReplies: ['Здравствуйте! Чем могу помочь?', 'Заказ передан курьеру', 'Доставка — 60 минут', 'Спасибо за заказ!'],
+    ...(new URLSearchParams(location.search).has('tpl') ? tplOptions() : { quickReplies: ['Здравствуйте! Чем могу помочь?', 'Заказ передан курьеру', 'Доставка — 60 минут', 'Спасибо за заказ!'] }),
     modes: [{ id: 'reply', label: 'Ответ клиенту' }, { id: 'note', label: 'Скрытое сообщение', tone: 'note', placeholder: 'Заметка: клиент её не увидит' }],
     // файлы из скрепки, перетаскивания и вставки из буфера: чип с прогрессом, отправка заблокирована до конца загрузки
     onAttach: (files) => files.forEach((f) => {

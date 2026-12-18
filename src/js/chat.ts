@@ -21,6 +21,7 @@ import { attachEmojiPicker, openEmojiPicker, type StickersOptions } from './emoj
 import { showFloat } from './float';
 import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
+import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
 import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
 
 export type ChatDate = Date | string | number;
@@ -1471,6 +1472,21 @@ export interface ChatComposerOptions {
   onQuickReplyCreate?: () => void;
   /** «Все шаблоны…» в меню «Шаблоны» */
   onQuickReplyManage?: () => void;
+  /** шаблоны коллекциями (вместо quickReplies): `{ collections: [{ id, name, starred? }], templates: [{ id, title, text, collections: [id…] }] }`.
+   *  Над полем — чипы избранных коллекций (клик — список шаблонов), кнопка «Шаблоны» сразу открывает окно «Все шаблоны» */
+  templates?: ChatTemplateData;
+  /** чипы над полем вместо `starred` у коллекций: `{ id, name, count? }` */
+  quickCollections?: ChatQuickCollection[];
+  /** выбран шаблон (чип, окно «Все шаблоны»): текст уже вставлен в поле */
+  onTemplatePick?: (id: string, template: ChatTemplate) => void;
+  /** ★ у коллекции в окне «Все шаблоны»: показывать над полем ввода. Пришлите обновлённые данные через setTemplates / setQuickCollections */
+  onCollectionStar?: (id: string, on: boolean) => void;
+  /** карандаш «Изменить» у шаблона; форма — B24UI.templateForm */
+  onTemplateEdit?: (id: string) => void;
+  /** «Новый шаблон» (collectionId не задан) и «+ шаблон» у коллекции */
+  onTemplateCreate?: (collectionId?: string) => void;
+  /** «Переименовать» у коллекции */
+  onCollectionRename?: (id: string) => void;
   /** отправка по Enter (по умолчанию да; Shift+Enter — новая строка). false — по Ctrl/⌘+Enter */
   enterToSend?: boolean;
   disabled?: boolean;
@@ -1545,6 +1561,12 @@ export interface ChatComposerHandle {
   setModeDisabled(id: string, disabled: boolean, reason?: string): void;
   setDisabled(disabled: boolean, text?: string): void;
   setQuickReplies(list: ChatQuickReplies): void;
+  /** обновить шаблоны и коллекции (открытое окно «Все шаблоны» перерисуется) */
+  setTemplates(data: ChatTemplateData): void;
+  /** обновить чипы избранных коллекций над полем */
+  setQuickCollections(list: ChatQuickCollection[] | undefined): void;
+  /** открыть окно «Все шаблоны» */
+  openTemplates(): void;
   destroy(): void;
 }
 
@@ -2115,6 +2137,44 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   };
   setQuick(options.quickReplies ?? []);
 
+  /* шаблоны коллекциями */
+  let tplData: ChatTemplateData | null = options.templates ?? null;
+  let quickColl: ChatQuickCollection[] | undefined = options.quickCollections;
+  let starSet = new Set<string>();
+  let library: TemplateLibraryHandle | null = null;
+  const resetStars = () => { starSet = new Set(quickColl ? quickColl.map((c) => c.id) : (tplData?.collections ?? []).filter((c) => c.starred).map((c) => c.id)); };
+  const pickTemplate = (tpl: ChatTemplate) => { handle.insert(tpl.text); options.onTemplatePick?.(tpl.id, tpl); };
+  const showLibrary = () => {
+    library = openTemplateLibrary({
+      data: () => tplData ?? { collections: [], templates: [] },
+      isStarred: (id) => starSet.has(id),
+      onPick: pickTemplate,
+      onStar: options.onCollectionStar ? (id, on) => { if (on) starSet.add(id); else starSet.delete(id); paintTemplates(); library?.refresh(); options.onCollectionStar!(id, on); } : undefined,
+      onEdit: options.onTemplateEdit,
+      onCreate: options.onTemplateCreate,
+      onRenameCollection: options.onCollectionRename,
+      onClose: () => { library = null; },
+    });
+  };
+  const paintTemplates = () => {
+    if (!tplData) return;
+    const { collections, templates } = tplData;
+    const countOf = (id: string) => templates.filter((x) => x.collections?.includes(id)).length;
+    const chips = (quickColl ? quickColl.filter((c) => starSet.has(c.id)).concat(collections.filter((c) => starSet.has(c.id) && !quickColl!.some((q) => q.id === c.id)).map((c) => ({ id: c.id, name: c.name }))) : collections.filter((c) => starSet.has(c.id)).map((c) => ({ id: c.id, name: c.name }))) as ChatQuickCollection[];
+    const all = h('button', { type: 'button', class: 'b24-chat-composer__reply b24-chat-composer__reply--folders', 'aria-haspopup': 'dialog' }, t('Шаблоны'));
+    all.addEventListener('click', showLibrary);
+    const nodes: HTMLElement[] = [all];
+    for (const c of chips) {
+      const n = c.count ?? countOf(c.id);
+      const b = h('button', { type: 'button', class: 'b24-chat-composer__reply b24-chat-composer__reply--collection', role: 'listitem', 'aria-haspopup': 'listbox', 'data-collection': c.id }, h('span', {}, c.name), h('small', { class: 'b24-chat-composer__reply-n' }, String(n)));
+      b.addEventListener('click', () => openCollectionPopover(b, c.name, templates.filter((x) => x.collections?.includes(c.id)), pickTemplate));
+      nodes.push(b);
+    }
+    quick.replaceChildren(...nodes);
+    quick.hidden = false;
+  };
+  if (tplData) { resetStars(); paintTemplates(); }
+
   const handle: ChatComposerHandle = {
     element: root,
     slots: { attachments: atts, actions, quick },
@@ -2217,7 +2277,10 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       quick.hidden = disabled || !quick.childElementCount;
       sync();
     },
-    setQuickReplies: setQuick,
+    setQuickReplies: (list) => { if (!tplData) setQuick(list); },
+    setTemplates: (data) => { tplData = data; resetStars(); paintTemplates(); library?.refresh(); },
+    setQuickCollections: (list) => { quickColl = list; resetStars(); paintTemplates(); library?.refresh(); },
+    openTemplates: showLibrary,
     destroy() { document.removeEventListener('keydown', onVoiceKey); if (dTimer) saveDraft(); if (vs) { vs.cancelled = true; if (vs.rec.state !== 'inactive') vs.rec.stop(); voiceCleanup(); } clearTimeout(mTimer); unResize(); dropCleanup.forEach((fn) => fn()); root.remove(); },
   };
   if (options.onPoll) {

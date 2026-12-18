@@ -2,6 +2,16 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.68.0
+
+Шаблоны ответов коллекциями (часть E заказа pizzairoll по чату). Без новых опций `quickReplies` работает как раньше.
+
+- `createChatComposer({ templates: { collections: [{ id, name, starred? }], templates: [{ id, title, text, collections: [id…] }] }, quickCollections?: [{ id, name, count? }] })`. Над полем — кнопка «Шаблоны» и чипы избранных коллекций со счётчиком (избранные — `quickCollections` или `starred`). Клик по чипу — список шаблонов коллекции (название и первая строка текста), в длинном (от 8) — с поиском и прокруткой; клик — текст в поле и `onTemplatePick(id, template)`.
+- Кнопка «Шаблоны» сразу открывает окно «Все шаблоны»: поиск по названию и тексту; коллекции (сворачиваются, счётчик, ★ «Показывать над полем ввода» → `onCollectionStar(id, on)`, «Переименовать» → `onCollectionRename(id)`, «+ шаблон» → `onTemplateCreate(collectionId)`); в конце «Без коллекции». Шаблон из нескольких коллекций виден в каждой. У строки только карандаш (`onTemplateEdit(id)`), кнопки «Удалить» в списке нет. Внизу «Новый шаблон» (`onTemplateCreate()`). Клик по строке вставляет шаблон и закрывает окно.
+- `templateForm({ template?, collections, defaultCollections? })` (`B24UI.templateForm`, экспорт из `airkit-for-b24/react`): название, текст, коллекции мультивыбором; «Удалить» — только в форме и с подтверждением. Результат: `{ title, text, collections }`, `{ remove: true }` или `null`.
+- Данные приложение отдаёт целиком; после правок — `composer.setTemplates(data)` / `setQuickCollections(list)` (открытое окно перерисуется), `composer.openTemplates()` открывает окно из кода. ★ меняет чипы сразу, не дожидаясь ответа сервера. Те же пропсы у `<ChatComposer>`.
+- `openTemplateLibrary(options)` — окно отдельно от поля, если нужно открыть его из своего меню.
+
 ## 0.67.0
 
 Видео-файл в ленте чата (часть A заказа pizzairoll по чату).

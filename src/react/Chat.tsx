@@ -197,17 +197,23 @@ export interface ChatComposerProps extends ChatComposerOptions {
   composerRef?: MutableRefObject<ChatComposerHandle | null>;
 }
 /** Поле ответа: Enter — отправить, Shift+Enter — новая строка; false из onSend — текст остаётся */
-export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll }: ChatComposerProps) {
+export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll, templates, quickCollections, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename }: ChatComposerProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatComposerHandle | null>(null);
-  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll });
-  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll };
+  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename });
+  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename };
   useEffect(() => {
     h.current = createChatComposer(host.current!, {
       placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers, onPoll: onPoll ? () => cbs.current.onPoll?.() : undefined,
       onReplyCancel: onReplyCancel ? () => cbs.current.onReplyCancel?.() : undefined,
       onQuickReplyCreate: onQuickReplyCreate ? () => cbs.current.onQuickReplyCreate?.() : undefined,
       onQuickReplyManage: onQuickReplyManage ? () => cbs.current.onQuickReplyManage?.() : undefined,
+      templates, quickCollections,
+      onTemplatePick: onTemplatePick ? (id, tpl) => cbs.current.onTemplatePick?.(id, tpl) : undefined,
+      onCollectionStar: onCollectionStar ? (id, on) => cbs.current.onCollectionStar?.(id, on) : undefined,
+      onTemplateEdit: onTemplateEdit ? (id) => cbs.current.onTemplateEdit?.(id) : undefined,
+      onTemplateCreate: onTemplateCreate ? (c) => cbs.current.onTemplateCreate?.(c) : undefined,
+      onCollectionRename: onCollectionRename ? (id) => cbs.current.onCollectionRename?.(id) : undefined,
       onModeChange: onModeChange ? (m) => cbs.current.onModeChange?.(m) : undefined,
       onRemoveAttachment: onRemoveAttachment ? (a) => cbs.current.onRemoveAttachment?.(a) : undefined,
       onSend: (text, ctx) => cbs.current.onSend(text, ctx),
@@ -220,6 +226,10 @@ export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSe
   }, []);
   const qKey = JSON.stringify(quickReplies ?? []);
   useEffect(() => { h.current?.setQuickReplies(quickReplies ?? []); }, [qKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tKey = JSON.stringify(templates ?? null);
+  useEffect(() => { if (templates) h.current?.setTemplates(templates); }, [tKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const qcKey = JSON.stringify(quickCollections ?? null);
+  useEffect(() => { if (quickCollections) h.current?.setQuickCollections(quickCollections); }, [qcKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { h.current?.setDisabled(!!(disabled || disabledText), disabledText); }, [disabled, disabledText]);
   return <div ref={host} style={{ display: 'contents' }} />;
 }
