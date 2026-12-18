@@ -141,9 +141,16 @@
   ];
 
   let active = 'd1';
+  // разделы списка (?sections): «Чаты 2 | Треды 17»; содержимое раздела подставляет приложение
+  const withSections = new URLSearchParams(location.search).has('sections');
+  const threadRows = [
+    { id: 'th1', name: 'Мария Образцова', preview: 'Мария: ок, сделаю', time: new Date(Date.now() - 600e3), unread: 3 },
+    { id: 'th2', name: 'Новости', preview: 'Иван: согласовано', time: new Date(Date.now() - 3600e3) },
+  ];
   const list = B24UI.createChatList(document.getElementById('chat-list'), {
     items: dialogs, value: active,
     onSelect: (id) => open(id),
+    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }], onSectionChange: (id) => list.setItems(id === 'threads' ? threadRows : dialogs) } : {}),
   });
   let loaded = 0;
   const feed = B24UI.createChatFeed(document.getElementById('chat-feed'), {

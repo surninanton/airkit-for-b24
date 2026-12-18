@@ -127,15 +127,17 @@ export function ChatRail({ items, value, onSelect, label }: ChatRailProps) {
 
 export interface ChatListProps extends Omit<ChatListOptions, 'items'> { items: ChatListItem[]; className?: string }
 /** Список диалогов; items и value применяются без пересоздания */
-export function ChatList({ items, value, onSelect, emptyText, label, className, itemActions }: ChatListProps) {
+export function ChatList({ items, value, onSelect, emptyText, label, className, itemActions, sections, section, onSectionChange }: ChatListProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatListHandle | null>(null);
   const sel = useRef(onSelect);
   sel.current = onSelect;
   const acts = useRef(itemActions);
   acts.current = itemActions;
+  const secCb = useRef(onSectionChange);
+  secCb.current = onSectionChange;
   useEffect(() => {
-    h.current = createChatList(host.current!, { items, value, emptyText, label, onSelect: (id, it) => sel.current?.(id, it), itemActions: itemActions ? (it) => acts.current?.(it) : undefined });
+    h.current = createChatList(host.current!, { items, value, emptyText, label, sections, section, onSectionChange: (id) => secCb.current?.(id), onSelect: (id, it) => sel.current?.(id, it), itemActions: itemActions ? (it) => acts.current?.(it) : undefined });
     return () => h.current?.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -143,6 +145,10 @@ export function ChatList({ items, value, onSelect, emptyText, label, className, 
   const key = JSON.stringify(items);
   useEffect(() => { if (first.current) { first.current = false; return; } h.current?.setItems(items); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (h.current && h.current.getActive() !== (value ?? null)) h.current.setActive(value ?? null); }, [value]);
+  const secKey = JSON.stringify(sections ?? []);
+  const secFirst = useRef(true);
+  useEffect(() => { if (secFirst.current) { secFirst.current = false; return; } h.current?.setSections(sections ?? []); }, [secKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (section && h.current && h.current.getSection() !== section) h.current.setSection(section); }, [section]);
   return <div ref={host} className={cx('b24-chat-list-host', className)} style={{ display: 'contents' }} />;
 }
 

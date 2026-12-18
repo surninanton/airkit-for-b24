@@ -141,8 +141,15 @@ export interface ChatListItem {
   /** цветные полоски папок по левому краю строки (3 px, первые 3); в подсказке строки — «Папки: …» (title каждой) */
   stripes?: Array<{ color: string; title?: string }>;
 }
+/** Раздел списка: «Чаты 2 | Треды 17» — вкладки-текст над списком с бейджем непрочитанного */
+export interface ChatListSection { id: string; label: string; /** непрочитанных; 0 — бейдж скрыт */ count?: number }
 export interface ChatListOptions {
   items: ChatListItem[];
+  /** переключатель разделов над списком; содержимое раздела (items) подставляете вы в onSectionChange через setItems */
+  sections?: ChatListSection[];
+  /** активный раздел (по умолчанию первый) */
+  section?: string;
+  onSectionChange?: (id: string) => void;
   value?: string | null;
   onSelect?: (id: string, item: ChatListItem) => void;
   emptyText?: string;
@@ -157,6 +164,13 @@ export interface ChatListHandle {
   update(id: string, patch: Partial<ChatListItem>): void;
   setActive(id: string | null): void;
   getActive(): string | null;
+  /** счётчик непрочитанного в разделе; 0 — бейдж скрыт */
+  setSectionCount(id: string, n: number): void;
+  /** переключить раздел (onSectionChange не вызывается) */
+  setSection(id: string): void;
+  getSection(): string | null;
+  /** заменить набор разделов */
+  setSections(sections: ChatListSection[]): void;
   destroy(): void;
 }
 
@@ -207,7 +221,33 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   let items = options.items;
   let active = options.value ?? null;
   const root = h('div', { class: 'b24-chat-list', role: 'listbox', 'aria-label': options.label ?? t('Диалоги') });
-  host.append(root);
+  /* разделы: «Чаты 2 | Треды 17» */
+  let sections = (options.sections ?? []).map((x) => ({ ...x }));
+  let section: string | null = options.section ?? sections[0]?.id ?? null;
+  const secBar = h('div', { class: 'b24-chat-sections', role: 'tablist', 'aria-label': t('Разделы списка'), hidden: '' });
+  const paintSections = () => {
+    secBar.hidden = !sections.length;
+    if (section == null || !sections.some((x) => x.id === section)) section = sections[0]?.id ?? null;
+    secBar.replaceChildren(...sections.map((x) => {
+      const on = x.id === section;
+      const n = x.count ?? 0;
+      const b = h('button', { type: 'button', role: 'tab', class: `b24-chat-sections__tab${on ? ' is-active' : ''}`, 'data-section': x.id, 'aria-selected': String(on), tabindex: on ? '0' : '-1' },
+        h('span', {}, x.label), ...(n > 0 ? [h('span', { class: 'b24-counter b24-chat-sections__count', 'aria-label': t('непрочитанных: {n}', { n }) }, n > 99 ? '99+' : String(n))] : []));
+      b.addEventListener('click', () => { if (x.id === section) return; section = x.id; paintSections(); options.onSectionChange?.(x.id); });
+      return b;
+    }));
+  };
+  secBar.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = sections.findIndex((x) => x.id === section);
+    const n = sections[(i + (e.key === 'ArrowRight' ? 1 : -1) + sections.length) % sections.length];
+    if (!n) return;
+    e.preventDefault();
+    section = n.id; paintSections(); options.onSectionChange?.(n.id);
+    secBar.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
+  });
+  paintSections();
+  host.append(secBar, root);
   const rows = new Map<string, HTMLElement>();
 
   const fill = (row: HTMLElement, it: ChatListItem) => {
@@ -322,7 +362,11 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
       });
     },
     getActive: () => active,
-    destroy() { menu?.destroy(); root.remove(); },
+    setSectionCount(id, n) { const x = sections.find((y) => y.id === id); if (x) { x.count = n; paintSections(); } },
+    setSection(id) { if (sections.some((x) => x.id === id)) { section = id; paintSections(); } },
+    getSection: () => section,
+    setSections(next) { sections = next.map((x) => ({ ...x })); paintSections(); },
+    destroy() { menu?.destroy(); secBar.remove(); root.remove(); },
   };
   return handle;
 }

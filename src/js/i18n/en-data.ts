@@ -305,6 +305,7 @@ export const enData: Record<string, string> = {
   'Новая коллекция': 'New collection',
   'Название новой коллекции': 'New collection name',
   'Добавить': 'Add',
+  'Разделы списка': 'List sections',
   '{cur}. Нажмите, чтобы выбрать: {next}': '{cur}. Click to switch to: {next}',
   'Ширина списка диалогов': 'Conversation list width',
   'Ширина боковой панели': 'Side panel width',

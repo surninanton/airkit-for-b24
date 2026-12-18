@@ -68,6 +68,12 @@
 .b24-chat-list__item:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 .b24-chat-list__body { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
 .b24-chat-list__top, .b24-chat-list__bottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.b24-chat-sections { flex: 0 0 auto; display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--b24-divider); }
+.b24-chat-sections[hidden] { display: none; }
+.b24-chat-sections__tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 8px; margin: 0 0 -1px; font: inherit; font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-medium); color: var(--b24-text-secondary); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.b24-chat-sections__tab:hover { color: var(--b24-text-primary); }
+.b24-chat-sections__tab.is-active { color: var(--b24-text-primary); border-bottom-color: var(--b24-color-primary); }
+.b24-chat-sections__tab:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; border-radius: var(--b24-radius-xs); }
 .b24-chat-list__name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--b24-font-weight-medium); }
 .b24-chat-list__time { flex: 0 0 auto; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); font-variant-numeric: tabular-nums; }
 .b24-chat-list__preview { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
