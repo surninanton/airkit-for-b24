@@ -385,6 +385,23 @@
       onOpenThread: (m) => { window.__channelCalls = [...(window.__channelCalls || []), `open:${m.id}`]; },
       onDiscuss: (m) => { window.__channelCalls = [...(window.__channelCalls || []), `discuss:${m.id}`]; },
     });
+    const allBtn = document.createElement('button');
+    allBtn.id = 'channel-all'; allBtn.type = 'button'; allBtn.className = 'b24-btn b24-btn--secondary b24-btn--sm'; allBtn.textContent = 'Все каналы'; allBtn.style.cssText = 'align-self:flex-start;margin:8px 12px';
+    box.prepend(allBtn);
+    allBtn.addEventListener('click', () => {
+      const host = document.createElement('div');
+      const cat = window.__catalog = B24UI.createChatChannelCatalog(host, {
+        channels: [
+          { id: 'c1', name: 'Новости компании', description: 'Акции, график работы и важные объявления для всех сотрудников.', subscribers: 128, subscribed: true },
+          { id: 'c2', name: 'Склад', description: 'Поставки, остатки и накладные.', subscribers: 21 },
+          { id: 'c3', name: 'Доставка', description: 'Маршруты курьеров, задержки и вопросы по заказам в пути, обсуждение рейсов и графиков на неделю вперёд.', subscribers: 54 },
+        ],
+        onSubscribe: (id) => { window.__channelCalls = [...(window.__channelCalls || []), `sub:${id}`]; cat.update(id, { subscribed: true }); },
+        onUnsubscribe: (id) => { window.__channelCalls = [...(window.__channelCalls || []), `unsub:${id}`]; cat.update(id, { subscribed: false }); },
+        onOpen: (id) => { window.__channelCalls = [...(window.__channelCalls || []), `open:${id}`]; },
+      });
+      B24UI.modal({ title: 'Все каналы', content: host, buttons: [{ text: 'Закрыть', variant: 'link' }] });
+    });
     const bh = document.createElement('div'); bh.style.cssText = 'display:contents'; box.append(bh);
     window.__channelBar = B24UI.createChatReadonlyBar(bh, {
       mode: 'subscriber', muted: false,

@@ -56,4 +56,32 @@ test.describe('каналы', () => {
     await expect(row.locator('.b24-chat-list__channelbadge')).toHaveCount(1);
     await expect(row.locator('.b24-chat-channel')).toContainText('Telegram');
   });
+
+  test('каталог каналов: поиск, «Подписаться» / «Вы подписаны», подписчики со склонением, открыть канал', async ({ page }) => {
+    await open(page, '/chat.html?channel');
+    await page.locator('#channel-all').click();
+    const cat = page.locator('.b24-chan-cat');
+    await expect(cat.locator('.b24-chan-cat__row')).toHaveCount(3);
+    const r1 = cat.locator('.b24-chan-cat__row[data-id="c1"]'), r2 = cat.locator('.b24-chan-cat__row[data-id="c2"]');
+    await expect(r1.locator('.b24-chan-cat__subs')).toHaveText('128 подписчиков');
+    await expect(r2.locator('.b24-chan-cat__subs')).toHaveText('21 подписчик');
+    await expect(r1.locator('.b24-chan-cat__btn')).toHaveText('Вы подписаны');
+    await expect(r2.locator('.b24-chan-cat__btn')).toHaveText('Подписаться');
+    // длинное описание обрезается, строка не растягивает окно
+    expect(await cat.locator('.b24-chan-cat__row[data-id="c3"] .b24-chan-cat__desc').evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+    expect(await cat.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    // поиск по названию и описанию
+    await cat.locator('input[type=search]').fill('накладн');
+    await expect(cat.locator('.b24-chan-cat__row')).toHaveCount(1);
+    await expect(cat.locator('.b24-chan-cat__row')).toContainText('Склад');
+    await cat.locator('input[type=search]').fill('zzz');
+    await expect(cat.locator('.b24-chan-cat__empty')).toHaveText('Ничего не найдено');
+    await cat.locator('input[type=search]').fill('');
+    await r2.locator('.b24-chan-cat__btn').click();
+    await expect(r2.locator('.b24-chan-cat__btn')).toHaveText('Вы подписаны');
+    await r1.locator('.b24-chan-cat__btn').click();
+    await expect(r1.locator('.b24-chan-cat__btn')).toHaveText('Подписаться');
+    await r2.locator('.b24-chan-cat__main').click();
+    expect(await page.evaluate(() => (window as any).__channelCalls)).toEqual(['sub:c2', 'unsub:c1', 'open:c2']);
+  });
 });

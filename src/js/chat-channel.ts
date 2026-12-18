@@ -1,6 +1,8 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
-import { t } from './i18n';
+import { avatarHtml } from './avatar';
+import { plural } from './controls';
+import { intlLocale, t } from './i18n';
 
 /* ── Плашка канала вместо поля ответа ──────────────────────────
  * Подписчик: «Только авторы пишут в канал» + «Отключить / Включить уведомления».
@@ -51,5 +53,84 @@ export function createChatReadonlyBar(host: HTMLElement, options: ChatReadonlyBa
     setMuted(v) { muted = v; paint(); },
     setText(v) { text = v; paint(); },
     destroy() { el.remove(); },
+  };
+}
+
+/* ── Каталог открытых каналов ──────────────────────────────────
+ * Список для окна «Все каналы»: поиск, строки (аватар, название, описание, N подписчиков, «Подписаться» / «Вы подписаны»).
+ * Окно вокруг (modal) собирает приложение.
+ */
+export interface ChatChannelCatalogItem {
+  id: string;
+  name: string;
+  avatar?: string;
+  description?: string;
+  /** число подписчиков */
+  subscribers?: number;
+  /** вы подписаны: «Вы подписаны» (клик — onUnsubscribe, если задан) */
+  subscribed?: boolean;
+}
+export interface ChatChannelCatalogOptions {
+  channels: ChatChannelCatalogItem[];
+  onSubscribe?: (id: string, channel: ChatChannelCatalogItem) => void;
+  /** клик по «Вы подписаны»; без него кнопка неактивна */
+  onUnsubscribe?: (id: string, channel: ChatChannelCatalogItem) => void;
+  /** клик по строке (открыть канал) */
+  onOpen?: (id: string, channel: ChatChannelCatalogItem) => void;
+  /** строка поиска; false — без поиска (по умолчанию есть) */
+  search?: boolean;
+  /** поиск на вашей стороне: вызывается при вводе (с задержкой 250 мс), список не фильтруется, пока вы не вызовете setChannels */
+  onSearch?: (query: string) => void;
+  emptyText?: string;
+}
+export interface ChatChannelCatalogHandle {
+  element: HTMLElement;
+  setChannels(channels: ChatChannelCatalogItem[]): void;
+  update(id: string, patch: Partial<ChatChannelCatalogItem>): void;
+  getQuery(): string;
+  focusSearch(): void;
+  destroy(): void;
+}
+
+export function createChatChannelCatalog(host: HTMLElement, options: ChatChannelCatalogOptions): ChatChannelCatalogHandle {
+  let channels = options.channels.map((x) => ({ ...x }));
+  let query = '';
+  const input = h('input', { type: 'search', class: 'b24-input b24-chan-cat__search', placeholder: t('Поиск каналов'), 'aria-label': t('Поиск каналов'), autocomplete: 'off' }) as HTMLInputElement;
+  const list = h('div', { class: 'b24-chan-cat__list', role: 'list' });
+  const root = h('div', { class: 'b24-chan-cat' }, ...(options.search === false ? [] : [input]), list);
+  host.append(root);
+
+  const row = (c: ChatChannelCatalogItem): HTMLElement => {
+    const open = h('button', { type: 'button', class: 'b24-chan-cat__main', ...(options.onOpen ? {} : { tabindex: '-1' }) },
+      html(avatarHtml(c.name, c.avatar, 'lg')).firstElementChild!,
+      h('span', { class: 'b24-chan-cat__text' },
+        h('span', { class: 'b24-chan-cat__name' }, c.name),
+        ...(c.description ? [h('span', { class: 'b24-chan-cat__desc' }, c.description)] : []),
+        ...(c.subscribers != null ? [h('span', { class: 'b24-chan-cat__subs' }, `${new Intl.NumberFormat(intlLocale()).format(c.subscribers)} ${t(plural(c.subscribers, ['подписчик', 'подписчика', 'подписчиков']))}`)] : [])));
+    if (options.onOpen) open.addEventListener('click', () => options.onOpen!(c.id, c)); else (open as HTMLButtonElement).disabled = true;
+    const btn = c.subscribed
+      ? h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-chan-cat__btn is-subscribed', 'data-act': 'unsubscribe', ...(options.onUnsubscribe ? {} : { disabled: '' }) }, html(icon('check', { size: 14 })), t('Вы подписаны'))
+      : h('button', { type: 'button', class: 'b24-btn b24-btn--primary b24-btn--sm b24-chan-cat__btn', 'data-act': 'subscribe' }, t('Подписаться'));
+    btn.addEventListener('click', () => { if (c.subscribed) options.onUnsubscribe?.(c.id, c); else options.onSubscribe?.(c.id, c); });
+    return h('div', { class: 'b24-chan-cat__row', role: 'listitem', 'data-id': c.id }, open, btn);
+  };
+  const paint = () => {
+    const q = query.trim().toLowerCase();
+    const shown = options.onSearch || !q ? channels : channels.filter((c) => c.name.toLowerCase().includes(q) || (c.description ?? '').toLowerCase().includes(q));
+    list.replaceChildren(...(shown.length ? shown.map(row) : [h('div', { class: 'b24-empty b24-chan-cat__empty' }, options.emptyText ?? (q ? t('Ничего не найдено') : t('Каналов пока нет')))]));
+  };
+  let timer = 0;
+  input.addEventListener('input', () => {
+    query = input.value;
+    if (options.onSearch) { clearTimeout(timer); timer = window.setTimeout(() => options.onSearch!(query.trim()), 250); } else paint();
+  });
+  paint();
+  return {
+    element: root,
+    setChannels(next) { channels = next.map((x) => ({ ...x })); paint(); },
+    update(id, patch) { channels = channels.map((c) => (c.id === id ? { ...c, ...patch } : c)); paint(); },
+    getQuery: () => query,
+    focusSearch: () => input.focus(),
+    destroy() { clearTimeout(timer); root.remove(); },
   };
 }
