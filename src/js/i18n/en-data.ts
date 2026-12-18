@@ -305,6 +305,8 @@ export const enData: Record<string, string> = {
   'Новая коллекция': 'New collection',
   'Название новой коллекции': 'New collection name',
   'Добавить': 'Add',
+  'Ширина списка диалогов': 'Conversation list width',
+  'Ширина боковой панели': 'Side panel width',
   'Шаблон': 'Template',
   'Коллекцию': 'Collection',
   'Действия коллекции': 'Collection actions',

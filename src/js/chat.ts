@@ -2669,7 +2669,17 @@ export interface ChatLayoutOptions {
   onAsideToggle?: (open: boolean) => void;
   /** начальное состояние панели на широком экране (сохранённое приложением); по умолчанию показана. На ≤1100px панель всегда стартует скрытой */
   asideOpen?: boolean;
+  /** ширину списка диалогов и правой панели можно менять за границу (по умолчанию да; false — выключить) */
+  resizable?: boolean;
+  /** начальная ширина списка и панели, px (например, сохранённая приложением) */
+  listWidth?: number;
+  asideWidth?: number;
+  /** ключ localStorage, где кит запоминает ширины у пользователя (у `[data-b24-chat]` — `data-b24-chat-resize-key`, иначе id каркаса); '' — не запоминать */
+  storageKey?: string;
+  /** ширина изменена (после отпускания границы или клавиш ←/→; двойной клик — сброс, значение — null) */
+  onResize?: (sizes: { list: number | null; aside: number | null }) => void;
 }
+const LIST_MIN = 220, LIST_MAX = 520, ASIDE_MIN = 240, ASIDE_MAX = 640, MAIN_MIN = 320;
 const NARROW_ASIDE = '(max-width: 1100px)';
 
 /** .b24-chat: кнопки [data-b24-chat-back] — назад к списку, [data-b24-chat-aside] — карточка. Подключается и через init() ([data-b24-chat]). */
@@ -2699,6 +2709,60 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
   narrow.addEventListener('change', syncAsideBtn);
   el.addEventListener('click', onClick, true);
   el.addEventListener('keydown', onKey);
+  /* границы колонок: тянуть мышью или пальцем, ←/→ с клавиатуры, двойной клик — вернуть по умолчанию */
+  const resizeCleanups: Array<() => void> = [];
+  if (layoutOptions.resizable !== false) {
+    const key = layoutOptions.storageKey ?? el.dataset.b24ChatResizeKey ?? (el.id ? `b24-chat-size:${el.id}` : '');
+    const sizes: { list: number | null; aside: number | null } = { list: null, aside: null };
+    const apply = (which: 'list' | 'aside') => { const v = sizes[which]; if (v == null) el.style.removeProperty(`--b24-chat-${which}-width`); else el.style.setProperty(`--b24-chat-${which}-width`, `${v}px`); };
+    const emit = () => {
+      if (key) { try { if (sizes.list == null && sizes.aside == null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(sizes)); } catch { /* приватный режим */ } }
+      el.dispatchEvent(new CustomEvent('b24-chat-resize', { bubbles: true, detail: { ...sizes } }));
+      layoutOptions.onResize?.({ ...sizes });
+    };
+    if (key) { try { const saved = JSON.parse(localStorage.getItem(key) ?? 'null'); if (saved) { sizes.list = Number(saved.list) || null; sizes.aside = Number(saved.aside) || null; } } catch { /* битое значение */ } }
+    if (layoutOptions.listWidth) sizes.list = layoutOptions.listWidth;
+    if (layoutOptions.asideWidth) sizes.aside = layoutOptions.asideWidth;
+    const clampTo = (which: 'list' | 'aside', w: number, host: HTMLElement, cur: number) => {
+      const other = which === 'list' ? host.querySelector<HTMLElement>(':scope > .b24-chat__aside') : host.querySelector<HTMLElement>(':scope > .b24-chat__list');
+      const otherW = other && (which === 'list' ? !narrow.matches && handle.isAsideOpen() : true) ? other.offsetWidth : 0;
+      const rail = host.querySelector<HTMLElement>(':scope > .b24-chat__rail')?.offsetWidth ?? 0;
+      const [lo, hi] = which === 'list' ? [LIST_MIN, LIST_MAX] : [ASIDE_MIN, ASIDE_MAX];
+      const room = narrow.matches && which === 'aside' ? host.clientWidth * 0.9 : host.clientWidth - rail - otherW - MAIN_MIN;
+      // место под переписку не отнимаем у уже занятого: если каркас и так тесный, колонку можно только сузить
+      return Math.round(Math.max(lo, Math.min(hi, Math.max(room, Math.min(cur, hi)), w)));
+    };
+    const makeHandle = (target: HTMLElement, which: 'list' | 'aside') => {
+      const host = target.parentElement!;
+      const sep = h('div', { class: `b24-chat-resize b24-chat-resize--${which}`, role: 'separator', 'aria-orientation': 'vertical', tabindex: '0', 'aria-label': which === 'list' ? t('Ширина списка диалогов') : t('Ширина боковой панели') });
+      const sync = () => { const w = target.offsetWidth; sep.setAttribute('aria-valuenow', String(Math.round(w))); sep.setAttribute('aria-valuemin', String(which === 'list' ? LIST_MIN : ASIDE_MIN)); sep.setAttribute('aria-valuemax', String(which === 'list' ? LIST_MAX : ASIDE_MAX)); };
+      const set = (w: number) => { sizes[which] = clampTo(which, w, host, target.offsetWidth); apply(which); sync(); };
+      let startX = 0, startW = 0;
+      const move = (e: PointerEvent) => { set(startW + (which === 'list' ? e.clientX - startX : startX - e.clientX)); };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); el.classList.remove('is-resizing'); sep.classList.remove('is-dragging'); emit(); };
+      sep.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        startX = e.clientX; startW = target.offsetWidth;
+        el.classList.add('is-resizing'); sep.classList.add('is-dragging');
+        window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+      });
+      sep.addEventListener('dblclick', () => { sizes[which] = null; apply(which); sync(); emit(); });
+      sep.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        const step = (e.shiftKey ? 48 : 16) * (e.key === 'ArrowRight' ? 1 : -1) * (which === 'list' ? 1 : -1);
+        set(target.offsetWidth + step); emit();
+      });
+      sep.addEventListener('focus', sync);
+      sep.addEventListener('pointerenter', sync);
+      host.append(sep);
+      resizeCleanups.push(() => { sep.remove(); });
+    };
+    el.querySelectorAll<HTMLElement>('.b24-chat__list').forEach((x) => makeHandle(x, 'list'));
+    el.querySelectorAll<HTMLElement>('.b24-chat__aside').forEach((x) => makeHandle(x, 'aside'));
+    apply('list'); apply('aside');
+  }
   const handle: ChatLayoutHandle = {
     element: el,
     openDialog() { el.classList.add('is-dialog-open'); },
@@ -2711,7 +2775,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
       el.dispatchEvent(new CustomEvent('b24-chat-aside-toggle', { bubbles: true, detail: { open: next } }));
       layoutOptions.onAsideToggle?.(next);
     },
-    destroy() { narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
+    destroy() { resizeCleanups.forEach((f) => f()); narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
   };
   syncAsideBtn();
   return handle;
