@@ -4,6 +4,7 @@ import { open } from './helpers';
 /** открыть вкладку по названию: не влезшая в строку — через «Ещё ▾» */
 async function openTab(page: Page, name: string) {
   const lib = page.locator('.b24-tpl-lib-modal');
+  await lib.locator('.b24-tpl-lib__tab', { hasText: name }).waitFor({ state: 'attached' });
   const tab = lib.locator('.b24-tpl-lib__tab:not([hidden])', { hasText: name });
   if (await tab.count()) { await tab.getByRole('tab').click(); return; }
   await lib.locator('.b24-tpl-lib__more').click();
