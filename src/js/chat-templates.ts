@@ -151,7 +151,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
       const btn = h('button', { type: 'button', class: 'b24-tpl-lib__tabbtn', role: 'tab', 'aria-selected': String(on), tabindex: on ? '0' : '-1', ...(searching ? { disabled: '' } : {}) },
         ...(star ? [star] : []), h('span', { class: 'b24-tpl-lib__name' }, c.name), h('span', { class: 'b24-tpl-lib__count' }, String(c.items.length)));
       btn.addEventListener('click', () => select(c.id));
-      const tab = h('div', { class: `b24-tpl-lib__tab${on ? ' is-active' : ''}`, 'data-tab': c.id, 'data-label': `${c.name} · ${c.items.length}`, ...(c.real ? { 'data-collection': c.id } : {}) }, btn);
+      const tab = h('div', { class: `b24-tpl-lib__tab${on ? ' is-active' : ''}${c.real && hasActions ? ' has-more' : ''}`, 'data-tab': c.id, 'data-label': `${c.name} · ${c.items.length}`, ...(c.real ? { 'data-collection': c.id } : {}) }, btn);
       if (on && c.real && hasActions) {
         const more = h('button', { type: 'button', class: 'b24-tpl-lib__tabmore', 'data-act': 'more', 'aria-haspopup': 'menu', 'aria-label': `${t('Действия коллекции')}: ${c.name}`, title: t('Действия коллекции') }, html(icon('more', { size: 16 })));
         more.addEventListener('click', () => openAt(more, menuItems(c.id)));

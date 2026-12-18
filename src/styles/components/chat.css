@@ -607,10 +607,10 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-tpl-lib-modal { --b24-modal-width: 640px; height: min(600px, 80vh); max-height: none; }
 .b24-tpl-lib-modal .b24-modal__body { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
 .b24-tpl-lib__search { width: 100%; }
-.b24-tpl-lib__tabs { display: flex; align-items: center; gap: 2px; min-width: 0; overflow: hidden; border-bottom: 1px solid var(--b24-border-color, rgba(0, 0, 0, 0.1)); }
+.b24-tpl-lib__tabs { display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; flex: 0 0 auto; box-sizing: border-box; overflow: hidden; border-bottom: 1px solid var(--b24-border-color, rgba(0, 0, 0, 0.1)); }
 .b24-tpl-lib__tabs[hidden], .b24-tpl-lib__tab[hidden], .b24-tpl-lib__more[hidden] { display: none; }
 .b24-tpl-lib__tabs.is-disabled { opacity: 0.45; }
-.b24-tpl-lib__tab { display: flex; flex: 0 0 auto; align-items: center; max-width: 220px; min-width: 0; border-radius: var(--b24-radius-xs) var(--b24-radius-xs) 0 0; }
+.b24-tpl-lib__tab { position: relative; height: 100%; box-sizing: border-box; display: flex; flex: 0 0 auto; align-items: center; max-width: 220px; min-width: 0; border-radius: var(--b24-radius-xs) var(--b24-radius-xs) 0 0; }
 .b24-tpl-lib__tab.is-active { box-shadow: inset 0 -2px 0 var(--b24-color-primary, #0075ff); }
 .b24-tpl-lib__tabbtn { display: flex; flex: 0 1 auto; align-items: center; gap: 5px; min-width: 0; padding: 8px 8px; margin: 0; font: inherit; font-size: var(--b24-font-size-sm); font-weight: var(--b24-font-weight-medium); white-space: nowrap; color: var(--b24-text-secondary); background: none; border: 0; border-radius: var(--b24-radius-xs); cursor: pointer; }
 .b24-tpl-lib__tabbtn:hover:not(:disabled) { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
@@ -618,13 +618,15 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-tpl-lib__tabbtn:disabled { cursor: default; }
 .b24-tpl-lib__tab.is-active .b24-tpl-lib__tabbtn { color: var(--b24-text-primary); }
 .b24-tpl-lib__more { flex: 0 0 auto; margin-left: auto; }
-.b24-tpl-lib__tabmore { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 2px 0 -4px; padding: 0; color: var(--b24-text-secondary); background: none; border: 0; border-radius: var(--b24-radius-xs); cursor: pointer; }
+.b24-tpl-lib__tab.has-more .b24-tpl-lib__tabbtn { padding-right: 30px; }
+/* «⋯» лежит поверх зарезервированного места у каждой вкладки коллекции: размер вкладок и строки не меняется при выборе */
+.b24-tpl-lib__tabmore { position: absolute; top: 50%; right: 4px; margin-top: -12px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: var(--b24-text-secondary); background: none; border: 0; border-radius: var(--b24-radius-xs); cursor: pointer; }
 .b24-tpl-lib__tabmore:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
 .b24-tpl-lib__tabstar { display: inline-flex; color: var(--b24-color-warning, #ffa900); }
 .b24-tpl-lib__tabstar svg { fill: currentColor; }
 .b24-tpl-lib__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b24-tpl-lib__count { flex: 0 0 auto; padding: 0 6px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-regular); color: var(--b24-text-secondary); background: var(--b24-bg-surface-2, #f1f4f7); border-radius: var(--b24-radius-pill); }
-.b24-tpl-lib__list { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.b24-tpl-lib__list { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; }
 .b24-tpl-lib__row { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .b24-tpl-lib__main, .b24-tpl-pop__item { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 6px 10px; margin: 0; font: inherit; text-align: left; color: var(--b24-text-primary); background: none; border: 0; border-radius: var(--b24-radius-xs); cursor: pointer; }
 .b24-tpl-lib__main:hover, .b24-tpl-pop__item:hover, .b24-tpl-lib__main:focus-visible, .b24-tpl-pop__item:focus-visible { background: var(--b24-bg-hover); outline: 0; }
