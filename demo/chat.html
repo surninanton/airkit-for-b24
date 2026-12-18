@@ -412,9 +412,12 @@
   // колонка треда на месте правой панели (?thread)
   if (new URLSearchParams(location.search).has('thread')) {
     const t0 = new Date(Date.now() - 3600e3);
-    aside.replaceChildren();
-    window.__thread = B24UI.createChatThread(aside, {
+    const tmode = new URLSearchParams(location.search).get('thread') || 'aside';
+    if (tmode === 'aside') aside.replaceChildren();
+    window.__thread = B24UI.createChatThread(tmode === 'slider' ? document.getElementById('chat') : tmode === 'main' ? document.getElementById('chat-main') : aside, {
+      mode: tmode,
       where: 'в «Новости»',
+      onRootJump: (m) => { window.__threadCalls = [...(window.__threadCalls || []), `jump:${m.id}`]; },
       muted: false,
       root: { id: 'root', dir: 'in', author: 'Мария Образцова', time: t0, text: 'Акция на ролл «Филадельфия» до пятницы: два по цене одного. Просьба предупредить клиентов в диалогах.' },
       feed: { messages: [

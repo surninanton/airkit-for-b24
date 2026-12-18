@@ -11,8 +11,12 @@ test.describe('сводка треда под сообщением', () => {
     await expect(sum.locator('.b24-chat-thread__text')).toContainText('5 ответов · 2 новых · 18:30');
     await expect(sum.locator('.b24-chat-thread__people .b24-avatar')).toHaveCount(3);
     expect(await sum.locator('.b24-chat-thread__new').evaluate((e) => getComputedStyle(e).color)).not.toBe(await sum.locator('.b24-chat-thread__text').evaluate((e) => getComputedStyle(e).color));
-    // сводка под пузырём, а не внутри
-    expect(await sum.evaluate((e) => e.previousElementSibling?.classList.contains('b24-chat-msg__bubble'))).toBe(true);
+    // сводка — нижняя строка пузыря: внутри него, с разделителем сверху, время — в той же строке справа
+    expect(await sum.evaluate((e) => !!e.closest('.b24-chat-msg__bubble') && e.parentElement!.classList.contains('b24-chat-msg__threadrow'))).toBe(true);
+    const row = page.locator('#chat-feed .b24-chat-msg[data-id="m2b"] .b24-chat-msg__threadrow');
+    expect(await row.evaluate((e) => parseFloat(getComputedStyle(e).borderTopWidth))).toBeGreaterThan(0);
+    const g = await row.evaluate((e) => { const a = e.querySelector('.b24-chat-thread')!.getBoundingClientRect(), m = e.querySelector('.b24-chat-msg__meta')!.getBoundingClientRect(), r = e.getBoundingClientRect(); return { sameLine: Math.abs((a.top + a.bottom) / 2 - (m.top + m.bottom) / 2) < 8, metaRight: m.left > a.left, inside: r.bottom <= e.closest('.b24-chat-msg__bubble')!.getBoundingClientRect().bottom + 1 }; });
+    expect(g).toEqual({ sameLine: true, metaRight: true, inside: true });
     await sum.click();
     expect(await page.evaluate(() => (window as any).__threadCalls)).toEqual(['open:m2b']);
     // setThread: обновить без перерисовки пузыря, убрать

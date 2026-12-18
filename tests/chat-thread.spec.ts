@@ -43,7 +43,7 @@ test.describe('колонка треда', () => {
     await page.evaluate(() => (window as any).__thread.setCount(12));
     await expect(col.locator('.b24-chat-thread-col__divider')).toHaveText('12 ответов');
     await page.evaluate(() => (window as any).__thread.setCount(0));
-    await expect(col.locator('.b24-chat-thread-col__divider')).toHaveText('Ответов пока нет');
+    await expect(col.locator('.b24-chat-thread-col__divider')).toBeHidden();
     await page.evaluate(() => { const t = (window as any).__thread; t.setWhere(null); });
     await expect(col.locator('.b24-chat-thread-col__where')).toBeHidden();
   });

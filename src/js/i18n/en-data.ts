@@ -321,6 +321,7 @@ export const enData: Record<string, string> = {
   'Включить уведомления': 'Turn on notifications',
   'Отключить уведомления': 'Turn off notifications',
   'Ответов пока нет': 'No replies yet',
+  'Изменить ширину': 'Resize',
   'ответ': 'reply',
   'ответа': 'replies',
   'ответов': 'replies',

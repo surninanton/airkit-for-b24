@@ -588,6 +588,8 @@ export interface ChatFeedOptions {
   messages?: ChatMessage[];
   /** канал: все посты слева (без «свой / чужой»), широким пузырём, с подписью автора; под постом — сводка треда или кнопка «Обсудить» (onDiscuss) */
   channel?: boolean;
+  /** плоская лента без пузырей и разделителей дат: аватар, имя и время в строку, ниже текст (исходное сообщение в колонке треда) */
+  flat?: boolean;
   /** канал: «Обсудить» под постом без треда — открыть пустой тред */
   onDiscuss?: (message: ChatMessage) => void;
   /** есть сообщения раньше — кнопка «Показать раньше» */
@@ -748,7 +750,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   let messages: ChatMessage[] = options.messages ?? [];
   let hasMore = !!options.hasMore;
   let loading = false;
-  const root = h('div', { class: `b24-chat-feed${options.channel ? ' is-channel' : ''}`, role: 'log', 'aria-live': 'polite', 'aria-label': t('Сообщения'), tabindex: '0' });
+  const root = h('div', { class: `b24-chat-feed${options.channel ? ' is-channel' : ''}${options.flat ? ' is-flat' : ''}`, role: 'log', 'aria-live': 'polite', 'aria-label': t('Сообщения'), tabindex: '0' });
   const list = h('div', { class: 'b24-chat-feed__list' });
   const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-chat-feed__more' }, t('Показать раньше'));
   const typing = h('div', { class: 'b24-chat-typing', hidden: '', role: 'status' });
@@ -1061,17 +1063,20 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     if (m.dir === 'system') return h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, h('span', {}, m.text ?? ''));
     const d = toDate(m.time);
     // подряд от одного автора в пределах 5 минут — без повторной подписи
-    const grouped = !options.channel && !!prev && prev.dir === m.dir && prev.author === m.author && dayNum(toDate(prev.time)) === dayNum(d) && d.getTime() - toDate(prev.time).getTime() < 5 * 60000;
-    const vdir = options.channel && m.dir === 'out' ? 'in' : m.dir;
-    const el = h('div', { class: `b24-chat-msg is-${m.dir === 'note' ? `${m.mine === false ? 'in' : 'out'} is-note` : vdir}${m.status === 'failed' ? ' is-failed' : ''}${grouped ? ' is-grouped' : ''}${m.deleted ? ' is-deleted' : ''}${selected.has(m.id) ? ' is-selected' : ''}`, 'data-id': m.id });
+    const flat = !!options.flat;
+    const grouped = !flat && !options.channel && !!prev && prev.dir === m.dir && prev.author === m.author && dayNum(toDate(prev.time)) === dayNum(d) && d.getTime() - toDate(prev.time).getTime() < 5 * 60000;
+    const vdir = (options.channel || flat) && m.dir === 'out' ? 'in' : m.dir;
+    const el = h('div', { class: `b24-chat-msg is-${m.dir === 'note' ? `${m.mine === false ? 'in' : 'out'} is-note` : vdir}${m.status === 'failed' ? ' is-failed' : ''}${grouped ? ' is-grouped' : ''}${m.deleted ? ' is-deleted' : ''}${flat ? ' is-flat' : ''}${selected.has(m.id) ? ' is-selected' : ''}`, 'data-id': m.id });
     el.append(h('span', { class: 'b24-chat-msg__check', role: 'checkbox', 'aria-checked': String(selected.has(m.id)), 'aria-label': t('Выбрать') }, html(icon('check', { size: 14 }))));
-    if ((options.showAvatars && m.dir === 'in') || (m.dir === 'note' && m.mine === false)) el.append(grouped ? h('span', { class: 'b24-chat-msg__avatar' }) : html(avatarHtml(m.author ?? '', m.avatar, 'sm')).firstElementChild!);
+    if (flat) el.append(html(avatarHtml(m.author ?? '', m.avatar, 'md')).firstElementChild!);
+    else if ((options.showAvatars && m.dir === 'in') || (m.dir === 'note' && m.mine === false)) el.append(grouped ? h('span', { class: 'b24-chat-msg__avatar' }) : html(avatarHtml(m.author ?? '', m.avatar, 'sm')).firstElementChild!);
     const bubble = h('div', { class: 'b24-chat-msg__bubble' });
     // только стикер: без пузыря, время плашкой поверх нижнего угла
     const a0 = m.attachments?.[0];
     if (!m.deleted && !m.text && !m.replyTo && !m.forwarded && m.attachments?.length === 1 && a0?.type === 'sticker' && a0.url) el.classList.add('is-sticker');
     if (m.dir === 'note') bubble.append(h('div', { class: 'b24-chat-msg__note' }, html(icon('lock', { size: 12 })), h('span', {}, options.noteLabel ?? t('Видят только сотрудники'))));
-    if (m.author && !grouped) bubble.append(h('div', { class: 'b24-chat-msg__author' }, m.author));
+    if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), h('time', { datetime: d.toISOString() }, hm(d))));
+    else if (m.author && !grouped) bubble.append(h('div', { class: 'b24-chat-msg__author' }, m.author));
     const del = !!m.deleted;
     if (del) bubble.append(h('div', { class: 'b24-chat-msg__deleted' }, t('Сообщение удалено')));
     else {
@@ -1110,10 +1115,10 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       }
       return chips;
     };
-    if (inBubble) bubble.append(h('div', { class: 'b24-chat-msg__foot' }, reactionChips(), meta));
+    if (flat) { /* время уже в шапке */ }
+    else if (inBubble) bubble.append(h('div', { class: 'b24-chat-msg__foot' }, reactionChips(), meta));
     else bubble.append(meta);
     const col = h('div', { class: 'b24-chat-msg__col' }, bubble);
-    if (!del) { const ts = threadSummary(m); if (ts) col.append(ts); }
     if (m.status === 'failed') {
       const err = h('div', { class: 'b24-chat-msg__error', role: 'alert' }, html(icon('warning', { size: 14 })), h('span', {}, `${t('Не доставлено')}${m.error ? `: ${m.error}` : ''}`));
       if (options.onRetry) {
@@ -1128,7 +1133,27 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     const tools = del || (options.messageMenu && !options.hoverReactions) ? null : buildTools(m);
     if (tools) col.append(tools);
     el.append(col);
+    placeThread(el, m);
     return el;
+  };
+
+  /** Сводка треда / «Обсудить»: нижняя строка пузыря (над временем, с разделителем сверху); у стикера — под ним. */
+  const placeThread = (el: HTMLElement, m: ChatMessage) => {
+    const col = el.querySelector<HTMLElement>(':scope > .b24-chat-msg__col');
+    const bubble = col?.querySelector<HTMLElement>(':scope > .b24-chat-msg__bubble');
+    if (!col || !bubble) return;
+    const old = bubble.querySelector<HTMLElement>(':scope > .b24-chat-msg__threadrow');
+    if (old) { const mt = old.querySelector('.b24-chat-msg__meta'); if (mt) bubble.append(mt); old.remove(); }
+    col.querySelector(':scope > .b24-chat-thread')?.remove();
+    if (m.deleted) return;
+    const ts = threadSummary(m);
+    if (!ts) return;
+    if (el.classList.contains('is-sticker')) { bubble.after(ts); return; }
+    const row = h('div', { class: 'b24-chat-msg__threadrow' }, ts);
+    const foot = bubble.querySelector(':scope > .b24-chat-msg__foot');
+    const meta = bubble.querySelector(':scope > .b24-chat-msg__meta');
+    if (foot) foot.before(row);
+    else { if (meta) row.append(meta); bubble.append(row); }
   };
 
   /** строка под пузырём: «[аватарки] 5 ответов · 2 новых · 14:32» */
@@ -1225,7 +1250,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     let prev: ChatMessage | undefined;
     for (const m of messages) {
       const d = toDate(m.time);
-      if (!prev || dayNum(toDate(prev.time)) !== dayNum(d)) {
+      if (!options.flat && (!prev || dayNum(toDate(prev.time)) !== dayNum(d))) {
         out.push(h('div', { class: 'b24-chat-date', role: 'separator' }, h('span', {}, formatChatDay(d))));
         prev = undefined;
       }
@@ -1520,9 +1545,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       const m = messages.find((x) => x.id === id);
       if (!el || !m) return;
       const atBottom = nearBottom();
-      el.querySelector('.b24-chat-msg__col > .b24-chat-thread')?.remove();
-      const s2 = m.deleted ? null : threadSummary(m);
-      if (s2) el.querySelector('.b24-chat-msg__col > .b24-chat-msg__bubble')?.after(s2);
+      placeThread(el, m);
       if (atBottom) handle.scrollToBottom();
     },
     setHasMore(v) { hasMore = v; more.hidden = !v; },
