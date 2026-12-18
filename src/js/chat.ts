@@ -1724,10 +1724,9 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   /* режимы ответа */
   const modeList = options.modes ?? [];
   let mode: string | undefined = options.mode ?? modeList.find((m) => !m.disabled)?.id;
-  // два режима — одна круглая кнопка в конце строки ввода (глаз: клиент видит / скрыто, цвет — по режиму); больше — переключатель над полем
+  // два режима — одна круглая кнопка-глаз рядом с эмодзи (глаз: клиент видит / скрыто, цвет — по режиму); больше — переключатель над полем
   const modeBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__modebtn', hidden: '' }) as HTMLButtonElement;
   modeBtn.addEventListener('click', () => { const next = modeList.find((m) => m.id !== mode); if (next) handle.setMode(next.id); input.focus(); });
-  row.insertBefore(modeBtn, send);
   const paintModes = () => {
     const single = modeList.length === 2;
     modesEl.hidden = modeList.length < 3;
@@ -2387,6 +2386,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   }
   const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers }) : null;
   if (emojiBtn) { const base = handle.destroy; handle.destroy = () => { emojiBtn.destroy(); base(); }; }
+  actions.append(modeBtn); // глаз — после скрепки и эмодзи
   paintModes();
   if (options.disabled || options.disabledText) handle.setDisabled(true, options.disabledText);
   sync();

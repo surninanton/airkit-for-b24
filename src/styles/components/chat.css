@@ -202,6 +202,13 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-composer__reply:hover { filter: brightness(0.97); }
 .b24-chat-composer__attachments { display: flex; flex-wrap: wrap; gap: 6px; }
 .b24-chat-composer__row { display: flex; align-items: flex-end; gap: 6px; }
+/* узкая колонка: поле на всю ширину, кнопки и «Отправить» — строкой под ним */
+.b24-chat-composer { container: b24-composer / inline-size; }
+@container b24-composer (max-width: 330px) {
+  .b24-chat-composer__row { flex-wrap: wrap; }
+  .b24-chat-composer__row > .b24-chat-composer__input { order: -1; flex: 1 1 100%; }
+  .b24-chat-composer__row > .b24-chat-composer__send { margin-left: auto; }
+}
 .b24-chat-composer__actions { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .b24-chat-composer__actions:empty { display: none; }
 .b24-chat-composer__input {
@@ -274,11 +281,18 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-composer__mode.is-note.is-active { color: #8a6500; background: #fff3c4; border-color: #e0b63a; }
 .b24-chat-composer__mode:disabled { opacity: 0.5; cursor: not-allowed; }
 .b24-chat-composer__mode:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
-.b24-chat-composer__modebtn { flex: 0 0 auto; align-self: flex-end; border-radius: 50%; color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3, #e5f4ff); }
+/* кнопки у поля (скрепка, опрос, эмодзи, глаз) — круглые, голубая подложка, как глаз */
+.b24-chat-composer__actions > .b24-btn--icon { border-radius: 50%; color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3, #e5f4ff); }
+.b24-chat-composer__actions > .b24-btn--icon:hover:not(:disabled) { background: var(--b24-color-soft-blue-2, #cfeaff); }
+.b24-chat-composer__actions { gap: 6px; }
+.b24-chat-composer__modebtn { align-self: flex-end; }
 .b24-chat-composer__modebtn[hidden] { display: none; }
 .b24-chat-composer__modebtn:hover:not(:disabled) { background: var(--b24-color-soft-blue-2, #cfeaff); }
 .b24-chat-composer__modebtn.is-note, .b24-chat-composer__modebtn.is-note:hover:not(:disabled) { color: #8a6500; background: #fff3c4; box-shadow: inset 0 0 0 1px #e0b63a; }
 .b24-chat-composer__modebtn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* в режиме «скрытое» отправка — того же жёлтого цвета, что и перечёркнутый глаз */
+.b24-chat-composer.is-mode-note .b24-chat-composer__send:not(.is-mic) { color: #8a6500; background: #fff3c4; border-color: #e0b63a; box-shadow: inset 0 0 0 1px #e0b63a; }
+.b24-chat-composer.is-mode-note .b24-chat-composer__send:not(.is-mic):hover:not(:disabled) { background: #ffeaa0; }
 .b24-chat-composer.is-mode-note .b24-chat-composer__input { background: #fff8dc; border-color: #e0b63a; }
 .b24-chat-composer.is-mode-note .b24-chat-composer__input:focus { background: #fffbe8; border-color: #c99a1c; }
 

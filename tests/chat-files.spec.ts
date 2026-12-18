@@ -55,19 +55,27 @@ test('скрытый режим: заметка в ленте — жёлтая, 
   await open(page, '/chat.html');
   await openDialog(page);
   const comp = page.locator('#chat-composer');
-  // два режима — одна круглая кнопка-глаз в конце строки ввода, после поля и перед «Отправить»
+  // два режима — одна круглая кнопка-глаз среди кнопок у поля: скрепка, эмодзи, глаз — последняя
   const eye = comp.locator('.b24-chat-composer__modebtn');
   await expect(comp.locator('.b24-chat-composer__modes')).toBeHidden();
   await expect(eye).toHaveAttribute('aria-label', 'Ответ клиенту');
   await expect(eye).toHaveAttribute('aria-pressed', 'false');
-  const order = await comp.locator('.b24-chat-composer__row').evaluate((r) => [...r.children].map((c) => c.className.split(' ').find((x) => /__(input|modebtn|send)$/.test(x))));
-  expect(order.filter(Boolean)).toEqual(['b24-chat-composer__input', 'b24-chat-composer__modebtn', 'b24-chat-composer__send']);
+  const order = await comp.locator('.b24-chat-composer__actions').evaluate((r) => [...r.children].map((c) => c.className.split(' ').find((x) => /__(attach|emoji|modebtn)$/.test(x))).filter(Boolean));
+  expect(order).toEqual(['b24-chat-composer__attach', 'b24-chat-composer__emoji', 'b24-chat-composer__modebtn']);
+  // скрепка и эмодзи — в том же круглом стиле, что глаз
+  const look = (sel: string) => comp.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, c.borderRadius]; });
+  expect(await look('.b24-chat-composer__attach')).toEqual(await look('.b24-chat-composer__modebtn'));
+  expect(await look('.b24-chat-composer__emoji')).toEqual(await look('.b24-chat-composer__modebtn'));
   await eye.click();
   await expect(eye).toHaveAttribute('aria-label', 'Скрытое сообщение');
   await expect(eye).toHaveAttribute('aria-pressed', 'true');
   await expect(comp.locator('.b24-chat-composer')).toHaveClass(/is-mode-note/);
   await expect(comp.locator('textarea')).toHaveAttribute('placeholder', 'Заметка: клиент её не увидит');
   await comp.locator('textarea').fill('Позвонить после обеда');
+  // «Отправить» окрашивается в тот же жёлтый, что и перечёркнутый глаз
+  const paint = (sel: string) => comp.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.color]; });
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
+  expect(await paint('.b24-chat-composer__send')).toEqual(await paint('.b24-chat-composer__modebtn'));
   await comp.locator('textarea').press('Enter');
   const note = page.locator('#chat-feed .b24-chat-msg.is-note').last();
   await expect(note).toContainText('Позвонить после обеда');
