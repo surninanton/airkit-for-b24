@@ -118,6 +118,7 @@
       { id: 'm2', dir: 'in', time: day(1, 18, 1), text: 'Здравствуйте! Хочу заказать две пиццы на вечер.', reactions: [{ emoji: '🍕', count: 2, users: ['Иван', 'Елена'] }] },
       { id: 'mc', dir: 'note', mine: false, author: 'Игорь Сафонов', time: day(1, 18, 2), text: 'Адрес проверил, это новостройка — звоните за 10 минут.' },
       { id: 'mn', dir: 'note', author: 'Оператор Елена', time: day(1, 18, 2), text: 'Постоянный клиент, скидка 10%.' },
+      ...(new URLSearchParams(location.search).has('threads') ? [{ id: 'm2b', dir: 'in', time: day(1, 18, 2), text: 'Обсудим состав акции в треде', thread: { count: 5, unread: 2, lastAt: day(1, 18, 30), participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }] } }] : []),
       { id: 'm3', dir: 'out', author: 'Оператор Елена', time: day(1, 18, 3), text: 'Добрый вечер! Подскажите адрес доставки — посчитаю стоимость.', status: 'read' },
       { id: 'm4', dir: 'in', time: day(1, 18, 5), attachments: [{ type: 'geo', lat: 56.0889, lng: 54.2483, label: 'ул. Строителей, 12' }] },
       { id: 'm5', dir: 'in', time: day(1, 18, 6), attachments: [{ type: 'photo', url: photo, width: 240, height: 160 }], text: 'Вот такую, как на фото 🙂' },
@@ -170,6 +171,11 @@
       feed.setMessages(feeds[active]);
     },
     onReply: (m) => { composer.setValue(`> ${m.text ?? ''}\n`); composer.focus(); },
+    // треды (?threads): сводка под сообщением и «Ответить в треде»
+    ...(new URLSearchParams(location.search).has('threads') ? {
+      onThread: (m) => { window.__threadCalls = [...(window.__threadCalls || []), `thread:${m.id}`]; B24UI.toast(`Тред к ${m.id}`); },
+      onOpenThread: (m) => { window.__threadCalls = [...(window.__threadCalls || []), `open:${m.id}`]; B24UI.toast(`Открыт тред ${m.id}`); },
+    } : {}),
     // «Изменить» в меню своих сообщений: текст уходит в поле, отправка придёт с mode: 'edit'
     onEdit: (m) => composer.startEdit({ id: m.id, text: m.text ?? '' }),
     decorate: (m, el) => { if (m.text && /заказ/i.test(m.text) && m.dir !== 'system') el.dataset.hasOrder = '1'; },

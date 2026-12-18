@@ -32,7 +32,7 @@ export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandl
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from './poll-dialog';
 export {
   createChatList, createChatRail, chatMenuItems, createChatFeed, createChatComposer, initChatLayout, formatChatListTime, formatChatDay,
-  type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatDate,
+  type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatMessageThread, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatDate,
   type ChatMessage, type ChatAttachment, type ChatPoll, type ChatPollOption, type ChatFeedOptions, type ChatFeedHandle, type ChatAroundResult, type ChatScrollOptions, type ChatSelectAction, type ChatPinnedMessage, type ChatFeedBackground, type ChatMentionsOptions, type ChatMentionCandidate,
   type ChatComposerOptions, type ChatComposerHandle, type ChatQuickReply, type ChatQuickFolder, type ChatQuickReplies, type ChatLayoutHandle,
 } from './chat';

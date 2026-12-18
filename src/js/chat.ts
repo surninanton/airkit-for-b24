@@ -23,6 +23,7 @@ import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
 import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
 import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
+import { plural } from './controls';
 
 export type ChatDate = Date | string | number;
 const toDate = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
@@ -494,8 +495,21 @@ export interface ChatMessageAction {
   danger?: boolean;
   onClick: (message: ChatMessage) => void;
 }
+/** Сводка треда под сообщением: «[аватарки] 5 ответов · 2 новых · 14:32» */
+export interface ChatMessageThread {
+  /** число ответов; 0 — ничего не рисуется */
+  count: number;
+  /** новых (непрочитанных) ответов */
+  unread?: number;
+  /** время последнего ответа */
+  lastAt?: ChatDate;
+  /** участники: до 3 аватарок стопкой */
+  participants?: Array<{ avatar?: string; name: string }>;
+}
 export interface ChatMessage {
   id: string;
+  /** сводка треда под пузырём; клик — onOpenThread(message); обновить без перерисовки — feed.setThread(id, thread | null) */
+  thread?: ChatMessageThread;
   /** для dir: 'note': false — заметка коллеги: слева, с аватаром и именем (по умолчанию — ваша, справа) */
   mine?: boolean;
   /** in — входящее, out — наше, system — служебная строка по центру («Диалог закрыт»), note — заметка для сотрудников (жёлтая, с замком) */
@@ -633,6 +647,12 @@ export interface ChatFeedOptions {
   quickReactions?: string[];
   /** «Ответить» в меню сообщения */
   onReply?: (message: ChatMessage) => void;
+  /** клик по сводке треда под сообщением («5 ответов · 2 новых») */
+  onOpenThread?: (message: ChatMessage) => void;
+  /** пункт «Ответить в треде» в меню сообщения (рядом с «Ответить»); открыть пустой тред или существующий */
+  onThread?: (message: ChatMessage) => void;
+  /** у каких сообщений есть «Ответить в треде» (по умолчанию у всех, кроме удалённых и служебных) */
+  canThread?: boolean | ((message: ChatMessage) => boolean);
   /** «Изменить» в меню своих сообщений (dir: 'out' и своя заметка; скрыть у конкретного — message.editable: false; не у отправляющихся и недоставленных) — обычно composer.startEdit */
   onEdit?: (message: ChatMessage) => void;
   /** «Копировать» текст в меню сообщения (по умолчанию да) */
@@ -673,6 +693,8 @@ export interface ChatFeedHandle {
   append(messages: ChatMessage[]): void;
   prepend(messages: ChatMessage[]): void;
   update(id: string, patch: Partial<ChatMessage>): void;
+  /** сводка треда под сообщением — обновить без перерисовки пузыря (null или count 0 — убрать) */
+  setThread(id: string, thread: ChatMessageThread | null): void;
   setHasMore(value: boolean): void;
   /** индикатор набора внизу ленты («Анна печатает…» с анимированными точками); null — скрыть. Прокрутка не сдвигается, если пользователь не у низа */
   setTyping(text: string | null): void;
@@ -1081,6 +1103,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     if (inBubble) bubble.append(h('div', { class: 'b24-chat-msg__foot' }, reactionChips(), meta));
     else bubble.append(meta);
     const col = h('div', { class: 'b24-chat-msg__col' }, bubble);
+    if (!del) { const ts = threadSummary(m); if (ts) col.append(ts); }
     if (m.status === 'failed') {
       const err = h('div', { class: 'b24-chat-msg__error', role: 'alert' }, html(icon('warning', { size: 14 })), h('span', {}, `${t('Не доставлено')}${m.error ? `: ${m.error}` : ''}`));
       if (options.onRetry) {
@@ -1098,9 +1121,25 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     return el;
   };
 
+  /** строка под пузырём: «[аватарки] 5 ответов · 2 новых · 14:32» */
+  const threadSummary = (m: ChatMessage): HTMLElement | null => {
+    const th = m.thread;
+    if (!th || !(th.count > 0)) return null;
+    const parts = [`${th.count} ${t(plural(th.count, ['ответ', 'ответа', 'ответов']))}`];
+    if (th.unread) parts.push(`${th.unread} ${t(plural(th.unread, ['новый', 'новых', 'новых']))}`);
+    if (th.lastAt != null) parts.push(hm(toDate(th.lastAt)));
+    const btn = h('button', { type: 'button', class: `b24-chat-thread${th.unread ? ' has-unread' : ''}`, 'data-thread': m.id, 'aria-label': `${t('Открыть тред')}: ${parts.join(', ')}` }) as HTMLButtonElement;
+    const people = (th.participants ?? []).slice(0, 3);
+    if (people.length) btn.append(h('span', { class: 'b24-chat-thread__people', 'aria-hidden': 'true' }, ...people.map((p) => html(avatarHtml(p.name, p.avatar, 'xs', { title: p.name })).firstElementChild!)));
+    btn.append(h('span', { class: 'b24-chat-thread__text' }, ...parts.map((x, i) => h('span', { class: i === 1 && th.unread ? 'b24-chat-thread__new' : '' }, i ? ` · ${x}` : x))), html(icon('chevronRight', { size: 14 })));
+    if (options.onOpenThread) btn.addEventListener('click', () => options.onOpenThread!(messages.find((x) => x.id === m.id) ?? m)); else btn.disabled = true;
+    return btn;
+  };
+
   const messageActions = (m: ChatMessage): Array<ChatMessageAction | { separator: true }> => {
     const list: Array<ChatMessageAction | { separator: true }> = [];
     if (options.onReply) list.push({ id: 'reply', label: t('Ответить'), icon: 'reply', onClick: options.onReply });
+    if (options.onThread && !m.deleted && m.dir !== 'system' && (typeof options.canThread === 'function' ? options.canThread(m) : options.canThread !== false)) list.push({ id: 'thread', label: t('Ответить в треде'), icon: 'thread', onClick: options.onThread });
     if (options.onForward) list.push({ id: 'forward', label: t('Переслать'), icon: 'forward', onClick: options.onForward });
     if (options.onSaveToFavorites) list.push({ id: 'favorite', label: t('В избранное'), icon: 'bookmark', onClick: (x) => options.onSaveToFavorites!(x.id, x) });
     // выделена часть текста — копируется она, иначе весь текст (при formatting — без маркеров разметки)
@@ -1458,6 +1497,18 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       messages = messages.map((m) => (m.id === id ? { ...m, ...patch } : m));
       render();
       if (atBottom) handle.scrollToBottom(); else root.scrollTop = top;
+    },
+    setThread(id, thread) {
+      const th = thread && thread.count > 0 ? thread : undefined;
+      messages = messages.map((m) => (m.id === id ? { ...m, thread: th } : m));
+      const el = findEl(id);
+      const m = messages.find((x) => x.id === id);
+      if (!el || !m) return;
+      const atBottom = nearBottom();
+      el.querySelector('.b24-chat-msg__col > .b24-chat-thread')?.remove();
+      const s2 = m.deleted ? null : threadSummary(m);
+      if (s2) el.querySelector('.b24-chat-msg__col > .b24-chat-msg__bubble')?.after(s2);
+      if (atBottom) handle.scrollToBottom();
     },
     setHasMore(v) { hasMore = v; more.hidden = !v; },
     setTyping(text) {
