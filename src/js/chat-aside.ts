@@ -41,12 +41,18 @@ export interface ChatAsideOptions {
   /** клик по плитке «Медиа» открывает лайтбокс (по умолчанию да; тогда onOpen для медиа не вызывается) */
   mediaLightbox?: boolean;
   onTabChange?: (tab: ChatAsideTabId) => void;
+  /** закрепы целиком (вкладка «Закреплённые»): список с цветной меткой, фильтр-фишки по цвету, сортировка по цвету или дате, ✕ «Открепить». Обновляется handle.setPinned(list); onLoad для этой вкладки не нужен */
+  pinned?: ChatAsidePinnedItem[];
+  /** ✕ у закрепа (показывается при item.canUnpin); строка из списка убирается сразу, пришлите свежий список через setPinned */
+  onUnpin?: (item: ChatAsidePinnedItem) => void;
 }
 export interface ChatAsideHandle {
   element: HTMLElement;
   /** переключить вкладку */
   setTab(id: ChatAsideTabId): void;
   readonly tab: ChatAsideTabId;
+  /** обновить список закрепов во вкладке «Закреплённые» */
+  setPinned(list: ChatAsidePinnedItem[]): void;
   /** сбросить и загрузить заново вкладку (без аргумента — все) */
   refresh(id?: ChatAsideTabId): void;
   destroy(): void;
@@ -81,6 +87,51 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
   const io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { const id = (e.target as HTMLElement).dataset.tab as ChatAsideTabId; void load(id); } }, { root: body, rootMargin: '120px' }) : null;
 
   const open = (id: ChatAsideTabId, item: ChatAsideItem) => options.onOpen?.(id, item);
+  /* вкладка «Закреплённые»: локальный список с фильтром по цвету и сортировкой */
+  let pins: ChatAsidePinnedItem[] = options.pinned ?? [];
+  const localPins = options.pinned != null;
+  let pinFilter: string | null = null;
+  let pinSort: 'date' | 'color' = 'date';
+  const pinKey = (p: ChatAsidePinnedItem) => p.colorName ?? p.color ?? '';
+  const pinBox = h('div', { class: 'b24-chat-aside__pins' });
+  const paintPinned = () => {
+    const keys: Array<{ key: string; color?: string; n: number }> = [];
+    for (const p of pins) { const k = pinKey(p); const e = keys.find((x) => x.key === k); if (e) e.n++; else keys.push({ key: k, color: p.color, n: 1 }); }
+    if (pinFilter != null && !keys.some((x) => x.key === pinFilter)) pinFilter = null;
+    const chip = (label: string, n: number, key: string | null, color?: string) => {
+      const b = h('button', { type: 'button', class: `b24-chat-aside__chip${pinFilter === key ? ' is-on' : ''}`, 'aria-pressed': String(pinFilter === key), 'data-key': key ?? '' },
+        ...(color ? [h('span', { class: 'b24-chat-aside__dot', style: `background:${color}`, 'aria-hidden': 'true' })] : []), h('span', {}, label), h('small', {}, String(n)));
+      b.addEventListener('click', () => { pinFilter = key; paintPinned(); });
+      return b;
+    };
+    const chips = h('div', { class: 'b24-chat-aside__chips', role: 'group', 'aria-label': t('Фильтр по цвету') }, chip(t('Все'), pins.length, null), ...(keys.length > 1 || keys.some((x) => x.key) ? keys.map((x) => chip(x.key || t('Без цвета'), x.n, x.key, x.color)) : []));
+    const sortBtn = (id: 'date' | 'color', label: string) => {
+      const b = h('button', { type: 'button', class: `b24-chat-aside__chip${pinSort === id ? ' is-on' : ''}`, 'aria-pressed': String(pinSort === id), 'data-sort': id }, label);
+      b.addEventListener('click', () => { pinSort = id; paintPinned(); });
+      return b;
+    };
+    const sorter = h('div', { class: 'b24-chat-aside__sort', role: 'group', 'aria-label': t('Сортировка') }, h('span', { class: 'b24-chat-aside__meta' }, `${t('Сортировка')}:`), sortBtn('date', t('По дате')), sortBtn('color', t('По цвету')));
+    const ts = (p: ChatAsidePinnedItem) => (p.date == null ? 0 : +new Date(p.date));
+    let shown = pins.filter((p) => pinFilter == null || pinKey(p) === pinFilter);
+    shown = [...shown].sort((a, b) => (pinSort === 'color' ? keys.findIndex((x) => x.key === pinKey(a)) - keys.findIndex((x) => x.key === pinKey(b)) || ts(b) - ts(a) : ts(b) - ts(a)));
+    const rows = shown.map((p) => {
+      const row = h('div', { class: 'b24-chat-aside__pin', 'data-id': p.id },
+        h('button', { type: 'button', class: 'b24-chat-aside__row' },
+          h('span', { class: 'b24-chat-aside__ico', 'aria-hidden': 'true', ...(p.color ? { style: `color:${p.color}` } : {}) }, html(icon('pin', { size: 20 }))),
+          h('span', { class: 'b24-chat-aside__text' }, h('span', { class: 'b24-chat-aside__name b24-chat-aside__name--wrap' }, p.text ?? ''), h('span', { class: 'b24-chat-aside__meta' }, meta(p.author, dateOf(p.date), p.scope === 'all' ? t('для всех') : p.scope === 'me' ? t('для себя') : undefined)))));
+      row.firstElementChild!.addEventListener('click', () => open('pinned', p));
+      if (p.canUnpin && options.onUnpin) {
+        const x = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-aside__unpin', 'aria-label': t('Открепить'), title: t('Открепить') }, html(icon('close', { size: 14 })));
+        x.addEventListener('click', () => { pins = pins.filter((y) => y !== p); paintPinned(); options.onUnpin!(p); });
+        row.append(x);
+      }
+      return row;
+    });
+    pinBox.replaceChildren(
+      ...(pins.length ? [chips, sorter] : []),
+      h('div', { class: 'b24-chat-aside__list' }, ...rows),
+      ...(!pins.length ? [h('div', { class: 'b24-empty b24-chat-aside__empty' }, h('p', { class: 'b24-empty__text' }, EMPTY.pinned()))] : []));
+  };
   const mediaItems = (st: TabState) => st.items as ChatAsideMediaItem[];
 
   const renderItem = (tab: ChatAsideTab, item: ChatAsideItem, st: TabState): HTMLElement => {
@@ -151,7 +202,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
   async function load(id: ChatAsideTabId): Promise<void> {
     const st = states.get(id);
     const tab = tabs.find((x) => x.id === id);
-    if (!st || !tab || st.loading || st.done || st.error || !options.onLoad || tab.content) return;
+    if (!st || !tab || st.loading || st.done || st.error || !options.onLoad || tab.content || (tab.id === 'pinned' && localPins)) return;
     st.loading = true; st.started = true;
     paintStatus(tab, st);
     try {
@@ -187,7 +238,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
     if (tab.content) {
       const node = typeof tab.content === 'function' ? null : tab.content;
       if (node) panel.append(node);
-    } else panel.append(list, status, sentinel);
+    } else if (tab.id === 'pinned' && localPins) { panel.append(pinBox); paintPinned(); } else panel.append(list, status, sentinel);
     body.append(panel);
     states.set(tab.id, { items: [], cursor: undefined, done: false, loading: false, error: false, started: false, list, panel, sentinel, status });
     const btn = h('button', { type: 'button', class: 'b24-chat-aside__tab', role: 'tab', id: `b24-aside-${uid}-tab-${tab.id}`, 'aria-controls': panel.id, 'aria-selected': 'false', tabindex: '-1', 'data-tab': tab.id }, tab.label ?? LABELS[tab.id]()) as HTMLButtonElement;
@@ -230,6 +281,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
     element: root,
     get tab() { return active; },
     setTab(id) { if (tabs.some((x) => x.id === id) && id !== active) show(id, true); },
+    setPinned(list) { pins = list; paintPinned(); },
     refresh(id) { for (const x of id ? [id] : tabs.map((y) => y.id)) { reset(x); if (x === active) { if (io) { const st = states.get(x)!; io.unobserve(st.sentinel); io.observe(st.sentinel); } void load(x); } } },
     destroy() { io?.disconnect(); root.remove(); },
   };

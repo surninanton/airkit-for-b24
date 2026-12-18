@@ -203,11 +203,11 @@ export interface ChatComposerProps extends ChatComposerOptions {
   composerRef?: MutableRefObject<ChatComposerHandle | null>;
 }
 /** Поле ответа: Enter — отправить, Shift+Enter — новая строка; false из onSend — текст остаётся */
-export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll, templates, quickCollections, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename }: ChatComposerProps) {
+export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll, templates, quickCollections, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate }: ChatComposerProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatComposerHandle | null>(null);
-  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename });
-  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename };
+  const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate });
+  cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate };
   useEffect(() => {
     h.current = createChatComposer(host.current!, {
       placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers, onPoll: onPoll ? () => cbs.current.onPoll?.() : undefined,
@@ -220,6 +220,8 @@ export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSe
       onTemplateEdit: onTemplateEdit ? (id) => cbs.current.onTemplateEdit?.(id) : undefined,
       onTemplateCreate: onTemplateCreate ? (c) => cbs.current.onTemplateCreate?.(c) : undefined,
       onCollectionRename: onCollectionRename ? (id) => cbs.current.onCollectionRename?.(id) : undefined,
+      onCollectionDelete: onCollectionDelete ? (id) => cbs.current.onCollectionDelete?.(id) : undefined,
+      onCollectionCreate: onCollectionCreate ? () => cbs.current.onCollectionCreate?.() : undefined,
       onModeChange: onModeChange ? (m) => cbs.current.onModeChange?.(m) : undefined,
       onRemoveAttachment: onRemoveAttachment ? (a) => cbs.current.onRemoveAttachment?.(a) : undefined,
       onSend: (text, ctx) => cbs.current.onSend(text, ctx),

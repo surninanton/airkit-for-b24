@@ -36,6 +36,10 @@ export interface TemplateLibraryOptions {
   /** «Новый шаблон» (внизу окна) и «+ шаблон» у коллекции (collectionId) */
   onCreate?: (collectionId?: string) => void;
   onRenameCollection?: (id: string) => void;
+  /** «Удалить коллекцию» у заголовка коллекции; подтверждение — на вашей стороне, шаблоны остаются */
+  onDeleteCollection?: (id: string) => void;
+  /** «Новая коллекция» внизу окна */
+  onCreateCollection?: () => void;
   onClose?: () => void;
 }
 export interface TemplateLibraryHandle { refresh(): void; close(): void; element: HTMLElement }
@@ -107,6 +111,11 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
         b.addEventListener('click', () => opts.onRenameCollection!(c.id));
         extra.push(b);
       }
+      if (opts.onDeleteCollection) {
+        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm', 'data-act': 'delete' }, t('Удалить коллекцию'));
+        b.addEventListener('click', () => opts.onDeleteCollection!(c.id));
+        extra.push(b);
+      }
       if (opts.onCreate) {
         const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm', 'data-act': 'add' }, `+ ${t('шаблон')}`);
         b.addEventListener('click', () => opts.onCreate!(c.id));
@@ -130,6 +139,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     onClose: () => opts.onClose?.(),
     buttons: [
       ...(opts.onCreate ? [{ text: t('Новый шаблон'), variant: 'primary', closes: false, onClick: () => { opts.onCreate!(); return false; } }] : []),
+      ...(opts.onCreateCollection ? [{ text: t('Новая коллекция'), variant: 'secondary', closes: false, onClick: () => { opts.onCreateCollection!(); return false; } }] : []),
       { text: t('Закрыть'), variant: 'link' },
     ],
   });
@@ -176,6 +186,8 @@ export interface TemplateFormOptions {
   title?: string;
   /** показать «Удалить» (по умолчанию — когда есть template.id) */
   deletable?: boolean;
+  /** «+ новая коллекция» в мультивыборе: создайте коллекцию у себя и верните её id; она сразу отмечается */
+  onCollectionCreate?: (name: string) => Promise<{ id: string; name?: string }>;
 }
 export type TemplateFormResult = { title: string; text: string; collections: string[] } | { remove: true } | null;
 
@@ -194,10 +206,34 @@ export function templateForm(options: TemplateFormOptions): Promise<TemplateForm
     return { c, input, el: h('label', { class: 'b24-check' }, input, h('span', {}, c.name)) };
   });
   const error = h('div', { class: 'b24-poll-dialog__error', role: 'alert', hidden: '' });
+  const collsBox = h('div', { class: 'b24-tpl-form__colls' }, ...boxes.map((b) => b.el));
+  let newColl: HTMLElement | null = null;
+  if (options.onCollectionCreate) {
+    const inp = h('input', { type: 'text', class: 'b24-input b24-input--sm', maxlength: '80', placeholder: t('Новая коллекция'), 'aria-label': t('Название новой коллекции') }) as HTMLInputElement;
+    const add = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm', 'data-act': 'add-collection' }, t('Добавить')) as HTMLButtonElement;
+    const create = async () => {
+      const name = inp.value.trim();
+      if (!name || add.disabled) return;
+      add.disabled = true;
+      try {
+        const r = await options.onCollectionCreate!(name);
+        const input = h('input', { type: 'checkbox', value: r.id }) as HTMLInputElement;
+        input.checked = true;
+        const c = { id: r.id, name: r.name ?? name };
+        const el = h('label', { class: 'b24-check' }, input, h('span', {}, c.name));
+        boxes.push({ c, input, el });
+        collsBox.append(el);
+        inp.value = '';
+      } catch (e) { console.error('[airkit-for-b24] onCollectionCreate:', e); } finally { add.disabled = false; }
+    };
+    add.addEventListener('click', () => void create());
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); void create(); } });
+    newColl = h('div', { class: 'b24-tpl-form__newcoll' }, inp, add);
+  }
   const field = (label: string, ...children: HTMLElement[]) => h('div', { class: 'b24-field' }, h('label', { class: 'b24-field__label' }, label), ...children);
   const body = h('div', { class: 'b24-tpl-form' },
     field(t('Название'), title), field(t('Текст'), text),
-    ...(boxes.length ? [field(t('Коллекции'), h('div', { class: 'b24-tpl-form__colls' }, ...boxes.map((b) => b.el)), h('small', { class: 'b24-tpl-form__hint' }, t('Шаблон может входить в несколько коллекций')))] : []),
+    ...(boxes.length || newColl ? [field(t('Коллекции'), collsBox, ...(newColl ? [newColl] : []), h('small', { class: 'b24-tpl-form__hint' }, t('Шаблон может входить в несколько коллекций')))] : []),
     error);
   return new Promise<TemplateFormResult>((resolve) => {
     const fail = (msg: string, f: HTMLElement) => { error.textContent = msg; error.hidden = false; f.focus(); return false; };

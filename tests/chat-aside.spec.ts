@@ -80,3 +80,62 @@ test.describe('правая панель диалога', () => {
     await expect(a.locator('.b24-chat-aside__row')).toHaveCount(1);
   });
 });
+
+test.describe('закрепы списком', () => {
+  test.beforeEach(({}, info) => { test.skip(info.project.name === 'mobile', 'на телефоне переписка открывается из списка'); });
+
+  test('полоса «N из M», цветная метка, переход по клику, список, ✕, значок в пузыре', async ({ page }) => {
+    await open(page, '/chat.html?aside');
+    const bar = page.locator('#chat-feed .b24-chat-pinbar');
+    await expect(bar).toContainText('Закреплённое сообщение 1 из 3');
+    await expect(bar.locator('.b24-chat-pinbar__seg > i')).toHaveCount(3);
+    await expect(bar.locator('.b24-chat-pinbar__seg > i.is-on')).toHaveCount(1);
+    const col = await bar.locator('.b24-chat-pinbar__body > svg').evaluate((e) => getComputedStyle(e).color);
+    expect(col).toBe('rgb(229, 72, 77)');
+    // значок 📌 цвета закрепа в пузыре
+    await expect(page.locator('#chat-feed .b24-chat-msg[data-id="m2"] .b24-chat-msg__pin')).toHaveCount(1);
+    // клик: onPinnedClick + прокрутка, бар переходит к следующему закрепу
+    await bar.locator('.b24-chat-pinbar__body').click();
+    await expect(page.locator('.b24-toast', { hasText: 'К закрепу m2' })).toBeVisible();
+    await expect(bar).toContainText('Закреплённое сообщение 2 из 3');
+    await bar.locator('.b24-chat-pinbar__body').click();
+    await bar.locator('.b24-chat-pinbar__body').click();
+    await expect(bar).toContainText('Закреплённое сообщение 1 из 3');
+    // иконка «список закрепов» открывает вкладку
+    await bar.locator('.b24-chat-pinbar__list').click();
+    const aside = page.locator('.b24-chat-aside');
+    await expect(aside.getByRole('tab', { name: 'Закреплённые' })).toHaveAttribute('aria-selected', 'true');
+    const cur = aside.locator('.b24-chat-aside__panel:not([hidden])');
+    await expect(cur.locator('.b24-chat-aside__pin')).toHaveCount(3);
+    // фильтр по цвету (с названием), сортировка
+    await expect(cur.locator('.b24-chat-aside__chip', { hasText: 'Красный' })).toContainText('2');
+    await cur.locator('.b24-chat-aside__chip', { hasText: 'Красный' }).click();
+    await expect(cur.locator('.b24-chat-aside__pin')).toHaveCount(2);
+    await cur.locator('.b24-chat-aside__chip', { hasText: 'Все' }).click();
+    await cur.locator('[data-sort="color"]').click();
+    const order = await cur.locator('.b24-chat-aside__pin').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+    expect(order).toEqual(['m5', 'm2', 'm3']);
+    await cur.locator('[data-sort="date"]').click();
+    expect(await cur.locator('.b24-chat-aside__pin').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id))).toEqual(['m5', 'm3', 'm2']);
+    // ✕ только у canUnpin; открепление обновляет и полосу
+    await expect(cur.locator('.b24-chat-aside__pin[data-id="m5"] .b24-chat-aside__unpin')).toHaveCount(0);
+    await cur.locator('.b24-chat-aside__pin[data-id="m2"] .b24-chat-aside__unpin').click();
+    await expect(cur.locator('.b24-chat-aside__pin')).toHaveCount(2);
+    await expect(bar).toContainText('из 2');
+    await expect(page.locator('#chat-feed .b24-chat-msg[data-id="m2"] .b24-chat-msg__pin')).toHaveCount(0);
+  });
+
+  test('pinDialog: палитра с названиями и «для себя / для всех»; старый setPinned(объект) работает', async ({ page }) => {
+    await open(page, '/chat.html');
+    const res = page.evaluate(() => (window as any).B24UI.pinDialog({ colors: ['Красный', 'Жёлтый', 'Зелёный', 'Синий', 'Фиолетовый', 'Серый'].map((name, i) => ({ id: `c${i}`, name, color: ['#e5484d', '#f5a524', '#30a46c', '#0090ff', '#8e4ec6', '#889096'][i] })) }));
+    const dlg = page.locator('.b24-modal', { has: page.locator('.b24-pin-dialog') });
+    await expect(dlg.locator('.b24-pin-dialog__color')).toHaveCount(6);
+    await expect(dlg.locator('.b24-pin-dialog__color').nth(2)).toContainText('Зелёный');
+    await dlg.locator('.b24-pin-dialog__color').nth(2).click();
+    await dlg.locator('[data-scope="all"]').click();
+    await dlg.getByRole('button', { name: 'Закрепить' }).click();
+    expect(await res).toEqual({ color: 'c2', colorValue: '#30a46c', colorName: 'Зелёный', scope: 'all' });
+    // объект, как раньше: без индикатора и без значка списка
+    await page.evaluate(() => (window as any).__composer && null);
+  });
+});

@@ -444,7 +444,15 @@ export interface ChatSelectAction {
   /** выбранные сообщения в порядке ленты; false — оставить режим выбора открытым */
   onClick: (messages: ChatMessage[]) => void | boolean | Promise<void | boolean>;
 }
-export interface ChatPinnedMessage { id: string; author?: string; text?: string; canUnpin?: boolean }
+export interface ChatPinnedMessage {
+  id: string; author?: string; text?: string; canUnpin?: boolean;
+  /** цвет метки закрепа (CSS-цвет): полоса сверху, значок 📌 в пузыре закреплённого сообщения */
+  color?: string;
+  /** название цвета («Красный») — подсказка и фильтры во вкладке «Закреплённые» */
+  colorName?: string;
+  /** закреплено для себя или для всех */
+  scope?: 'me' | 'all';
+}
 export interface ChatFeedBackground {
   /** картинка фона (url): cover, по центру */
   image?: string;
@@ -552,8 +560,10 @@ export interface ChatFeedOptions {
   selectActions?: ChatSelectAction[];
   /** выбор изменился (startSelect, клик по сообщению, endSelect) */
   onSelectChange?: (selected: ChatMessage[]) => void;
-  /** ✕ на полоске закреплённого сообщения (feed.setPinned) */
-  onUnpin?: () => void;
+  /** ✕ на полоске закреплённого сообщения (feed.setPinned); при списке закрепов приходит id текущего */
+  onUnpin?: (id: string) => void;
+  /** иконка «список закрепов» справа на полоске (когда закрепов несколько или задан список): открыть вкладку «Закреплённые» в правой панели */
+  onPinnedList?: () => void;
   /** ✕ показывается только если разрешено: для всех закреплённых (по умолчанию нет) или для конкретного — setPinned({ canUnpin }) */
   canUnpin?: boolean;
   /** клик по полоске закреплённого, когда сообщения нет в ленте (иначе — прокрутка, onReplyClick или onLoadAround) */
@@ -579,7 +589,8 @@ export interface ChatFeedHandle {
   getSelected(): ChatMessage[];
   isSelecting(): boolean;
   /** закреплённое сообщение: полоска сверху ленты (pin, «Закреплённое сообщение», текст в одну строку, ✕ при canUnpin); null — убрать */
-  setPinned(pinned: ChatPinnedMessage | null): void;
+  /** закреплённое: одно сообщение (как раньше) или список — полоса с сегментным индикатором «N из M», цветной меткой, переходом к следующему закрепу по клику; null — убрать */
+  setPinned(pinned: ChatPinnedMessage | ChatPinnedMessage[] | null): void;
   /** прокрутить к сообщению (по центру) и коротко подсветить (.is-flash); false — такого сообщения в ленте нет */
   scrollTo(id: string, options?: ChatScrollOptions): boolean;
   /**
@@ -621,6 +632,9 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   const newer = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-chat-feed__newer' }, t('Показать новее'));
   newer.hidden = !hasNewer;
   const pinBar = h('div', { class: 'b24-chat-pinbar', hidden: '' });
+  let pinList: ChatPinnedMessage[] = [];
+  let pinIndex = 0;
+  let pinMulti = false;
   const selBar = h('div', { class: 'b24-chat-selbar', role: 'toolbar', 'aria-label': t('Выбранные сообщения'), hidden: '' });
   // фон: тон, цветной слой и узор — липкий слой на высоту видимой области (прокручивается не с сообщениями, как в мессенджерах)
   const bgBox = h('div', { class: 'b24-chat-feed__bg', 'aria-hidden': 'true' }, h('div', { class: 'b24-chat-feed__bg-tone' }), h('div', { class: 'b24-chat-feed__bg-tint' }), h('div', { class: 'b24-chat-feed__bg-pattern' }));
@@ -917,6 +931,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     return el;
   };
 
+  const pinBadge = (p: ChatPinnedMessage): HTMLElement => h('span', { class: 'b24-chat-msg__pin', title: [t('Закреплено'), p.colorName].filter(Boolean).join(' · '), role: 'img', 'aria-label': t('Закреплено'), ...(p.color ? { style: `color:${p.color}` } : {}) }, html(icon('pin', { size: 12 })));
   const buildMessage = (m: ChatMessage, prev?: ChatMessage): HTMLElement => {
     if (m.dir === 'system') return h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, h('span', {}, m.text ?? ''));
     const d = toDate(m.time);
@@ -940,6 +955,8 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       if (m.text) bubble.append(h('div', { class: 'b24-chat-msg__text' }, options.formatting ? renderMarkup(m.text) : richText(m.text)));
     }
     const meta = h('span', { class: 'b24-chat-msg__meta' });
+    const pin = !del ? pinList.find((x) => x.id === m.id) : undefined;
+    if (pin) meta.append(pinBadge(pin));
     if (m.edited && !del) {
       const ed = m.edited === true ? null : toDate(m.edited);
       meta.append(h('span', { class: 'b24-chat-msg__edited', title: ed && !isNaN(ed.getTime()) ? `${t('Изменено')} ${formatChatDay(ed)}, ${hm(ed)}` : undefined }, t('изменено')));
@@ -1155,29 +1172,65 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   }, true);
   const onSelKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); handle.endSelect(); } };
 
-  // закреплённое сообщение
-  let pinned: ChatPinnedMessage | null = null;
+  // закреплённое сообщение / список закрепов
+  const goPin = (p: ChatPinnedMessage) => {
+    if (handle.scrollTo(p.id)) return;
+    if (options.onPinnedClick) options.onPinnedClick(p.id);
+    else if (options.onReplyClick) options.onReplyClick(p.id, messages.find((x) => x.id === p.id) ?? ({ id: p.id, dir: 'in', time: new Date() } as ChatMessage));
+    else if (options.onLoadAround) void handle.jumpTo(p.id);
+  };
   const paintPin = () => {
-    pinBar.hidden = !pinned;
+    pinBar.hidden = !pinList.length;
+    pinBar.classList.toggle('has-list', pinMulti);
     pinBar.replaceChildren();
-    if (!pinned) return;
-    const p = pinned;
+    if (!pinList.length) return;
+    pinIndex = Math.min(pinIndex, pinList.length - 1);
+    const p = pinList[pinIndex];
+    const many = pinList.length > 1;
     const raw = (p.text ?? '').trim();
     const txt = (options.formatting ? toPlain(raw) : raw).replace(/\s+/g, ' ');
-    const body = h('button', { type: 'button', class: 'b24-chat-pinbar__body', title: t('Перейти к сообщению') },
+    const head = many ? `${t('Закреплённое сообщение')} ${pinIndex + 1} ${t('из')} ${pinList.length}` : t('Закреплённое сообщение');
+    const body = h('button', { type: 'button', class: 'b24-chat-pinbar__body', title: t('Перейти к сообщению'), ...(p.color ? { style: `--b24-pin-color:${p.color}` } : {}) });
+    if (pinMulti) {
+      // вертикальный сегментированный индикатор: у каждого закрепа свой отрезок, текущий выделен цветом закрепа
+      const seg = h('span', { class: 'b24-chat-pinbar__seg', 'aria-hidden': 'true' });
+      const shown = Math.min(pinList.length, 6);
+      const from = pinList.length <= shown ? 0 : Math.max(0, Math.min(pinIndex - Math.floor(shown / 2), pinList.length - shown));
+      for (let i = from; i < from + shown; i++) seg.append(h('i', { class: i === pinIndex ? 'is-on' : '', ...(i === pinIndex && pinList[i].color ? { style: `background:${pinList[i].color}` } : {}) }));
+      body.append(seg);
+    }
+    body.append(
       html(icon('pin', { size: 16 })),
-      h('span', { class: 'b24-chat-pinbar__text' }, h('span', { class: 'b24-chat-pinbar__title' }, p.author ? `${t('Закреплённое сообщение')} · ${p.author}` : t('Закреплённое сообщение')), h('span', { class: 'b24-chat-pinbar__msg' }, txt)));
+      h('span', { class: 'b24-chat-pinbar__text' }, h('span', { class: 'b24-chat-pinbar__title' }, p.author ? `${head} · ${p.author}` : head), h('span', { class: 'b24-chat-pinbar__msg' }, txt)));
+    if (p.color) (body.querySelector('svg') as SVGElement | null)?.style.setProperty('color', p.color);
     body.addEventListener('click', () => {
-      if (handle.scrollTo(p.id)) return;
-      if (options.onPinnedClick) options.onPinnedClick(p.id);
-      else if (options.onReplyClick) options.onReplyClick(p.id, messages.find((x) => x.id === p.id) ?? ({ id: p.id, dir: 'in', time: new Date() } as ChatMessage));
-      else if (options.onLoadAround) void handle.jumpTo(p.id);
+      if (pinMulti) {
+        // список: onPinnedClick(id) — всегда, прокрутка — если сообщение уже в ленте; потом бар переходит к следующему закрепу
+        handle.scrollTo(p.id);
+        options.onPinnedClick?.(p.id);
+        if (pinList.length > 1) { pinIndex = (pinIndex + 1) % pinList.length; paintPin(); }
+        return;
+      }
+      goPin(p);
     });
     pinBar.append(body);
+    if (pinMulti && options.onPinnedList) {
+      const lb = h('button', { type: 'button', class: 'b24-chat-pinbar__x b24-chat-pinbar__list', 'aria-label': t('Список закрепов'), title: t('Список закрепов') }, html(icon('list', { size: 16 })));
+      lb.addEventListener('click', () => options.onPinnedList!());
+      pinBar.append(lb);
+    }
     if ((p.canUnpin ?? options.canUnpin) && options.onUnpin) {
       const x = h('button', { type: 'button', class: 'b24-chat-pinbar__x', 'aria-label': t('Открепить'), title: t('Открепить') }, html(icon('close', { size: 14 })));
-      x.addEventListener('click', () => options.onUnpin!());
+      x.addEventListener('click', () => options.onUnpin!(p.id));
       pinBar.append(x);
+    }
+  };
+  /** значки 📌 в пузырях закреплённых сообщений, уже отрисованных в ленте */
+  const markPins = () => {
+    list.querySelectorAll('.b24-chat-msg__pin').forEach((e) => e.remove());
+    for (const p of pinList) {
+      const meta = list.querySelector<HTMLElement>(`.b24-chat-msg[data-id="${CSS.escape(p.id)}"] .b24-chat-msg__meta`);
+      if (meta && !meta.querySelector('.b24-chat-msg__pin')) meta.prepend(pinBadge(p));
     }
   };
 
@@ -1371,7 +1424,15 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     },
     getSelected: selectedMsgs,
     isSelecting: () => selecting,
-    setPinned(p) { pinned = p ? { ...p } : null; paintPin(); },
+    setPinned(p) {
+      const prevId = pinList[pinIndex]?.id;
+      pinMulti = Array.isArray(p);
+      pinList = p ? (Array.isArray(p) ? p : [p]).map((x) => ({ ...x })) : [];
+      const keep = pinList.findIndex((x) => x.id === prevId);
+      pinIndex = keep >= 0 ? keep : 0;
+      paintPin();
+      markPins();
+    },
     scrollToBottom(smooth = false) {
       stick = true;
       programmatic = true;
@@ -1487,6 +1548,10 @@ export interface ChatComposerOptions {
   onTemplateCreate?: (collectionId?: string) => void;
   /** «Переименовать» у коллекции */
   onCollectionRename?: (id: string) => void;
+  /** «Удалить коллекцию» у коллекции в окне «Все шаблоны» (подтверждение — ваше; шаблоны остаются, уходят в другие коллекции или «Без коллекции») */
+  onCollectionDelete?: (id: string) => void;
+  /** «Новая коллекция» внизу окна «Все шаблоны» (имя спросите сами, потом setTemplates) */
+  onCollectionCreate?: () => void;
   /** отправка по Enter (по умолчанию да; Shift+Enter — новая строка). false — по Ctrl/⌘+Enter */
   enterToSend?: boolean;
   disabled?: boolean;
@@ -2153,6 +2218,8 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       onEdit: options.onTemplateEdit,
       onCreate: options.onTemplateCreate,
       onRenameCollection: options.onCollectionRename,
+      onDeleteCollection: options.onCollectionDelete,
+      onCreateCollection: options.onCollectionCreate,
       onClose: () => { library = null; },
     });
   };

@@ -25,7 +25,7 @@ test.describe('шаблоны ответов коллекциями', () => {
     await expect(lib).toContainText('Все шаблоны');
     await expect(lib.locator('.b24-tpl-lib__sec')).toHaveCount(4);
     await expect(lib.locator('.b24-tpl-lib__sec').last()).toContainText('Без коллекции');
-    await expect(lib.getByRole('button', { name: 'Удалить' })).toHaveCount(0);
+    await expect(lib.getByRole('button', { name: 'Удалить', exact: true })).toHaveCount(0);
     // шаблон в двух коллекциях виден в обеих
     await expect(lib.locator('.b24-tpl-lib__row', { hasText: 'Время доставки' })).toHaveCount(2);
     // сворачивание
@@ -52,7 +52,7 @@ test.describe('шаблоны ответов коллекциями', () => {
     const lib = page.locator('.b24-tpl-lib-modal');
     await lib.locator('.b24-tpl-lib__row', { hasText: 'Спасибо' }).getByRole('button', { name: /Изменить/ }).click();
     const form = page.locator('.b24-tpl-form');
-    await expect(form.locator('input[type=text]')).toHaveValue('Спасибо');
+    await expect(form.getByLabel('Название', { exact: true })).toHaveValue('Спасибо');
     await form.getByLabel('Доставка').check();
     await form.getByLabel('Оплата').check();
     await page.locator('.b24-modal', { has: page.locator('.b24-tpl-form') }).getByRole('button', { name: 'Сохранить' }).click();
@@ -83,5 +83,30 @@ test.describe('шаблоны ответов коллекциями', () => {
     expect(sc.s).toBeGreaterThan(sc.c);
     await pop.locator('input[type=search]').fill('Шаблон 29');
     await expect(pop.locator('.b24-tpl-pop__item')).toHaveCount(1);
+  });
+
+  test('новая и удаляемая коллекция; «+ новая» в мультивыборе формы', async ({ page }) => {
+    await open(page, '/chat.html?tpl');
+    await page.locator('#chat-composer .b24-chat-composer__reply--folders').click();
+    const lib = page.locator('.b24-tpl-lib-modal');
+    // «Новая коллекция» внизу окна
+    await lib.getByRole('button', { name: 'Новая коллекция' }).click();
+    await page.locator('.b24-modal', { has: page.locator('input') }).last().locator('input').fill('Возвраты');
+    await page.locator('.b24-modal').last().locator('.b24-btn--primary').click();
+    await expect(lib.locator('.b24-tpl-lib__sec[data-collection^="c"]', { hasText: 'Возвраты' })).toHaveCount(1);
+    // удалить коллекцию: шаблоны остаются
+    await lib.locator('.b24-tpl-lib__sec[data-collection="pay"] [data-act="delete"]').click();
+    await page.locator('.b24-modal').last().getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(lib.locator('.b24-tpl-lib__sec[data-collection="pay"]')).toHaveCount(0);
+    await expect(lib.locator('.b24-tpl-lib__row', { hasText: 'Ссылка на оплату' })).toHaveCount(1);
+    await expect(lib.locator('.b24-tpl-lib__sec').last()).toContainText('Без коллекции');
+    // из формы: «+ новая» сразу отмечается
+    await lib.locator('.b24-tpl-lib__row', { hasText: 'Спасибо' }).getByRole('button', { name: /Изменить/ }).click();
+    const form = page.locator('.b24-tpl-form');
+    await form.locator('.b24-tpl-form__newcoll input').fill('Благодарности');
+    await form.locator('[data-act="add-collection"]').click();
+    await expect(form.getByLabel('Благодарности')).toBeChecked();
+    await page.locator('.b24-modal', { has: form }).getByRole('button', { name: 'Сохранить' }).click();
+    await expect(lib.locator('.b24-tpl-lib__sec', { hasText: 'Благодарности' }).locator('.b24-tpl-lib__row', { hasText: 'Спасибо' })).toHaveCount(1);
   });
 });

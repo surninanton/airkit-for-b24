@@ -169,6 +169,11 @@
       r();
     }, 500)),
     reactionsHint: 'Нажмите, чтобы поставить или убрать свою',
+    // закрепы списком (?aside): полоса «N из M», список в панели, ✕ открепить
+    canUnpin: true,
+    onUnpin: (id) => { pins = pins.filter((p) => p.id !== id); syncPins(); },
+    onPinnedList: () => { document.getElementById('chat').classList.contains('is-aside-collapsed') && document.querySelector('[data-b24-chat-aside]').click(); window.__asidePanel?.setTab('pinned'); },
+    onPinnedClick: (id) => B24UI.toast(`К закрепу ${id}`),
     onPhotoClick: (a) => B24UI.openLightbox([{ src: a.url, caption: a.name ?? '', alt: a.name ?? '' }], 0, { label: 'Просмотр изображения', prevLabel: 'Предыдущее', nextLabel: 'Следующее' }),
     // опрос: цифры считает «сервер» — здесь прямо в демо
     onPollVote: (id, idx) => {
@@ -203,18 +208,26 @@
       ],
     };
     const push = () => window.__composer.setTemplates({ collections: state.collections.map((c) => ({ ...c })), templates: state.templates.map((x) => ({ ...x })) });
+    const onCollectionCreate = async (name) => { const c = { id: `c${Date.now()}`, name }; state.collections.push(c); push(); return c; };
     return {
       templates: { collections: state.collections, templates: state.templates },
+      onCollectionCreate: async () => { const name = await B24UI.prompt({ title: 'Новая коллекция', label: 'Название' }); if (name) await onCollectionCreate(name); },
+      onCollectionDelete: async (id) => {
+        if (!(await B24UI.confirm('Удалить коллекцию? Шаблоны останутся.', { okText: 'Удалить', danger: true }))) return;
+        state.collections = state.collections.filter((c) => c.id !== id);
+        state.templates.forEach((x) => { x.collections = (x.collections ?? []).filter((c) => c !== id); });
+        push();
+      },
       onCollectionStar: (id, on) => { state.collections.find((c) => c.id === id).starred = on; push(); },
       onTemplateEdit: async (id) => {
         const tpl = state.templates.find((x) => x.id === id);
-        const r = await B24UI.templateForm({ template: tpl, collections: state.collections });
+        const r = await B24UI.templateForm({ template: tpl, collections: state.collections, onCollectionCreate });
         if (!r) return;
         if (r.remove) state.templates = state.templates.filter((x) => x.id !== id); else Object.assign(tpl, r);
         push();
       },
       onTemplateCreate: async (cid) => {
-        const r = await B24UI.templateForm({ collections: state.collections, defaultCollections: cid ? [cid] : [] });
+        const r = await B24UI.templateForm({ collections: state.collections, defaultCollections: cid ? [cid] : [], onCollectionCreate });
         if (r && !r.remove) { state.templates.push({ id: `t${Date.now()}`, ...r }); push(); }
       },
       onCollectionRename: async (id) => {
@@ -274,6 +287,11 @@
     }),
   });
   const aside = document.getElementById('chat-aside');
+  let pins = [
+    { id: 'm2', author: 'Мария Образцова', text: 'Хочу заказать две пиццы на вечер', color: '#e5484d', colorName: 'Красный', scope: 'all', canUnpin: true, date: new Date(Date.now() - 3 * 86400000) },
+    { id: 'm3', author: 'Игорь Сафонов', text: 'Адрес проверил, это новостройка — звоните за 10 минут', color: '#f5a524', colorName: 'Жёлтый', scope: 'me', canUnpin: true, date: new Date(Date.now() - 2 * 86400000) },
+    { id: 'm5', author: 'Оператор Елена', text: 'Скидка 10% постоянному клиенту', color: '#e5484d', colorName: 'Красный', scope: 'all', canUnpin: false, date: new Date(Date.now() - 86400000) },
+  ];
   // содержимое панели вкладками (?aside): «Участники» — карточка, остальное подгружается порциями
   const membersBox = document.createElement('div');
   const asidePanel = new URLSearchParams(location.search).has('aside') ? B24UI.createChatAside(aside, {
@@ -291,8 +309,13 @@
       resolve({ items, next: page < 2 ? page + 1 : null });
     }, 120)),
     onOpen: (tab, item) => B24UI.toast(`К сообщению ${item.id} (${tab})`),
+    pinned: pins,
+    onUnpin: (item) => { pins = pins.filter((p) => p.id !== item.id); feed.setPinned(pins.length ? pins : null); },
   }) : null;
   window.__asidePanel = asidePanel;
+  function syncPins() { feed.setPinned(pins.length ? pins : null); asidePanel?.setPinned(pins); }
+  if (asidePanel) syncPins();
+  window.__pins = { get: () => pins, set: (v) => { pins = v; syncPins(); } };
   const open = (id) => {
     active = id;
     const d = dialogs.find((x) => x.id === id);
