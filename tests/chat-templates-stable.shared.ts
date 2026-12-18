@@ -48,6 +48,11 @@ export function defineStable(mode: string, classic: boolean) {
 
     test('вкладка с 5 шаблонами, пустая вкладка, пустой поиск — одинаковые рамки', async ({ page }) => {
       page.setViewportSize({ width: 1280, height: 800 });
+      if (classic) {
+        // классические полосы зависят от системы (macOS прячет их при тачпаде): без них проверка про резерв места бессмысленна
+        const probe = await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'width:50px;height:50px;overflow:scroll;position:fixed;left:-99px'; document.body.append(d); const w = d.offsetWidth - d.clientWidth; d.remove(); return w; });
+        test.skip(probe === 0, 'в этой системе браузер рисует оверлейные полосы');
+      }
       const lib = await openLib(page);
       const tab = (id: string) => lib.locator(`.b24-tpl-lib__tab[data-collection="${id}"] [role=tab]`);
       await tab('fast').click();
