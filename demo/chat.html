@@ -368,6 +368,24 @@
     if (asidePanel) membersBox.replaceChildren(card); else { aside.innerHTML = ''; aside.append(card); }
   };
   open('d1');
+  // колонка треда на месте правой панели (?thread)
+  if (new URLSearchParams(location.search).has('thread')) {
+    const t0 = new Date(Date.now() - 3600e3);
+    aside.replaceChildren();
+    window.__thread = B24UI.createChatThread(aside, {
+      where: 'в «Новости»',
+      muted: false,
+      root: { id: 'root', dir: 'in', author: 'Мария Образцова', time: t0, text: 'Акция на ролл «Филадельфия» до пятницы: два по цене одного. Просьба предупредить клиентов в диалогах.' },
+      feed: { messages: [
+        { id: 'r1', dir: 'in', author: 'Иван Примеров', time: new Date(t0.getTime() + 600e3), text: 'Принял, сообщу в чатах.' },
+        { id: 'r2', dir: 'out', author: 'Вы', time: new Date(t0.getTime() + 1200e3), text: 'Тоже предупредила клиентов.', status: 'read' },
+      ] },
+      composer: { placeholder: 'Ответить в треде', onSend: (text) => { window.__thread.feed.append([{ id: `r${Date.now()}`, dir: 'out', author: 'Вы', time: new Date(), text, status: 'sent' }]); return true; } },
+      onClose: () => { window.__threadCalls = [...(window.__threadCalls || []), 'close']; },
+      onMuteToggle: (m) => { window.__threadCalls = [...(window.__threadCalls || []), `mute:${m}`]; window.__thread.setMuted(m); },
+      onLeave: () => { window.__threadCalls = [...(window.__threadCalls || []), 'leave']; },
+    });
+  }
   document.getElementById('chat-close').addEventListener('click', () => {
     feeds[active] = [...(feeds[active] ?? []), { id: `s${msgId++}`, dir: 'system', time: new Date(), text: 'Диалог закрыт оператором Елена' }];
     feed.setMessages(feeds[active]);

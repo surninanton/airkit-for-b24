@@ -833,3 +833,28 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
   .b24-chat.is-aside-open .b24-chat-resize--aside { display: block; z-index: 4; }
 }
 @media (max-width: 768px) { .b24-chat-resize { display: none !important; } }
+
+/* колонка треда: на месте правой панели */
+.b24-chat__aside.has-thread { padding: 0; overflow: hidden; }
+.b24-chat__aside.has-thread > .b24-chat-thread-col { flex: 1 1 0; }
+.b24-chat-thread-col { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--b24-bg-surface); }
+.b24-chat-thread-col__head { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 6px 8px 6px 14px; box-sizing: border-box; border-bottom: 1px solid var(--b24-divider); }
+.b24-chat-thread-col__titles { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.b24-chat-thread-col__title { font-weight: var(--b24-font-weight-semibold); }
+.b24-chat-thread-col__where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-chat-thread-col__where[hidden] { display: none; }
+.b24-chat-thread-col__bell.is-muted { color: var(--b24-text-subtle); }
+.b24-chat-thread-col__back { display: none; margin-left: -6px; }
+.b24-chat-thread-col__root { flex: 0 0 auto; max-height: 38%; overflow-y: auto; background: var(--b24-chat-feed-bg, var(--b24-bg-surface-2)); }
+.b24-chat-thread-col__root .b24-chat-feed { flex: none; overflow: visible; padding: 10px 12px; }
+.b24-chat-thread-col__divider { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-medium); color: var(--b24-color-primary); background: var(--b24-bg-surface); }
+.b24-chat-thread-col__divider::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--b24-divider); }
+.b24-chat-thread-col__divider.is-empty { color: var(--b24-text-subtle); }
+.b24-chat-thread-col__feed { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: var(--b24-chat-feed-bg, var(--b24-bg-surface-2)); }
+.b24-chat-thread-col__composer { flex: 0 0 auto; display: flex; flex-direction: column; }
+.b24-chat-thread-col__composer[hidden] { display: none; }
+@media (max-width: 1100px) {
+  .b24-chat__aside.has-thread { width: 100%; }
+  .b24-chat-thread-col__back { display: inline-flex; }
+  .b24-chat-thread-col__close { display: none; }
+}

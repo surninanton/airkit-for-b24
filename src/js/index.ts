@@ -26,6 +26,7 @@ export { createEntityEditor, formatMoney, type EntityEditorOptions, type EntityE
 export { initComposer, initTimelinePin, setTimelinePinned, autoResize, formatTimelineTime, type ComposerHandle } from './timeline';
 export { initTopnavMore } from './topnav-more';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from './chat-templates';
+export { createChatThread, type ChatThreadOptions, type ChatThreadHandle } from './chat-thread';
 export { createChatAside, type ChatAsideOptions, type ChatAsideHandle, type ChatAsideTab, type ChatAsideTabId, type ChatAsideItem, type ChatAsideMediaItem, type ChatAsideFileItem, type ChatAsideLinkItem, type ChatAsideVoiceItem, type ChatAsidePinnedItem } from './chat-aside';
 export { pinDialog, type PinDialogOptions, type PinDialogResult, type PinColor } from './pin-dialog';
 export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandle, type ChatReactionFilter } from './chat-search';
