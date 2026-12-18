@@ -719,3 +719,7 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-search__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
 .b24-chat-search__count { font-size: var(--b24-font-size-xs); font-variant-numeric: tabular-nums; }
 .b24-chat-search__state { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; font-size: var(--b24-font-size-sm); color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 10%, transparent); border-radius: var(--b24-radius-sm); }
+
+/* «Избранное»: значок-закладка вместо аватара */
+.b24-chat-list__saved { display: grid; place-items: center; color: #fff; background: var(--b24-color-primary); }
+.b24-chat-list__saved svg { display: block; }

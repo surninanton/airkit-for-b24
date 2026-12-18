@@ -125,6 +125,8 @@ export interface ChatListItem {
   typing?: boolean | string;
   /** черновик в поле ответа: в превью «Черновик: текст» (красная метка) вместо последнего сообщения; набор «печатает…» важнее */
   draft?: string;
+  /** «Избранное» (чат с собой, как Saved Messages): вместо аватара значок-закладка, строка всегда первой в списке, перед закреплёнными */
+  saved?: boolean;
   /** закреплён: значок-булавка у времени; порядок («закреплённые первыми») задаёте вы в items, после последнего закреплённого — тонкий разделитель */
   pinned?: boolean;
   /**
@@ -209,9 +211,11 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   const rows = new Map<string, HTMLElement>();
 
   const fill = (row: HTMLElement, it: ChatListItem) => {
-    row.className = `b24-chat-list__item${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
+    row.className = `b24-chat-list__item${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
     row.setAttribute('aria-selected', String(it.id === active));
-    const av = html(avatarHtml(it.name, it.avatar, 'lg', { status: it.status })).firstElementChild!;
+    const av = it.saved
+      ? h('span', { class: 'b24-avatar b24-avatar--lg b24-chat-list__saved', 'aria-hidden': 'true' }, html(icon('bookmark', { size: 22 })))
+      : html(avatarHtml(it.name, it.avatar, 'lg', { status: it.status })).firstElementChild!;
     const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name' }, it.name), it.time != null ? h('span', { class: 'b24-chat-list__time' }, formatChatListTime(it.time)) : '', it.pinned ? h('span', { class: 'b24-chat-list__pin', title: t('Закреплён') }, html(icon('pin', { size: 12 }))) : '');
     const preview = it.typing
       ? h('span', { class: 'b24-chat-list__preview b24-chat-list__typing' }, typeof it.typing === 'string' ? it.typing : t('печатает…'))
@@ -233,9 +237,11 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   };
 
   // тонкий разделитель после последнего закреплённого (если за ним идёт незакреплённый из той же группы)
+  const ordered = () => (items.some((x) => x.saved) ? [...items.filter((x) => x.saved), ...items.filter((x) => !x.saved)] : items);
   const markPins = () => {
-    items.forEach((it, i) => {
-      const next = items[i + 1];
+    const seq = ordered();
+    seq.forEach((it, i) => {
+      const next = seq[i + 1];
       rows.get(it.id)?.classList.toggle('is-pin-last', !!it.pinned && !!next && !next.pinned && next.group === it.group);
     });
   };
@@ -247,7 +253,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     }
     const out: HTMLElement[] = [];
     let group: string | undefined;
-    for (const it of items) {
+    for (const it of ordered()) {
       if (it.group && it.group !== group) out.push(h('div', { class: 'b24-chat-list__group', role: 'presentation' }, it.group));
       group = it.group;
       const row = h('button', { type: 'button', role: 'option', 'data-id': it.id, tabindex: '-1' });
@@ -496,6 +502,8 @@ export interface ChatFeedOptions {
   onQuote?: (message: ChatMessage, selectedText: string) => void;
   /** «Переслать» в меню сообщения; без обработчика пункта нет */
   onForward?: (message: ChatMessage) => void;
+  /** пункт «В избранное» в меню сообщения (и в строке действий): сохранить сообщение в чат с собой */
+  onSaveToFavorites?: (messageId: string, message: ChatMessage) => void;
   /** клик по упоминанию @[Имя](user:ID) в тексте (при formatting) */
   onMentionClick?: (id: string, message: ChatMessage) => void;
   /**
@@ -1008,6 +1016,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     const list: Array<ChatMessageAction | { separator: true }> = [];
     if (options.onReply) list.push({ id: 'reply', label: t('Ответить'), icon: 'reply', onClick: options.onReply });
     if (options.onForward) list.push({ id: 'forward', label: t('Переслать'), icon: 'forward', onClick: options.onForward });
+    if (options.onSaveToFavorites) list.push({ id: 'favorite', label: t('В избранное'), icon: 'bookmark', onClick: (x) => options.onSaveToFavorites!(x.id, x) });
     // выделена часть текста — копируется она, иначе весь текст (при formatting — без маркеров разметки)
     if (m.text && options.copy !== false) list.push({ id: 'copy', label: t('Копировать'), icon: 'copy', onClick: (x) => { const sel = selectedIn(x.id) || (selSnap?.id === x.id ? selSnap.text : ''); selSnap = null; void copyText(sel || (options.formatting ? toPlain(x.text ?? '') : x.text ?? '')); } });
     if (options.onEdit && (m.dir === 'out' || (m.dir === 'note' && m.mine !== false)) && m.editable !== false && m.text && m.status !== 'failed' && m.status !== 'sending') list.push({ id: 'edit', label: t('Изменить'), icon: 'edit', onClick: options.onEdit });

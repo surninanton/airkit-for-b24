@@ -107,6 +107,7 @@
     { id: 'd5', name: 'Олег Вымыслов', channel: 'VK', time: day(3, 12, 5), preview: 'Можно изменить адрес?', unread: 2 },
     { id: 'd6', name: 'Светлана Примерная', channel: 'MAX', time: day(9, 10, 0), preview: 'Диалог закрыт', muted: true },
     { id: 'd7', name: 'Кирилл Демонстров', channel: { label: 'Сайт' }, time: day(40, 15, 30), preview: 'Добрый день, вы работаете в праздники?', previewOut: false },
+    ...(new URLSearchParams(location.search).has('saved') ? [{ id: 'fav', name: 'Избранное', saved: true, preview: 'Заметки и сообщения для себя', time: ago(60) }] : []),
   ];
   let msgId = 100;
   const older = (n) => Array.from({ length: n }, (_, i) => ({ id: `o${msgId++}`, dir: i % 2 ? 'out' : 'in', author: i % 2 ? 'Оператор Елена' : undefined, time: day(2, 12, i * 3), text: i % 2 ? 'Уточните, пожалуйста, номер заказа.' : `Раннее сообщение №${i + 1}`, status: i % 2 ? 'read' : undefined }));
@@ -173,6 +174,7 @@
       r();
     }, 500)),
     reactionsHint: 'Нажмите, чтобы поставить или убрать свою',
+    ...(new URLSearchParams(location.search).has('saved') ? { onSaveToFavorites: (id) => { B24UI.toast(`В избранное: ${id}`); } } : {}),
     // закрепы списком (?aside): полоса «N из M», список в панели, ✕ открепить
     canUnpin: true,
     onUnpin: (id) => { pins = pins.filter((p) => p.id !== id); syncPins(); },
@@ -332,7 +334,7 @@
     list.update(id, { unread: 0 });
     document.getElementById('chat-avatar').innerHTML = B24UI.avatarHtml(d.name, undefined, 'md', { status: d.status });
     document.getElementById('chat-name').textContent = d.name;
-    const ch = typeof d.channel === 'string' ? d.channel : d.channel.label;
+    const ch = !d.channel ? '' : typeof d.channel === 'string' ? d.channel : d.channel.label;
     document.getElementById('chat-meta').textContent = `${ch} · ${d.status === 'online' ? 'в сети' : 'был(а) недавно'}`;
     loaded = 0;
     feed.setMessages(feeds[id] ?? (feeds[id] = sample(d)));
@@ -360,7 +362,7 @@
   });
   // правая панель и окна чата
   const bar = B24UI.createMessengerBar({
-    items: dialogs.map((d) => ({ id: d.id, name: d.name, counter: d.unread, status: d.status, channel: typeof d.channel === 'string' ? d.channel : d.channel.label })),
+    items: dialogs.map((d) => ({ id: d.id, name: d.name, counter: d.unread, status: d.status, channel: !d.channel ? undefined : typeof d.channel === 'string' ? d.channel : d.channel.label })),
     onAll: () => document.getElementById('chat').scrollIntoView({ behavior: 'smooth' }),
     allCounter: 5,
     onSelect: (id) => openDock(id),
@@ -371,7 +373,7 @@
     bar.update(id, { counter: 0 });
     return B24UI.openChatDock({
       headExtra: B24UI.html('<button type="button" class="b24-btn b24-btn--plain b24-btn--sm" id="dock-invite">' + B24UI.icon('userPlus', { size: 16 }) + '<span>Пригласить</span></button>').firstElementChild,
-      id, name: d.name, status: d.status, meta: typeof d.channel === 'string' ? d.channel : d.channel.label,
+      id, name: d.name, status: d.status, meta: !d.channel ? undefined : typeof d.channel === 'string' ? d.channel : d.channel.label,
       onExpand: () => { list.setActive(id); open(id); document.getElementById('chat').scrollIntoView({ behavior: 'smooth' }); },
       onClose: () => bar.setActive(null),
       feed: { messages: feeds[id] ?? (feeds[id] = sample(d)) },
