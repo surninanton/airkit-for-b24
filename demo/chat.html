@@ -29,6 +29,10 @@
       <aside class="b24-chat__aside" id="chat-aside"></aside>
     </div>
     <div class="b24-card">
+      <div class="b24-card__header"><h2 class="b24-card__title">Поиск в диалоге с фильтром по реакциям</h2><span class="b24-card__subtitle">&nbsp;createChatSearchBar · фишки реакций, «Фильтр: 😂» и «Сбросить»</span></div>
+      <div class="b24-card__body"><div id="dlg-search" style="max-width:420px"></div><div class="b24-text-sm b24-text-secondary" id="dlg-search-log" style="margin-top:8px"></div></div>
+    </div>
+    <div class="b24-card">
       <div class="b24-card__header"><h2 class="b24-card__title">Панель мессенджера и окно чата</h2><span class="b24-card__subtitle">&nbsp;как в кассе: окно с покупателем рядом с чеком</span></div>
       <div class="b24-card__body b24-row" style="flex-wrap:wrap">
         <button type="button" class="b24-btn b24-btn--primary" id="dock-open">Открыть окно чата</button>
@@ -313,6 +317,12 @@
     onUnpin: (item) => { pins = pins.filter((p) => p.id !== item.id); feed.setPinned(pins.length ? pins : null); },
   }) : null;
   window.__asidePanel = asidePanel;
+  const searchLog = document.getElementById('dlg-search-log');
+  window.__search = B24UI.createChatSearchBar(document.getElementById('dlg-search'), {
+    reactions: [{ emoji: '👍', count: 5 }, { emoji: '❤️', count: 3 }, { emoji: '😂', count: 2 }],
+    onSearch: (q) => { searchLog.textContent = `Поиск: «${q}»`; },
+    onReactionFilter: (e) => { searchLog.textContent = e ? `Фильтр по реакции ${e}` : 'Фильтр снят'; },
+  });
   function syncPins() { feed.setPinned(pins.length ? pins : null); asidePanel?.setPinned(pins); }
   if (asidePanel) syncPins();
   window.__pins = { get: () => pins, set: (v) => { pins = v; syncPins(); } };

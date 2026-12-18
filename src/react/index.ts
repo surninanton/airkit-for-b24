@@ -60,6 +60,7 @@ export { openEmojiPicker, searchEmoji, getRecentEmoji, type EmojiPickerOptions }
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from '../js/chat-templates';
 export { createChatAside, type ChatAsideOptions, type ChatAsideHandle, type ChatAsideTab, type ChatAsideTabId, type ChatAsideItem, type ChatAsideMediaItem, type ChatAsideFileItem, type ChatAsideLinkItem, type ChatAsideVoiceItem, type ChatAsidePinnedItem } from '../js/chat-aside';
 export { pinDialog, type PinDialogOptions, type PinDialogResult, type PinColor } from '../js/pin-dialog';
+export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandle, type ChatReactionFilter } from '../js/chat-search';
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from '../js/poll-dialog';
 export { pickUser, pickMembers, matchMember, type Member, type PickUserOptions, type PickGroup, type PickGroupItem, type PickTitleField, type PickMembersResult } from '../js/members';
 export type { MessengerBarItem, MessengerBarAction } from '../js/messenger';
