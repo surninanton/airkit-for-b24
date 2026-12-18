@@ -55,6 +55,27 @@ test.describe('ширина колонок чата', () => {
     expect(await gap()).toBe(420);
   });
 
+  test('без id каркаса ширина тоже запоминается (ключ по пути страницы)', async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await open(page, '/chat.html');
+    const key = await page.evaluate(() => {
+      const B = (window as any).B24UI;
+      const el = document.createElement('div'); el.className = 'b24-chat';
+      el.innerHTML = '<div class="b24-chat__list"></div><div class="b24-chat__main"></div><div class="b24-chat__aside"></div>';
+      document.body.append(el); B.initChatLayout(el);
+      el.querySelector<HTMLElement>('.b24-chat-resize--aside')!.focus();
+      el.querySelector<HTMLElement>('.b24-chat-resize--aside')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      return `b24-chat-size:${location.pathname}`;
+    });
+    expect(await page.evaluate((k) => localStorage.getItem(k), key)).toContain('"aside"');
+  });
+
+  test('кнопка правой панели в шапке выглядит как соседние кнопки', async ({ page }) => {
+    await open(page, '/chat.html');
+    const look = (sel: string) => page.locator(sel).evaluate((e) => { const c = getComputedStyle(e); return [c.backgroundColor, c.borderTopColor, c.borderTopWidth, c.height, c.borderRadius]; });
+    expect(await look('#chat [data-b24-chat-aside]')).toEqual(await look('#chat-close'));
+  });
+
   test('панель свёрнута — границы нет; resizable: false — границ нет вовсе', async ({ page }) => {
     await open(page, '/chat.html?aside');
     await page.locator('[data-b24-chat-aside]').click();

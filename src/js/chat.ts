@@ -2692,7 +2692,7 @@ export interface ChatLayoutOptions {
   /** начальная ширина списка и панели, px (например, сохранённая приложением) */
   listWidth?: number;
   asideWidth?: number;
-  /** ключ localStorage, где кит запоминает ширины у пользователя (у `[data-b24-chat]` — `data-b24-chat-resize-key`, иначе id каркаса); '' — не запоминать */
+  /** ключ localStorage, где кит запоминает ширины у пользователя (у `[data-b24-chat]` — `data-b24-chat-resize-key`, иначе id каркаса, а без id — путь страницы); '' — не запоминать */
   storageKey?: string;
   /** ширина изменена (после отпускания границы или клавиш ←/→; двойной клик — сброс, значение — null) */
   onResize?: (sizes: { list: number | null; aside: number | null }) => void;
@@ -2730,7 +2730,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
   /* границы колонок: тянуть мышью или пальцем, ←/→ с клавиатуры, двойной клик — вернуть по умолчанию */
   const resizeCleanups: Array<() => void> = [];
   if (layoutOptions.resizable !== false) {
-    const key = layoutOptions.storageKey ?? el.dataset.b24ChatResizeKey ?? (el.id ? `b24-chat-size:${el.id}` : '');
+    const key = layoutOptions.storageKey ?? el.dataset.b24ChatResizeKey ?? `b24-chat-size:${el.id || location.pathname}`;
     const sizes: { list: number | null; aside: number | null } = { list: null, aside: null };
     const apply = (which: 'list' | 'aside') => { const v = sizes[which]; if (v == null) el.style.removeProperty(`--b24-chat-${which}-width`); else el.style.setProperty(`--b24-chat-${which}-width`, `${v}px`); };
     const emit = () => {
