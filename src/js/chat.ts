@@ -22,7 +22,8 @@ import { showFloat } from './float';
 import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
 import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
-import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
+import { contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
+import { pickSendTime } from './send-time';
 import { plural } from './controls';
 
 export type ChatDate = Date | string | number;
@@ -1681,6 +1682,10 @@ export interface ChatSendContext {
   reply?: ChatReplyDraft;
   /** id упомянутых (опция mentions): в text они уже заменены маркерами @[Имя Фамилия](user:ID) */
   mentions?: string[];
+  /** отправить без звука (меню «Отправить» → sendMenu.silent или «Запланировать…» с галочкой) */
+  silent?: boolean;
+  /** отложенная отправка: время, unix ms (sendMenu.schedule); сообщение нужно поставить в очередь на сервере, а не в ленту */
+  scheduleAt?: number;
 }
 export interface ChatMentionCandidate { id: string; name: string; avatar?: string; caption?: string }
 export interface ChatMentionsOptions {
@@ -1747,6 +1752,10 @@ export interface ChatComposerOptions {
   /** отправка по Enter (по умолчанию да; Shift+Enter — новая строка). false — по Ctrl/⌘+Enter */
   enterToSend?: boolean;
   disabled?: boolean;
+  /** меню у кнопки «Отправить» (правый клик, долгое нажатие и стрелка ▾ рядом): «Отправить без звука» → ctx.silent, «Запланировать…» → окно pickSendTime → ctx.scheduleAt (+ silent). Без опции меню нет */
+  sendMenu?: { silent?: boolean; schedule?: boolean };
+  /** клик по плашке «Запланировано: N» (setScheduled) — откройте список (createChatScheduledList) */
+  onScheduledOpen?: () => void;
   /** причина, почему ответить нельзя («Диалог закрыт») — вместо поля */
   disabledText?: string;
   maxLength?: number;
@@ -1817,6 +1826,8 @@ export interface ChatComposerHandle {
   /** сделать режим недоступным / доступным; reason — подсказка на кнопке */
   setModeDisabled(id: string, disabled: boolean, reason?: string): void;
   setDisabled(disabled: boolean, text?: string): void;
+  /** плашка «Запланировано: N» над полем (клик — onScheduledOpen); 0 — скрыта */
+  setScheduled(count: number): void;
   setQuickReplies(list: ChatQuickReplies): void;
   /** обновить шаблоны и коллекции (открытое окно «Все шаблоны» перерисуется) */
   setTemplates(data: ChatTemplateData): void;
@@ -2075,7 +2086,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     if (storageGet(dKey) != null || mentioned.length) { storageSet(dKey, null); storageSet(`${dKey}:m`, null); options.onDraftChange?.(''); }
   };
 
-  const submit = async () => {
+  const submit = async (extra?: { silent?: boolean; scheduleAt?: number }) => {
     const text = input.value.trim();
     const atts = editId != null ? [] : ready();
     const mm = mentionCfg ? withMentions(text) : { text, ids: [] as string[] };
@@ -2087,7 +2098,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     sendingIds.forEach((id) => { sending.add(id); const rec = files.get(id); if (rec) paintChip(rec); });
     let ok = false;
     try {
-      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}) });
+      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}), ...(extra?.silent ? { silent: true } : {}), ...(extra?.scheduleAt != null ? { scheduleAt: extra.scheduleAt } : {}) });
       ok = r !== false;
       if (ok && editId != null) { handle.cancelEdit(); }
       else if (ok) {
@@ -2123,6 +2134,26 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     if (enter ? !e.shiftKey && !mod : mod) { e.preventDefault(); void submit(); }
   });
   send.addEventListener('click', () => { if (send.classList.contains('is-mic')) void startVoice(); else void submit(); });
+
+  /* меню «Отправить»: без звука / запланировать; плашка «Запланировано: N» */
+  const sm = options.sendMenu && (options.sendMenu.silent || options.sendMenu.schedule) ? options.sendMenu : null;
+  const sendMore = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__sendmore', 'aria-haspopup': 'menu', 'aria-label': t('Варианты отправки'), title: t('Варианты отправки') }, html(icon('chevronDown', { size: 14 }))) as HTMLButtonElement;
+  const canSendMenu = () => !!sm && editId == null && !send.classList.contains('is-mic') && !send.disabled;
+  const sendMenuItems = (): ContextMenuItem[] => [
+    ...(sm?.silent ? [{ label: t('Отправить без звука'), icon: 'bellOff' as const, onClick: () => { void submit({ silent: true }); } }] : []),
+    ...(sm?.schedule ? [{ label: t('Запланировать…'), icon: 'clock' as const, onClick: () => { void pickSendTime().then((r) => { if (r) void submit({ scheduleAt: r.at, ...(r.silent ? { silent: true } : {}) }); }); } }] : []),
+  ];
+  let sendMenuHandle: ContextMenuHandle | null = null;
+  if (sm) {
+    const grp = h('div', { class: 'b24-chat-composer__sendgroup' });
+    send.replaceWith(grp);
+    grp.append(send, sendMore);
+    sendMenuHandle = contextMenu(send, () => (canSendMenu() ? sendMenuItems() : null), { longPress: 600 });
+    sendMore.addEventListener('click', () => { if (!canSendMenu()) return; const r = sendMore.getBoundingClientRect(); openContextMenu(r.right, r.top - 4, sendMenuItems()); });
+  }
+  const schedBar = h('button', { type: 'button', class: 'b24-chat-composer__scheduled', hidden: '' }) as HTMLButtonElement;
+  root.insertBefore(schedBar, atts);
+  schedBar.addEventListener('click', () => options.onScheduledOpen?.());
 
   /* голосовые сообщения: микрофон вместо «Отправить», запись → предпрослушивание → отправка */
   const voiceOn = !!options.voice && !!options.onVoice;
@@ -2545,6 +2576,11 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       input.selectionStart = input.selectionEnd = s + text.length;
       fit();
       input.focus();
+    },
+    setScheduled(count) {
+      const n = Math.max(0, Math.floor(count) || 0);
+      schedBar.hidden = n === 0;
+      schedBar.replaceChildren(html(icon('clock', { size: 14 })), h('span', {}, `${t('Запланировано')}: ${n}`));
     },
     setDisabled(disabled, text) {
       root.classList.toggle('is-disabled', disabled);

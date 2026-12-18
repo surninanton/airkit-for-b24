@@ -258,6 +258,8 @@
       },
     };
   }
+  window.__scheduled = [];
+  window.__sched_calls = [];
   const composer = window.__composer = B24UI.createChatComposer(document.getElementById('chat-composer'), {
     emoji: true,
     onPoll: async () => {
@@ -287,7 +289,28 @@
       }, 250);
     }),
     onTyping: () => { window.__typingCalls = (window.__typingCalls ?? 0) + 1; },
+    // «Отправить без звука» / «Запланировать…» (?schedule)
+    ...(new URLSearchParams(location.search).has('schedule') ? {
+      sendMenu: { silent: true, schedule: true },
+      onScheduledOpen: () => {
+        const box = document.createElement('div');
+        const lst = B24UI.createChatScheduledList(box, {
+          items: window.__scheduled,
+          onDelete: (id) => { window.__scheduled = window.__scheduled.filter((x) => x.id !== id); lst.setItems(window.__scheduled); composer.setScheduled(window.__scheduled.length); },
+          onSendNow: (id) => { window.__sched_calls.push(`now:${id}`); },
+          onEdit: (id) => { window.__sched_calls.push(`edit:${id}`); },
+          onReschedule: async (id) => { const it = window.__scheduled.find((x) => x.id === id); const r = await B24UI.pickSendTime({ title: 'Изменить время', value: it.at, silent: it.silent }); if (r) { it.at = r.at; it.silent = r.silent; lst.setItems(window.__scheduled); } },
+        });
+        B24UI.modal({ title: 'Запланированные', content: box, size: 'sm', buttons: [{ text: 'Закрыть', variant: 'secondary' }] });
+      },
+    } : {}),
     onSend: (text, ctx) => new Promise((resolve) => {
+      if (ctx.scheduleAt) {
+        window.__scheduled.push({ id: `s${msgId++}`, text, at: ctx.scheduleAt, silent: !!ctx.silent, attachments: ctx.attachments.map((a) => ({ name: a.name, kind: a.thumb ? 'photo' : 'file' })) });
+        composer.setScheduled(window.__scheduled.length);
+        return resolve();
+      }
+      if (ctx.silent) window.__sched_calls.push(`silent:${text}`);
       if (ctx.mode === 'edit') {
         feeds[active] = feeds[active].map((m) => (m.id === ctx.editId ? { ...m, text, edited: new Date() } : m));
         feed.setMessages(feeds[active]);

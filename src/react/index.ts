@@ -59,6 +59,8 @@ export { notifySound, desktopNotify, requestNotifyPermission, claimNotify } from
 export { openEmojiPicker, searchEmoji, getRecentEmoji, type EmojiPickerOptions } from '../js/emoji';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from '../js/chat-templates';
 export { createChatReadonlyBar, createChatChannelCatalog, type ChatReadonlyBarOptions, type ChatReadonlyBarHandle, type ChatChannelCatalogItem, type ChatChannelCatalogOptions, type ChatChannelCatalogHandle } from '../js/chat-channel';
+export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type SendTimeResult } from '../js/send-time';
+export { createChatScheduledList, type ChatScheduledItem, type ChatScheduledListOptions, type ChatScheduledListHandle } from '../js/chat-schedule';
 export { createChatThread, type ChatThreadOptions, type ChatThreadHandle } from '../js/chat-thread';
 export { createChatAside, type ChatAsideOptions, type ChatAsideHandle, type ChatAsideTab, type ChatAsideTabId, type ChatAsideItem, type ChatAsideMediaItem, type ChatAsideFileItem, type ChatAsideLinkItem, type ChatAsideVoiceItem, type ChatAsidePinnedItem } from '../js/chat-aside';
 export { pinDialog, type PinDialogOptions, type PinDialogResult, type PinColor } from '../js/pin-dialog';
