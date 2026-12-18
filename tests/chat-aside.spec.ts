@@ -188,4 +188,26 @@ test.describe('закрепы списком', () => {
     const row = await page.evaluate(() => { const c = document.querySelector('.b24-chat-aside__chips')!.getBoundingClientRect(), b = document.querySelector('.b24-chat-aside__sortbtn')!.getBoundingClientRect(); return b.top >= c.top - 1 && b.bottom <= c.bottom + 1; });
     expect(row).toBe(true);
   });
+
+  for (const w of [320, 280]) test(`закрепы: × открепа целиком у правого края при длинной подписи, панель ${w}px`, async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await open(page, '/chat.html?aside');
+    await page.evaluate((px) => document.getElementById('chat')!.style.setProperty('--b24-chat-aside-width', `${px}px`), w);
+    await page.evaluate(() => (window as any).__pins.set([
+      { id: 'm1', text: 'Коротко', author: 'Я', date: new Date(2025, 0, 1), scope: 'me', canUnpin: true, color: '#e5484d' },
+      { id: 'm2', text: 'Очень длинный текст закреплённого сообщения, который занимает две строки и ещё немного третью строку для проверки обрезки многоточием', author: 'Администратор с очень длинным именем сотрудника', date: new Date(2025, 10, 26), scope: 'me', canUnpin: true, color: '#f76b15' },
+    ]));
+    await page.getByRole('tab', { name: 'Закреплённые' }).click();
+    const panel = page.locator('.b24-chat-aside__panel:not([hidden])');
+    const geo = async (id: string) => panel.locator(`.b24-chat-aside__pin[data-id="${id}"]`).evaluate((row) => {
+      const x = row.querySelector('.b24-chat-aside__unpin')!.getBoundingClientRect(), r = row.getBoundingClientRect(), p = row.closest('.b24-chat-aside__panel')!.getBoundingClientRect();
+      return { gap: Math.round((r.right - x.right) * 10) / 10, inside: x.left >= r.left && x.right <= r.right + 0.5 && x.right <= p.right + 0.5, w: Math.round(x.width) };
+    });
+    const a = await geo('m1'), b = await geo('m2');
+    expect(a.inside).toBe(true);
+    expect(b.inside).toBe(true);
+    expect(b.gap).toBe(a.gap);
+    expect(b.w).toBe(a.w);
+    expect(await panel.locator('.b24-chat-aside__pin[data-id="m2"] .b24-chat-aside__meta').evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+  });
 });
