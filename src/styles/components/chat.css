@@ -933,16 +933,11 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chan-cat__btn.is-subscribed { color: var(--b24-text-secondary); }
 .b24-chan-cat__empty { padding: 24px 8px; text-align: center; color: var(--b24-text-subtle); }
 
-/* «Отправить»: стрелка меню и плашка «Запланировано» */
-.b24-chat-composer__sendmore { flex: 0 0 auto; width: 20px; min-width: 20px; height: 36px; margin-left: -4px; padding: 0; color: var(--b24-text-secondary); }
-.b24-chat-composer__send.is-mic + .b24-chat-composer__sendmore, .b24-chat-composer.is-editing .b24-chat-composer__sendmore { display: none; }
-.b24-chat-composer__send:disabled + .b24-chat-composer__sendmore { opacity: 0.4; pointer-events: none; }
+/* плашка «Запланировано» */
 .b24-chat-composer__scheduled { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin: 0 0 4px; padding: 3px 10px 3px 8px; font: inherit; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-medium); color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 8%, transparent); border: 0; border-radius: 12px; cursor: pointer; }
 .b24-chat-composer__scheduled:hover { background: color-mix(in srgb, var(--b24-color-primary) 16%, transparent); }
 .b24-chat-composer__scheduled:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
 .b24-chat-composer__scheduled[hidden] { display: none; }
-.b24-chat-composer__sendgroup { flex: 0 0 auto; display: flex; align-items: flex-end; }
-@container b24-composer (max-width: 330px) { .b24-chat-composer__row > .b24-chat-composer__sendgroup { margin-left: auto; } .b24-chat-composer__sendmore { width: 16px; min-width: 16px; margin-left: -6px; } }
 
 /* окно выбора времени отправки */
 .b24-sendtime { display: flex; flex-direction: column; gap: 12px; }

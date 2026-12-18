@@ -1752,7 +1752,7 @@ export interface ChatComposerOptions {
   /** отправка по Enter (по умолчанию да; Shift+Enter — новая строка). false — по Ctrl/⌘+Enter */
   enterToSend?: boolean;
   disabled?: boolean;
-  /** меню у кнопки «Отправить» (правый клик, долгое нажатие и стрелка ▾ рядом): «Отправить без звука» → ctx.silent, «Запланировать…» → окно pickSendTime → ctx.scheduleAt (+ silent). Без опции меню нет */
+  /** меню у кнопки «Отправить» (правый клик и долгое нажатие): «Отправить без звука» → ctx.silent, «Запланировать…» → окно pickSendTime → ctx.scheduleAt (+ silent). Без опции меню нет */
   sendMenu?: { silent?: boolean; schedule?: boolean };
   /** клик по плашке «Запланировано: N» (setScheduled) — откройте список (createChatScheduledList) */
   onScheduledOpen?: () => void;
@@ -2137,7 +2137,6 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
 
   /* меню «Отправить»: без звука / запланировать; плашка «Запланировано: N» */
   const sm = options.sendMenu && (options.sendMenu.silent || options.sendMenu.schedule) ? options.sendMenu : null;
-  const sendMore = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__sendmore', 'aria-haspopup': 'menu', 'aria-label': t('Варианты отправки'), title: t('Варианты отправки') }, html(icon('chevronDown', { size: 14 }))) as HTMLButtonElement;
   const canSendMenu = () => !!sm && editId == null && !send.classList.contains('is-mic') && !send.disabled;
   const sendMenuItems = (): ContextMenuItem[] => [
     ...(sm?.silent ? [{ label: t('Отправить без звука'), icon: 'bellOff' as const, onClick: () => { void submit({ silent: true }); } }] : []),
@@ -2145,11 +2144,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   ];
   let sendMenuHandle: ContextMenuHandle | null = null;
   if (sm) {
-    const grp = h('div', { class: 'b24-chat-composer__sendgroup' });
-    send.replaceWith(grp);
-    grp.append(send, sendMore);
     sendMenuHandle = contextMenu(send, () => (canSendMenu() ? sendMenuItems() : null), { longPress: 600 });
-    sendMore.addEventListener('click', () => { if (!canSendMenu()) return; const r = sendMore.getBoundingClientRect(); openContextMenu(r.right, r.top - 4, sendMenuItems()); });
   }
   const schedBar = h('button', { type: 'button', class: 'b24-chat-composer__scheduled', hidden: '' }) as HTMLButtonElement;
   root.insertBefore(schedBar, atts);

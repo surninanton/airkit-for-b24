@@ -7,15 +7,19 @@ test.describe('отправка без звука и по расписанию',
   test('без sendMenu меню и стрелки нет', async ({ page }) => {
     await open(page, '/chat.html');
     await expect(page.locator('.b24-chat-composer__sendmore')).toHaveCount(0);
+    await page.locator('.b24-chat-composer__input').fill('x');
+    await page.locator('.b24-chat-composer__send').click({ button: 'right' });
+    await expect(page.locator('.b24-context-menu')).toHaveCount(0);
   });
 
-  test('«Отправить без звука» из стрелки и правого клика; пустое поле — меню нет', async ({ page }) => {
+  test('«Отправить без звука» из правого клика; стрелки ▾ нет; пустое поле — меню нет', async ({ page }) => {
     await open(page, '/chat.html?schedule');
     const input = page.locator('.b24-chat-composer__input');
     await page.locator('.b24-chat-composer__send').click({ button: 'right', force: true });
     await expect(page.locator('.b24-context-menu')).toHaveCount(0);
     await input.fill('тихо');
-    await page.locator('.b24-chat-composer__sendmore').click();
+    await expect(page.locator('.b24-chat-composer__sendmore')).toHaveCount(0);
+    await page.locator('.b24-chat-composer__send').click({ button: 'right' });
     const menu = page.locator('.b24-context-menu');
     await expect(menu.getByRole('menuitem')).toHaveText([/Отправить без звука/, /Запланировать…/]);
     await menu.getByRole('menuitem', { name: 'Отправить без звука' }).click();
@@ -30,7 +34,7 @@ test.describe('отправка без звука и по расписанию',
     await open(page, '/chat.html?schedule');
     const input = page.locator('.b24-chat-composer__input');
     await input.fill('отложим');
-    await page.locator('.b24-chat-composer__sendmore').click();
+    await page.locator('.b24-chat-composer__send').click({ button: 'right' });
     await page.locator('.b24-context-menu').getByRole('menuitem', { name: 'Запланировать…' }).click();
     const win = page.locator('.b24-modal');
     await expect(win.locator('.b24-sendtime__opt').first()).toBeVisible();
