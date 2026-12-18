@@ -20,6 +20,7 @@ import { getLocale, intlLocale, t } from './i18n';
 import { attachEmojiPicker, openEmojiPicker, type StickersOptions } from './emoji';
 import { showFloat } from './float';
 import { toast } from './toast';
+import { openLightbox, type GalleryItem } from './site';
 import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
 
 export type ChatDate = Date | string | number;
@@ -327,8 +328,9 @@ export type ChatAttachment =
   | { type: 'voice'; url: string; duration?: number }
   /** стикер: PNG или анимированный WebP; сообщение только со стикером рисуется без пузыря (150 px, время плашкой поверх угла); без url — подпись label */
   | { type: 'sticker'; url?: string; label?: string }
-  /** video: player — адрес встроенного плеера (iframe, VK video_ext.php): превью с ▶, по клику плеер в пузыре 16:9; без player — превью-ссылка на url; без обоих — неактивная плашка */
-  | { type: 'video'; player?: string; url?: string; thumb?: string; name?: string; duration?: number }
+  /** video: src — видео-файл (mp4): превью poster с ▶ и длительностью, по клику нативный <video controls> в пузыре (пропорции по width/height, максимум как у фото), кнопка «развернуть» — лайтбокс вместе с фото; processing — плашка «Видео обрабатывается…» без плеера.
+   *  player — адрес встроенного плеера (iframe, VK video_ext.php): превью с ▶, по клику плеер в пузыре 16:9; без src и player — превью-ссылка на url; без всего — неактивная плашка */
+  | { type: 'video'; src?: string; poster?: string; width?: number; height?: number; size?: number; processing?: boolean; player?: string; url?: string; thumb?: string; name?: string; duration?: number }
   | { type: 'geo'; lat: number; lng: number; label?: string; url?: string }
   /** опрос: до голоса — варианты (радио / флажки), после голоса или завершения — полосы с процентами; действия — колбэки ленты onPollVote / onPollUnvote / onPollClose / onPollRemind / onPollVoters */
   | ({ type: 'poll' } & ChatPoll);
@@ -498,6 +500,10 @@ export interface ChatFeedOptions {
   /** повторить отправку («не доставлено» → «Повторить») */
   onRetry?: (message: ChatMessage) => void;
   onPhotoClick?: (attachment: ChatAttachment & { type: 'photo' }, message: ChatMessage) => void;
+  /** «развернуть» у видео-файла. По умолчанию кит сам открывает лайтбокс со всеми фото и видео ленты (листаются вместе) */
+  onVideoExpand?: (attachment: ChatAttachment & { type: 'video' }, message: ChatMessage) => void;
+  /** фото тоже открываются встроенным лайтбоксом вместе с видео (если нет своего onPhotoClick) */
+  lightbox?: boolean;
   /** опрос: проголосовали (индексы вариантов; у одиночного — один). Обновите цифры через feed.update(id, { attachments }) */
   onPollVote?: (messageId: string, optionIdx: number[], message: ChatMessage) => void;
   /** «Отменить голос» */
@@ -707,6 +713,52 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     return el;
   };
 
+  /** все фото и видео-файлы ленты — для листания в лайтбоксе */
+  const mediaItems = (): Array<{ a: ChatAttachment; item: GalleryItem }> => {
+    const out: Array<{ a: ChatAttachment; item: GalleryItem }> = [];
+    for (const msg of messages) for (const x of msg.attachments ?? []) {
+      if (x.type === 'photo' && (x.url || x.thumb)) out.push({ a: x, item: { src: x.url || x.thumb!, caption: x.name ?? '', alt: x.name ?? t('Фото') } });
+      else if (x.type === 'video' && x.src && !x.processing) out.push({ a: x, item: { src: x.src, video: true, poster: x.poster ?? x.thumb, caption: x.name ?? '', alt: x.name ?? t('Видео') } });
+    }
+    return out;
+  };
+  const openMedia = (target: ChatAttachment) => {
+    const all = mediaItems();
+    const i = Math.max(0, all.findIndex((x) => x.a === target));
+    openLightbox(all.map((x) => x.item), i, { label: t('Просмотр изображения'), prevLabel: t('Предыдущее'), nextLabel: t('Следующее') });
+  };
+  /** видео-файл: превью → нативный <video controls>; processing — плашка без плеера */
+  const videoFile = (a: ChatAttachment & { type: 'video' }, m: ChatMessage): HTMLElement => {
+    const label = a.name ?? t('Видео');
+    const ratio = a.width && a.height ? a.width / a.height : 16 / 9;
+    const w = Math.round(Math.min(320, 320 * ratio));
+    const box = h('div', { class: `b24-chat-att b24-chat-att--video b24-chat-att--vfile${a.processing ? ' is-processing' : ''}`, style: `width:${w}px;aspect-ratio:${ratio}` });
+    const cover = a.poster ?? a.thumb;
+    if (a.processing) {
+      box.append(...(cover ? [h('img', { src: cover, alt: '', loading: 'lazy' })] : []), h('span', { class: 'b24-chat-att__proc', role: 'status' }, html(icon('clock', { size: 20 })), t('Видео обрабатывается…')));
+      return box;
+    }
+    const poster = h('button', { type: 'button', class: 'b24-chat-att__poster', 'aria-label': `${t('Смотреть')}: ${label}`, title: label },
+      ...(cover ? [h('img', { src: cover, alt: label, loading: 'lazy' })] : []),
+      h('span', { class: 'b24-chat-att__play', 'aria-hidden': 'true' }, html(icon('play', { size: 28 }))),
+      ...(a.duration != null ? [h('span', { class: 'b24-chat-att__dur' }, fmtDur(a.duration))] : []));
+    const expand = h('button', { type: 'button', class: 'b24-chat-att__expand', 'aria-label': t('Развернуть'), title: t('Развернуть') }, html(icon('expand', { size: 16 })));
+    let video: HTMLVideoElement | null = null;
+    poster.addEventListener('click', () => {
+      video = h('video', { controls: '', playsinline: '', preload: 'metadata', src: a.src!, poster: cover ?? '', 'aria-label': label }) as HTMLVideoElement;
+      box.classList.add('is-playing');
+      poster.replaceWith(video);
+      void video.play().catch(() => { /* автозапуск запрещён — есть controls */ });
+    });
+    expand.addEventListener('click', (e) => {
+      e.stopPropagation();
+      video?.pause();
+      if (options.onVideoExpand) options.onVideoExpand(a, m); else openMedia(a);
+    });
+    box.append(poster, expand);
+    return box;
+  };
+
   const attachment = (a: ChatAttachment, m: ChatMessage): HTMLElement => {
     switch (a.type) {
       case 'poll': return pollCard(a, m);
@@ -717,6 +769,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
         if (a.width && a.height) { img.width = a.width; img.height = a.height; }
         const link = h('a', { class: 'b24-chat-att b24-chat-att--photo', href: a.url || a.thumb, target: '_blank', rel: 'noopener' }, img);
         if (options.onPhotoClick) link.addEventListener('click', (e) => { e.preventDefault(); options.onPhotoClick!(a, m); });
+        else if (options.lightbox) link.addEventListener('click', (e) => { if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openMedia(a); } });
         return link;
       }
       case 'file':
@@ -736,6 +789,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       }
       case 'video': {
         const label = a.name ?? t('Видео');
+        if (a.src || a.processing) return videoFile(a, m);
         const poster = (): HTMLElement[] => [
           ...(a.thumb ? [h('img', { src: a.thumb, alt: label, loading: 'lazy' })] : []),
           h('span', { class: 'b24-chat-att__play', 'aria-hidden': 'true' }, html(icon('play', { size: 28 }))),
@@ -1338,6 +1392,8 @@ export interface ComposerAttachment {
   id: string;
   name: string;
   size?: number;
+  /** mime файла: video/* — значок видео в чипе (без mime тип угадывается по расширению имени) */
+  mime?: string;
   /** превью картинки */
   thumb?: string;
   /** загрузка 0–1; пока меньше 1 — отправка заблокирована; без поля — загружено */
@@ -1560,7 +1616,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     const a = rec.a;
     const pct = a.progress != null ? Math.round(Math.max(0, Math.min(1, a.progress)) * 100) : 100;
     rec.el.className = `b24-chat-attchip${a.error ? ' is-error' : ''}${uploading(a) ? ' is-uploading' : ''}${sending.has(a.id) ? ' is-sending' : ''}`;
-    const thumb = a.thumb ? h('img', { class: 'b24-chat-attchip__thumb', src: a.thumb, alt: '' }) : h('span', { class: 'b24-chat-attchip__icon' }, html(icon('file', { size: 18 })));
+    const thumb = a.thumb ? h('img', { class: 'b24-chat-attchip__thumb', src: a.thumb, alt: '' }) : h('span', { class: 'b24-chat-attchip__icon' }, html(icon(/^video\//.test(a.mime ?? '') || /\.(mp4|mov|m4v|webm|mkv|avi|3gp)$/i.test(a.name) ? 'video' : /^image\//.test(a.mime ?? '') ? 'image' : 'file', { size: 18 })));
     const info = a.error ? a.error : uploading(a) ? `${pct}%` : fmtSize(a.size);
     const rm = h('button', { type: 'button', class: 'b24-chat-attchip__remove', 'aria-label': `${t('Убрать')} ${a.name}`, title: t('Убрать') }, html(icon('close', { size: 14 })));
     rm.addEventListener('click', () => { handle.removeAttachment(a.id); options.onRemoveAttachment?.(a); input.focus(); });

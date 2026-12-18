@@ -14,7 +14,7 @@ import { t } from './i18n';
  * </ul>
  * Без JS ссылка открывает картинку целиком; с JS — лайтбокс, ←/→ листают, Esc закрывает.
  */
-export interface GalleryItem { src: string; caption: string; alt: string }
+export interface GalleryItem { src: string; caption: string; alt: string; /** видео-файл: вместо картинки — <video controls> */ video?: boolean; /** обложка видео */ poster?: string }
 
 export interface GalleryHandle {
   open(index?: number): void;
@@ -33,7 +33,9 @@ export function openLightbox(items: GalleryItem[], start = 0, options: LightboxO
   const img = h('img', { class: 'b24-lightbox__img', alt: '' });
   const caption = h('div', { class: 'b24-lightbox__caption' });
   const counter = h('div', { class: 'b24-lightbox__counter' });
-  const stage = h('div', { class: 'b24-lightbox__stage' }, img);
+  const vid = h('video', { class: 'b24-lightbox__img b24-lightbox__video', controls: '', playsinline: '', preload: 'metadata' }) as HTMLVideoElement;
+  vid.hidden = true;
+  const stage = h('div', { class: 'b24-lightbox__stage' }, img, vid);
   const multi = items.length > 1;
   const prev = h('button', { type: 'button', class: 'b24-lightbox__nav b24-lightbox__nav--prev', 'aria-label': options.prevLabel ?? t('Предыдущий скриншот') }, html(icon('chevronLeft')));
   const next = h('button', { type: 'button', class: 'b24-lightbox__nav b24-lightbox__nav--next', 'aria-label': options.nextLabel ?? t('Следующий скриншот') }, html(icon('chevronRight')));
@@ -44,13 +46,23 @@ export function openLightbox(items: GalleryItem[], start = 0, options: LightboxO
   const show = (i: number) => {
     index = (i + items.length) % items.length;
     const it = items[index];
-    img.src = it.src;
+    vid.pause();
+    if (it.video) {
+      img.hidden = true; vid.hidden = false;
+      vid.poster = it.poster ?? '';
+      vid.src = it.src;
+      vid.setAttribute('aria-label', it.alt || it.caption);
+    } else {
+      vid.hidden = true; img.hidden = false;
+      vid.removeAttribute('src'); vid.load();
+      img.src = it.src;
+    }
     img.alt = it.alt || it.caption;
     caption.textContent = it.caption;
     caption.hidden = !it.caption;
     counter.textContent = t('{n} из {m}', { n: index + 1, m: items.length });
     // предзагрузка соседних
-    if (multi) for (const j of [index - 1, index + 1]) { const n = items[(j + items.length) % items.length]; new Image().src = n.src; }
+    if (multi) for (const j of [index - 1, index + 1]) { const n = items[(j + items.length) % items.length]; if (!n.video) new Image().src = n.src; }
   };
   prev.addEventListener('click', () => show(index - 1));
   next.addEventListener('click', () => show(index + 1));
@@ -64,7 +76,7 @@ export function openLightbox(items: GalleryItem[], start = 0, options: LightboxO
     if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1); }
   };
   document.addEventListener('keydown', onKey);
-  void m.result.then(() => document.removeEventListener('keydown', onKey));
+  void m.result.then(() => { document.removeEventListener('keydown', onKey); vid.pause(); });
   show(index);
   return m;
 }

@@ -402,6 +402,14 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-att__play { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 52px; height: 52px; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.55); border-radius: 50%; transition: background var(--b24-duration-fast); }
 .b24-chat-att--video:hover .b24-chat-att__play { background: rgba(0, 0, 0, 0.75); }
 .b24-chat-att__poster:focus-visible, .b24-chat-att--video:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
+.b24-chat-att--vfile { max-width: 100%; min-width: 0; }
+.b24-chat-att--vfile video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #000; object-fit: contain; }
+.b24-chat-att__expand { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 8px; cursor: pointer; opacity: 0.85; transition: opacity var(--b24-duration-fast), background var(--b24-duration-fast); }
+.b24-chat-att--vfile:hover .b24-chat-att__expand, .b24-chat-att__expand:focus-visible { opacity: 1; background: rgba(0, 0, 0, 0.75); }
+.b24-chat-att__expand:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-chat-att--vfile.is-processing img { filter: blur(6px) brightness(0.6); }
+.b24-chat-att__proc { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; font-size: var(--b24-font-size-sm); text-align: center; }
+.b24-lightbox__video { background: #000; }
 .b24-chat-att__dur { position: absolute; right: 8px; bottom: 8px; padding: 2px 6px; font-size: var(--b24-font-size-2xs, 11px); font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, 0.6); border-radius: 6px; }
 
 /* ── Ответ, пересылка, цитата выделенного, форматирование ── */

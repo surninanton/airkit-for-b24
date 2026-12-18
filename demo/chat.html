@@ -124,6 +124,9 @@
         options: [{ text: 'В лес', count: 2, voters: [{ id: 1, name: 'Анна Белова' }, { id: 2, name: 'Игорь Лукин' }] }, { text: 'На озеро', count: 1, voters: [{ id: 3, name: 'Олег Рябов' }] }, { text: 'Остаёмся дома', count: 0, voters: [] }] }] },
       { id: 'poll2', dir: 'in', author: 'Мария Орлова', time: ago(1), attachments: [{ type: 'poll', question: 'Когда проведём планёрку?', showResults: true, canClose: true, votersCount: 2, membersCount: 6,
         options: [{ text: 'В понедельник', count: 2, voters: [{ id: 1, name: 'Анна Белова' }, { id: 2, name: 'Игорь Лукин' }] }, { text: 'Во вторник', count: 0, voters: [] }] }] },
+      { id: 'vid1', dir: 'in', time: ago(1), attachments: [{ type: 'video', src: 'media/clip.webm', poster: 'media/clip.jpg', duration: 2, width: 320, height: 180, name: 'Доставка.mp4', size: 23542 }] },
+      { id: 'vid2', dir: 'in', time: ago(1), attachments: [{ type: 'video', src: 'media/clip-portrait.webm', duration: 2, width: 180, height: 320, name: 'Вертикальное.mp4' }] },
+      { id: 'vid3', dir: 'in', time: ago(1), attachments: [{ type: 'video', src: 'media/clip.webm', poster: 'media/clip.jpg', processing: true, width: 320, height: 180, name: 'Запись.mov' }] },
       { id: 'sys-warn', dir: 'system', tone: 'warning', time: ago(1), text: 'В кассе закончилась бумага · АТОЛ 30Ф\nЗаказ №1042 ждёт чек' },
       { id: 'sys-danger', dir: 'system', tone: 'danger', time: ago(1), text: 'Ошибка печати чека' },
     ],
@@ -206,7 +209,7 @@
     // файлы из скрепки, перетаскивания и вставки из буфера: чип с прогрессом, отправка заблокирована до конца загрузки
     onAttach: (files) => files.forEach((f) => {
       const id = `f${msgId++}`;
-      composer.addAttachment({ id, name: f.name || 'Изображение', size: f.size, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined, progress: 0 });
+      composer.addAttachment({ id, name: f.name || 'Изображение', size: f.size, mime: f.type, thumb: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined, progress: 0 });
       let p = 0;
       const timer = setInterval(() => {
         p += 0.2;
