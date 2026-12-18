@@ -141,6 +141,8 @@ export interface ChatListItem {
   messageId?: string;
   /** цветные полоски папок по левому краю строки (3 px, первые 3); в подсказке строки — «Папки: …» (title каждой) */
   stripes?: Array<{ color: string; title?: string }>;
+  /** вид диалога: канал рисуется со значком-мегафоном на аватаре (поле channel — это бейдж мессенджера, поэтому вид задаётся здесь) */
+  kind?: 'chat' | 'channel';
   /** строка треда (раздел «Треды»): name — чат-родитель, аватар — его аватар (нет — значок треда) */
   thread?: ChatListThread;
 }
@@ -294,11 +296,14 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   };
   const fill = (row: HTMLElement, it: ChatListItem) => {
     if (it.thread) { fillThread(row, it, it.thread); return; }
-    row.className = `b24-chat-list__item${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
+    row.className = `b24-chat-list__item${it.kind === 'channel' ? ' is-channel' : ''}${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
     row.setAttribute('aria-selected', String(it.id === active));
-    const av = it.saved
+    const av0 = it.saved
       ? h('span', { class: 'b24-avatar b24-avatar--lg b24-chat-list__saved', 'aria-hidden': 'true' }, html(icon('bookmark', { size: 22 })))
       : html(avatarHtml(it.name, it.avatar, 'lg', { status: it.status })).firstElementChild!;
+    const av = it.kind === 'channel' && !it.saved
+      ? h('span', { class: 'b24-chat-list__avwrap' }, av0, h('span', { class: 'b24-chat-list__threadico-badge b24-chat-list__channelbadge', 'aria-hidden': 'true', title: t('Канал') }, html(icon('megaphone', { size: 11 }))))
+      : av0;
     const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name' }, it.name), it.time != null ? h('span', { class: 'b24-chat-list__time' }, formatChatListTime(it.time)) : '', it.pinned ? h('span', { class: 'b24-chat-list__pin', title: t('Закреплён') }, html(icon('pin', { size: 12 }))) : '');
     const preview = it.typing
       ? h('span', { class: 'b24-chat-list__preview b24-chat-list__typing' }, typeof it.typing === 'string' ? it.typing : t('печатает…'))
@@ -581,6 +586,10 @@ export interface ChatScrollOptions {
 }
 export interface ChatFeedOptions {
   messages?: ChatMessage[];
+  /** канал: все посты слева (без «свой / чужой»), широким пузырём, с подписью автора; под постом — сводка треда или кнопка «Обсудить» (onDiscuss) */
+  channel?: boolean;
+  /** канал: «Обсудить» под постом без треда — открыть пустой тред */
+  onDiscuss?: (message: ChatMessage) => void;
   /** есть сообщения раньше — кнопка «Показать раньше» */
   hasMore?: boolean;
   /** подгрузить раньше; позиция прокрутки сохраняется, когда придут новые сообщения (setMessages / prepend) */
@@ -739,7 +748,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   let messages: ChatMessage[] = options.messages ?? [];
   let hasMore = !!options.hasMore;
   let loading = false;
-  const root = h('div', { class: 'b24-chat-feed', role: 'log', 'aria-live': 'polite', 'aria-label': t('Сообщения'), tabindex: '0' });
+  const root = h('div', { class: `b24-chat-feed${options.channel ? ' is-channel' : ''}`, role: 'log', 'aria-live': 'polite', 'aria-label': t('Сообщения'), tabindex: '0' });
   const list = h('div', { class: 'b24-chat-feed__list' });
   const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-chat-feed__more' }, t('Показать раньше'));
   const typing = h('div', { class: 'b24-chat-typing', hidden: '', role: 'status' });
@@ -1052,8 +1061,9 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     if (m.dir === 'system') return h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, h('span', {}, m.text ?? ''));
     const d = toDate(m.time);
     // подряд от одного автора в пределах 5 минут — без повторной подписи
-    const grouped = !!prev && prev.dir === m.dir && prev.author === m.author && dayNum(toDate(prev.time)) === dayNum(d) && d.getTime() - toDate(prev.time).getTime() < 5 * 60000;
-    const el = h('div', { class: `b24-chat-msg is-${m.dir === 'note' ? `${m.mine === false ? 'in' : 'out'} is-note` : m.dir}${m.status === 'failed' ? ' is-failed' : ''}${grouped ? ' is-grouped' : ''}${m.deleted ? ' is-deleted' : ''}${selected.has(m.id) ? ' is-selected' : ''}`, 'data-id': m.id });
+    const grouped = !options.channel && !!prev && prev.dir === m.dir && prev.author === m.author && dayNum(toDate(prev.time)) === dayNum(d) && d.getTime() - toDate(prev.time).getTime() < 5 * 60000;
+    const vdir = options.channel && m.dir === 'out' ? 'in' : m.dir;
+    const el = h('div', { class: `b24-chat-msg is-${m.dir === 'note' ? `${m.mine === false ? 'in' : 'out'} is-note` : vdir}${m.status === 'failed' ? ' is-failed' : ''}${grouped ? ' is-grouped' : ''}${m.deleted ? ' is-deleted' : ''}${selected.has(m.id) ? ' is-selected' : ''}`, 'data-id': m.id });
     el.append(h('span', { class: 'b24-chat-msg__check', role: 'checkbox', 'aria-checked': String(selected.has(m.id)), 'aria-label': t('Выбрать') }, html(icon('check', { size: 14 }))));
     if ((options.showAvatars && m.dir === 'in') || (m.dir === 'note' && m.mine === false)) el.append(grouped ? h('span', { class: 'b24-chat-msg__avatar' }) : html(avatarHtml(m.author ?? '', m.avatar, 'sm')).firstElementChild!);
     const bubble = h('div', { class: 'b24-chat-msg__bubble' });
@@ -1124,7 +1134,12 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   /** строка под пузырём: «[аватарки] 5 ответов · 2 новых · 14:32» */
   const threadSummary = (m: ChatMessage): HTMLElement | null => {
     const th = m.thread;
-    if (!th || !(th.count > 0)) return null;
+    if (!th || !(th.count > 0)) {
+      if (!options.channel || !options.onDiscuss || m.deleted || m.dir === 'system') return null;
+      const d = h('button', { type: 'button', class: 'b24-chat-thread b24-chat-thread--discuss', 'data-thread': m.id }, html(icon('comment', { size: 14 })), h('span', { class: 'b24-chat-thread__text' }, t('Обсудить'))) as HTMLButtonElement;
+      d.addEventListener('click', () => options.onDiscuss!(messages.find((x) => x.id === m.id) ?? m));
+      return d;
+    }
     const parts = [`${th.count} ${t(plural(th.count, ['ответ', 'ответа', 'ответов']))}`];
     if (th.unread) parts.push(`${th.unread} ${t(plural(th.unread, ['новый', 'новых', 'новых']))}`);
     if (th.lastAt != null) parts.push(hm(toDate(th.lastAt)));

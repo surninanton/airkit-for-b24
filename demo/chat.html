@@ -368,6 +368,30 @@
     if (asidePanel) membersBox.replaceChildren(card); else { aside.innerHTML = ''; aside.append(card); }
   };
   open('d1');
+  // канал (?channel): посты слева широким пузырём, плашка вместо поля ответа, «Обсудить» под постом
+  if (new URLSearchParams(location.search).has('channel')) {
+    const box = document.createElement('section');
+    box.id = 'channel-demo';
+    box.style.cssText = 'display:flex;flex-direction:column;height:460px;max-width:760px;margin:16px auto;background:var(--b24-chat-feed-bg, var(--b24-bg-surface-2));border-radius:16px;overflow:hidden;box-shadow:var(--b24-shadow-2xs)';
+    document.getElementById('chat').after(box);
+    const fh = document.createElement('div'); fh.style.cssText = 'display:contents'; box.append(fh);
+    const t1 = new Date(Date.now() - 7200e3);
+    window.__channelFeed = B24UI.createChatFeed(fh, {
+      channel: true,
+      messages: [
+        { id: 'p1', dir: 'in', author: 'Новости компании', time: t1, text: 'Акция на ролл «Филадельфия» до пятницы: два по цене одного.', thread: { count: 5, unread: 2, lastAt: new Date(t1.getTime() + 1800e3), participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }] } },
+        { id: 'p2', dir: 'out', author: 'Новости компании', time: new Date(t1.getTime() + 3600e3), text: 'С понедельника меняется график доставки: заказы принимаем до 22:00.' },
+      ],
+      onOpenThread: (m) => { window.__channelCalls = [...(window.__channelCalls || []), `open:${m.id}`]; },
+      onDiscuss: (m) => { window.__channelCalls = [...(window.__channelCalls || []), `discuss:${m.id}`]; },
+    });
+    const bh = document.createElement('div'); bh.style.cssText = 'display:contents'; box.append(bh);
+    window.__channelBar = B24UI.createChatReadonlyBar(bh, {
+      mode: 'subscriber', muted: false,
+      onMuteToggle: (m) => { window.__channelCalls = [...(window.__channelCalls || []), `mute:${m}`]; window.__channelBar.setMuted(m); },
+      onSubscribe: () => { window.__channelCalls = [...(window.__channelCalls || []), 'subscribe']; window.__channelBar.setMode('subscriber'); },
+    });
+  }
   // колонка треда на месте правой панели (?thread)
   if (new URLSearchParams(location.search).has('thread')) {
     const t0 = new Date(Date.now() - 3600e3);

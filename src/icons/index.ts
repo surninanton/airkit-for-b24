@@ -27,6 +27,7 @@ const paths = {
   chevronLeft: '<path d="m15 6-6 6 6 6"/>',
   chevronRight: '<path d="m9 6 6 6-6 6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  megaphone: '<path d="M4 10v4a1 1 0 0 0 1 1h2l8 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M18.5 9.5a4 4 0 0 1 0 5M7 15l1.5 4.5"/>',
   thread: '<path d="M6 4.5v9A3.5 3.5 0 0 0 9.5 17H18"/><path d="m14.5 13.5 3.5 3.5-3.5 3.5"/>',
   sort: '<path d="M8 19V5M8 5 4.5 8.5M8 5l3.5 3.5M16 5v14M16 19l-3.5-3.5M16 19l3.5-3.5"/>',
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
