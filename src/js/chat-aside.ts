@@ -80,7 +80,35 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
   const root = h('div', { class: 'b24-chat-aside' });
   const strip = h('div', { class: 'b24-chat-aside__tabs', role: 'tablist', 'aria-label': t('Панель диалога') });
   const body = h('div', { class: 'b24-chat-aside__body' });
-  root.append(strip, body);
+  // не поместившиеся вкладки прокручиваются: колесом мыши, кружками ‹ › по краям; у края — затемнение, что дальше есть ещё
+  const tabPrev = h('button', { type: 'button', class: 'b24-chat-aside__tabnav b24-chat-aside__tabnav--prev', 'aria-label': t('Назад'), tabindex: '-1', hidden: '' }, html(icon('chevronLeft', { size: 16 })));
+  const tabNext = h('button', { type: 'button', class: 'b24-chat-aside__tabnav b24-chat-aside__tabnav--next', 'aria-label': t('Вперёд'), tabindex: '-1', hidden: '' }, html(icon('chevronRight', { size: 16 })));
+  const tabsWrap = h('div', { class: 'b24-chat-aside__tabswrap' }, tabPrev, strip, tabNext);
+  const syncTabNav = () => {
+    const more = strip.scrollWidth > strip.clientWidth + 1;
+    const canPrev = more && strip.scrollLeft > 1;
+    const canNext = more && strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1;
+    tabPrev.hidden = !canPrev; tabNext.hidden = !canNext;
+    tabsWrap.classList.toggle('can-prev', canPrev); tabsWrap.classList.toggle('can-next', canNext);
+  };
+  const scrollTabs = (dir: number) => strip.scrollBy({ left: dir * Math.max(80, strip.clientWidth * 0.6), behavior: 'smooth' });
+  tabPrev.addEventListener('click', () => scrollTabs(-1));
+  tabNext.addEventListener('click', () => scrollTabs(1));
+  strip.addEventListener('scroll', syncTabNav, { passive: true });
+  strip.addEventListener('wheel', (e) => {
+    if (strip.scrollWidth <= strip.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    const before = strip.scrollLeft;
+    strip.scrollLeft += e.deltaY;
+    if (strip.scrollLeft !== before) e.preventDefault();
+  }, { passive: false });
+  const tabsRo = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncTabNav()) : null;
+  tabsRo?.observe(strip);
+  const revealTab = (b: HTMLElement) => {
+    const pad = 36;
+    if (b.offsetLeft < strip.scrollLeft + pad) strip.scrollTo({ left: Math.max(0, b.offsetLeft - pad), behavior: 'smooth' });
+    else if (b.offsetLeft + b.offsetWidth > strip.scrollLeft + strip.clientWidth - pad) strip.scrollTo({ left: b.offsetLeft + b.offsetWidth - strip.clientWidth + pad, behavior: 'smooth' });
+  };
+  root.append(tabsWrap, body);
   host.append(root);
   const states = new Map<ChatAsideTabId, TabState>();
   const btns = new Map<ChatAsideTabId, HTMLButtonElement>();
@@ -95,6 +123,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
   let pinSort: 'date' | 'color' = 'date';
   const pinKey = (p: ChatAsidePinnedItem) => p.colorName ?? p.color ?? '';
   const pinBox = h('div', { class: 'b24-chat-aside__pins' });
+  let chipsRo: ResizeObserver | null = null;
   const paintPinned = () => {
     const keys: Array<{ key: string; color?: string; n: number }> = [];
     for (const p of pins) { const k = pinKey(p); const e = keys.find((x) => x.key === k); if (e) e.n++; else keys.push({ key: k, color: p.color, n: 1 }); }
@@ -106,6 +135,14 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
       return b;
     };
     const chips = h('div', { class: 'b24-chat-aside__chips', role: 'group', 'aria-label': t('Фильтр по цвету') }, chip(t('Все'), pins.length, null), ...(keys.length > 1 || keys.some((x) => x.key) ? keys.map((x) => chip(x.key || t('Без цвета'), x.n, x.key, x.color)) : []));
+    // не поместившиеся фильтры прячутся в «Ещё ▾» (выбранный остаётся на виду); значок сортировки всегда справа
+    const moreBtn = h('button', { type: 'button', class: 'b24-chat-aside__chip b24-chat-aside__chipmore', 'aria-haspopup': 'menu', hidden: '' }, h('span', {}, t('Ещё')), html(icon('chevronDown', { size: 12 })));
+    let hiddenChips: Array<{ key: string | null; label: string; n: number }> = [];
+    moreBtn.addEventListener('click', () => {
+      const r = moreBtn.getBoundingClientRect();
+      openContextMenu(r.left, r.bottom + 4, hiddenChips.map((c) => ({ label: `${c.label} · ${c.n}`, checked: pinFilter === c.key, onClick: () => { pinFilter = c.key; paintPinned(); } })));
+    });
+    chips.append(moreBtn);
     // сортировка — значок ⇅ в конце ряда фильтров; клик открывает выбор «По дате» / «По цвету»
     const sortLabel = pinSort === 'color' ? t('По цвету') : t('По дате');
     const sortBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-aside__sortbtn', 'data-sort': pinSort, 'aria-haspopup': 'menu', 'aria-label': `${t('Сортировка')}: ${sortLabel}`, title: `${t('Сортировка')}: ${sortLabel}` }, html(icon('sort', { size: 18 })));
@@ -114,6 +151,29 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
       openContextMenu(r.right - 4, r.bottom + 4, (['date', 'color'] as const).map((id) => ({ label: id === 'date' ? t('По дате') : t('По цвету'), checked: pinSort === id, onClick: () => { pinSort = id; paintPinned(); } })));
     });
     chips.append(sortBtn);
+    const fitChips = () => {
+      const items = Array.from(chips.querySelectorAll<HTMLElement>(':scope > .b24-chat-aside__chip:not(.b24-chat-aside__chipmore)'));
+      items.forEach((x) => { x.hidden = false; });
+      moreBtn.hidden = true; hiddenChips = [];
+      const avail = chips.clientWidth;
+      if (!avail || items.length < 2) return;
+      const gap = parseFloat(getComputedStyle(chips).columnGap) || 0;
+      const total = items.reduce((a, x) => a + x.offsetWidth, 0) + sortBtn.offsetWidth + gap * items.length;
+      if (total <= avail) return;
+      moreBtn.hidden = false;
+      const room = avail - sortBtn.offsetWidth - moreBtn.offsetWidth - gap * 2;
+      const shown = new Set<number>([0]);
+      let used = items[0].offsetWidth;
+      for (let i = 1; i < items.length; i++) { const w = items[i].offsetWidth + gap; if (used + w > room) break; shown.add(i); used += w; }
+      const on = items.findIndex((x) => x.classList.contains('is-on'));
+      if (on > 0 && !shown.has(on)) { const need = items[on].offsetWidth + gap; const order = [...shown].filter((i) => i > 0).sort((a, b) => b - a); while (order.length && used + need > room) { const k = order.shift()!; shown.delete(k); used -= items[k].offsetWidth + gap; } shown.add(on); }
+      items.forEach((x, i) => { x.hidden = !shown.has(i); });
+      hiddenChips = items.map((x, i) => ({ x, i })).filter(({ i }) => !shown.has(i)).map(({ x }) => ({ key: x.dataset.key ?? '', label: x.querySelector('span:not(.b24-chat-aside__dot)')?.textContent ?? '', n: Number(x.querySelector('small')?.textContent ?? 0) }));
+    };
+    chipsRo?.disconnect();
+    chipsRo = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fitChips()) : null;
+    chipsRo?.observe(chips);
+    queueMicrotask(fitChips);
     const ts = (p: ChatAsidePinnedItem) => (p.date == null ? 0 : +new Date(p.date));
     let shown = pins.filter((p) => pinFilter == null || pinKey(p) === pinFilter);
     shown = [...shown].sort((a, b) => (pinSort === 'color' ? keys.findIndex((x) => x.key === pinKey(a)) - keys.findIndex((x) => x.key === pinKey(b)) || ts(b) - ts(a) : ts(b) - ts(a)));
@@ -269,6 +329,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
       b.classList.toggle('is-active', on);
+      if (on) revealTab(b);
       if (io) { if (on) io.observe(st.sentinel); else io.unobserve(st.sentinel); }
     }
     const tab = tabs.find((x) => x.id === id)!;

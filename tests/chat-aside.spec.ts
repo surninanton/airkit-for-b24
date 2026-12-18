@@ -144,4 +144,48 @@ test.describe('закрепы списком', () => {
     // объект, как раньше: без индикатора и без значка списка
     await page.evaluate(() => (window as any).__composer && null);
   });
+
+  test('вкладки не влезли: прокрутка колесом, кружки ‹ ›, затемнение у края; фильтры по цвету — в «Ещё»', async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await open(page, '/chat.html?aside');
+    await page.evaluate(() => document.getElementById('chat')!.style.setProperty('--b24-chat-aside-width', '260px'));
+    const wrap = page.locator('.b24-chat-aside__tabswrap');
+    const strip = page.locator('.b24-chat-aside__tabs');
+    await expect(wrap).toHaveClass(/can-next/);
+    await expect(wrap).not.toHaveClass(/can-prev/);
+    await expect(page.locator('.b24-chat-aside__tabnav--next')).toBeVisible();
+    // колесо мыши (вертикальное) крутит вкладки по горизонтали
+    await strip.hover();
+    await page.mouse.wheel(0, 40);
+    await expect.poll(() => strip.evaluate((e) => e.scrollLeft)).toBeGreaterThan(20);
+    await expect(wrap).toHaveClass(/can-prev/);
+    // кружок «›» докручивает до конца, затем пропадает; «‹» возвращает
+    for (let i = 0; i < 6 && await page.locator('.b24-chat-aside__tabnav--next').isVisible(); i++) { await page.locator('.b24-chat-aside__tabnav--next').click(); await page.waitForTimeout(350); }
+    await expect(page.locator('.b24-chat-aside__tabnav--next')).toBeHidden();
+    for (let i = 0; i < 6 && await page.locator('.b24-chat-aside__tabnav--prev').isVisible(); i++) { await page.locator('.b24-chat-aside__tabnav--prev').click(); await page.waitForTimeout(350); }
+    await expect.poll(() => strip.evaluate((e) => e.scrollLeft)).toBeLessThan(5);
+    // выбор вкладки подводит её в поле зрения
+    await page.getByRole('tab', { name: 'Закреплённые' }).click();
+    await expect.poll(() => page.getByRole('tab', { name: 'Закреплённые' }).evaluate((e) => { const r = e.getBoundingClientRect(), s = e.parentElement!.getBoundingClientRect(); return r.right <= s.right + 1 && r.left >= s.left - 1; })).toBe(true);
+    // фильтры по цвету: не влезшие — «Ещё», выбранный остаётся на виду
+    await page.evaluate(() => (window as any).__pins.set([
+      { id: 'm1', text: 'А', color: '#e5484d', colorName: 'Красный — Проблема', date: new Date(2025, 0, 1), scope: 'all' },
+      { id: 'm2', text: 'Б', color: '#f76b15', colorName: 'Оранжевый — Срочно', date: new Date(2025, 0, 2), scope: 'me' },
+      { id: 'm3', text: 'В', color: '#30a46c', colorName: 'Зелёный — Готово', date: new Date(2025, 0, 3), scope: 'all' },
+      { id: 'm4', text: 'Г', color: '#8e4ec6', colorName: 'Фиолетовый — Идея', date: new Date(2025, 0, 4), scope: 'all' },
+    ]));
+    const chips = page.locator('.b24-chat-aside__chips');
+    const more = chips.locator('.b24-chat-aside__chipmore');
+    await expect(more).toBeVisible();
+    expect(await chips.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    expect(await chips.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(40);
+    await more.click();
+    await page.locator('.b24-context-menu').getByRole('menuitemcheckbox', { name: /Фиолетовый/ }).click();
+    await expect(chips.locator('.b24-chat-aside__chip.is-on')).toContainText('Фиолетовый');
+    await expect(chips.locator('.b24-chat-aside__chip.is-on')).toBeVisible();
+    await expect(page.locator('.b24-chat-aside__panel:not([hidden]) .b24-chat-aside__pin')).toHaveCount(1);
+    // значок сортировки остался справа в той же строке
+    const row = await page.evaluate(() => { const c = document.querySelector('.b24-chat-aside__chips')!.getBoundingClientRect(), b = document.querySelector('.b24-chat-aside__sortbtn')!.getBoundingClientRect(); return b.top >= c.top - 1 && b.bottom <= c.bottom + 1; });
+    expect(row).toBe(true);
+  });
 });
