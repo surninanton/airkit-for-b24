@@ -144,12 +144,13 @@
   // разделы списка (?sections): «Чаты 2 | Треды 17»; содержимое раздела подставляет приложение
   const withSections = new URLSearchParams(location.search).has('sections');
   const threadRows = [
-    { id: 'th1', name: 'Мария Образцова', preview: 'Мария: ок, сделаю', time: new Date(Date.now() - 600e3), unread: 3 },
-    { id: 'th2', name: 'Новости', preview: 'Иван: согласовано', time: new Date(Date.now() - 3600e3) },
+    { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
+    { id: 'th2', name: 'Иван Примеров', thread: { root: 'Нужно согласовать график выходных', where: 'в личном с Иваном', last: 'Вы: давайте в среду', lastAt: new Date(Date.now() - 3600e3), participants: [{ name: 'Иван Примеров' }] } },
+    { id: 'th3', name: '', thread: { root: 'Вопрос по накладной №42', where: 'в «Склад»', last: 'Олег: проверю', lastAt: new Date(Date.now() - 7200e3), unread: 12, muted: true } },
   ];
   const list = B24UI.createChatList(document.getElementById('chat-list'), {
     items: dialogs, value: active,
-    onSelect: (id) => open(id),
+    onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); },
     ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }], onSectionChange: (id) => list.setItems(id === 'threads' ? threadRows : dialogs) } : {}),
   });
   let loaded = 0;

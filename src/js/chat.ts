@@ -140,6 +140,25 @@ export interface ChatListItem {
   messageId?: string;
   /** цветные полоски папок по левому краю строки (3 px, первые 3); в подсказке строки — «Папки: …» (title каждой) */
   stripes?: Array<{ color: string; title?: string }>;
+  /** строка треда (раздел «Треды»): name — чат-родитель, аватар — его аватар (нет — значок треда) */
+  thread?: ChatListThread;
+}
+/** Тред в списке: исходное сообщение жирным, где он, последний ответ, участники, @ и счётчик */
+export interface ChatListThread {
+  /** превью исходного сообщения — жирным, 1 строка */
+  root: string;
+  /** где тред: «в «Новости»», «в личном с Иваном» — мелко */
+  where?: string;
+  /** последний ответ: «Мария: ок, сделаю» */
+  last?: string;
+  /** время последнего ответа */
+  lastAt?: ChatDate;
+  unread?: number;
+  /** вас упомянули в треде: значок @ рядом со счётчиком */
+  mentioned?: boolean;
+  /** участники: до 3 аватарок стопкой */
+  participants?: Array<{ avatar?: string; name: string }>;
+  muted?: boolean;
 }
 /** Раздел списка: «Чаты 2 | Треды 17» — вкладки-текст над списком с бейджем непрочитанного */
 export interface ChatListSection { id: string; label: string; /** непрочитанных; 0 — бейдж скрыт */ count?: number }
@@ -250,7 +269,30 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   host.append(secBar, root);
   const rows = new Map<string, HTMLElement>();
 
+  /** строка треда: исходное сообщение, где он, последний ответ, участники стопкой, @ и счётчик */
+  const fillThread = (row: HTMLElement, it: ChatListItem, th: ChatListThread) => {
+    const unread = th.unread ?? it.unread ?? 0;
+    row.className = `b24-chat-list__item is-thread${it.id === active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${th.muted || it.muted ? ' is-muted' : ''}`;
+    row.setAttribute('aria-selected', String(it.id === active));
+    row.classList.remove('has-stripes');
+    row.removeAttribute('title');
+    const av = it.avatar || it.name
+      ? html(avatarHtml(it.name, it.avatar, 'lg')).firstElementChild!
+      : h('span', { class: 'b24-avatar b24-avatar--lg b24-chat-list__threadico', 'aria-hidden': 'true' }, html(icon('thread', { size: 22 })));
+    const badge = h('span', { class: 'b24-chat-list__threadico-badge', 'aria-hidden': 'true' }, html(icon('thread', { size: 11 })));
+    const avWrap = h('span', { class: 'b24-chat-list__avwrap' }, av, badge);
+    const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__root' }, th.root), th.lastAt != null ? h('span', { class: 'b24-chat-list__time' }, formatChatListTime(th.lastAt)) : '');
+    const where = th.where ? h('span', { class: 'b24-chat-list__where' }, th.where) : '';
+    const bottom = h('span', { class: 'b24-chat-list__bottom' }, h('span', { class: 'b24-chat-list__preview' }, th.last ?? ''));
+    const people = (th.participants ?? []).slice(0, 3);
+    if (people.length) bottom.append(h('span', { class: 'b24-chat-list__people', 'aria-hidden': 'true' }, ...people.map((p) => html(avatarHtml(p.name, p.avatar, 'xs', { title: p.name })).firstElementChild!)));
+    if (th.mentioned) bottom.append(h('span', { class: 'b24-chat-list__mention', title: t('Вас упомянули'), 'aria-label': t('Вас упомянули') }, '@'));
+    if (unread) bottom.append(h('span', { class: 'b24-counter' }, unread > 99 ? '99+' : String(unread)));
+    row.replaceChildren(avWrap, h('span', { class: 'b24-chat-list__body' }, top, ...(where ? [where] : []), bottom));
+    row.setAttribute('aria-label', [th.root, th.where, th.last, unread ? t('непрочитанных: {n}', { n: unread }) : '', th.mentioned ? t('Вас упомянули') : ''].filter(Boolean).join('. '));
+  };
   const fill = (row: HTMLElement, it: ChatListItem) => {
+    if (it.thread) { fillThread(row, it, it.thread); return; }
     row.className = `b24-chat-list__item${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
     row.setAttribute('aria-selected', String(it.id === active));
     const av = it.saved

@@ -68,6 +68,17 @@
 .b24-chat-list__item:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 .b24-chat-list__body { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
 .b24-chat-list__top, .b24-chat-list__bottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* строка треда */
+.b24-chat-list__item.is-thread .b24-chat-list__root { font-weight: var(--b24-font-weight-semibold); }
+.b24-chat-list__avwrap { position: relative; flex: 0 0 auto; display: inline-flex; }
+.b24-chat-list__threadico { display: grid; place-items: center; color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3, #e5f4ff); }
+.b24-chat-list__threadico-badge { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 18px; height: 18px; color: #fff; background: var(--b24-color-primary); border-radius: 50%; box-shadow: 0 0 0 2px var(--b24-bg-surface); }
+.b24-chat-list__where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-chat-list__people { display: inline-flex; flex: 0 0 auto; }
+.b24-chat-list__people > .b24-avatar { box-shadow: 0 0 0 2px var(--b24-bg-surface); }
+.b24-chat-list__people > .b24-avatar + .b24-avatar { margin-left: -6px; }
+.b24-chat-list__mention { display: inline-grid; flex: 0 0 auto; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; font-size: 11px; font-weight: var(--b24-font-weight-semibold); line-height: 1; color: #fff; background: var(--b24-color-primary); border-radius: 9px; }
+.b24-chat-list__item.is-thread.is-muted .b24-chat-list__mention { background: var(--b24-text-subtle); }
 .b24-chat-sections { flex: 0 0 auto; display: flex; gap: 4px; padding: 4px 12px 0; border-bottom: 1px solid var(--b24-divider); }
 .b24-chat-sections[hidden] { display: none; }
 .b24-chat-sections__tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 8px; margin: 0 0 -1px; font: inherit; font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-medium); color: var(--b24-text-secondary); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
