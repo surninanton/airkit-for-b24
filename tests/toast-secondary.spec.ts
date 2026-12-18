@@ -34,3 +34,24 @@ test.describe('toast: вторая кнопка', () => {
     expect(await page.evaluate(() => (window as any).__tc)).toEqual(['later', 'action2']);
   });
 });
+
+test('две кнопки — отдельной строкой под текстом, × справа вверху, текст не сжимается', async ({ page }) => {
+  await open(page, '/chat.html');
+  await page.evaluate(() => { (window as any).B24UI.toast('Проблема с печатью чеков. Зона «Кухня»: ждут больше 2 мин: 2', { type: 'warning', duration: 0, position: 'top-right', action: { label: 'Касса', onClick() {} }, secondaryAction: { label: 'Отложить', icon: 'clock', menu: [{ label: 'На 1 час' }] } }); });
+  const toast = page.locator('.b24-toast', { hasText: 'Проблема с печатью' });
+  await expect(toast).toHaveClass(/b24-toast--stacked/);
+  const g = await toast.evaluate((e) => {
+    const r = (s: string) => e.querySelector(s)!.getBoundingClientRect();
+    const t = r('.b24-toast__text'), a = r('.b24-toast__actions'), c = r('.b24-toast__close'), w = e.getBoundingClientRect();
+    return { textW: t.width, below: a.top >= t.bottom - 1, closeTop: Math.abs(c.top - t.top) < 8, closeRight: w.right - c.right < 16, leftAligned: Math.abs(a.left + 8 - t.left) < 2 || a.left <= t.left, width: w.width };
+  });
+  expect(g.textW).toBeGreaterThan(180);
+  expect(g).toMatchObject({ below: true, closeTop: true, closeRight: true });
+  expect(g.width).toBeLessThanOrEqual(440);
+});
+
+test('одна кнопка и широкий тост — в строку, как раньше', async ({ page }) => {
+  await open(page, '/chat.html');
+  await page.evaluate(() => { (window as any).B24UI.toast('Удалено', { duration: 0, action: { label: 'Отменить', onClick() {} } }); });
+  await expect(page.locator('.b24-toast', { hasText: 'Удалено' })).not.toHaveClass(/stacked/);
+});

@@ -161,7 +161,10 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
         const r = btn.getBoundingClientRect();
         clearTimeout(timer);
         menuOpen = true;
-        openContextMenu(r.left, r.top - 4, wrap(sa.menu!), { onClose: () => { menuOpen = false; if (!closed) start(); } });
+        // стопка тостов (z-index 100000) перекрыла бы меню, открытое над ней: на время меню опускаем её под меню (оно выше 1200)
+        const st = el.parentElement;
+        if (st) st.style.zIndex = '1150';
+        openContextMenu(r.left, r.top - 4, wrap(sa.menu!), { onClose: () => { menuOpen = false; if (st) st.style.zIndex = ''; if (!closed) start(); } });
       });
     } else btn.addEventListener('click', () => { sa.onClick?.(); void close('action2'); });
     el.append(btn);
@@ -172,6 +175,15 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
     el.append(btn);
   }
 
+  /** кнопки отдельной строкой под текстом: две кнопки или текст сжался в узкую колонку */
+  const stackActions = () => {
+    if (el.classList.contains('b24-toast--stacked')) return;
+    const btns = Array.from(el.querySelectorAll<HTMLElement>(':scope > .b24-toast__action'));
+    if (!btns.length) return;
+    el.classList.add('b24-toast--stacked');
+    el.append(h('div', { class: 'b24-toast__actions' }, ...btns));
+  };
+  if (secondaryAction) stackActions();
   if (onClick) {
     el.classList.add('b24-toast--clickable');
     const text = el.querySelector<HTMLElement>('.b24-toast__text')!;
@@ -214,6 +226,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
     stack.style.top = `${Math.max(16, Math.round(frameAnchorY() + 24))}px`;
   }
   stack.append(el);
+  if (action && !secondaryAction) { const tx = el.querySelector<HTMLElement>('.b24-toast__text'); if (tx && tx.getBoundingClientRect().height > parseFloat(getComputedStyle(tx).lineHeight || '20') * 2.5) stackActions(); }
   start();
   return { close };
 }
