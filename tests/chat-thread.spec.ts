@@ -13,11 +13,11 @@ test.describe('колонка треда', () => {
     await expect(col.locator('.b24-chat-thread-col__root .b24-chat-msg')).toHaveCount(1);
     await expect(col.locator('.b24-chat-thread-col__root')).toContainText('Акция на ролл');
     await expect(col.locator('.b24-chat-thread-col__divider')).toHaveText('2 ответа');
-    await expect(col.locator('.b24-chat-thread-col__feed .b24-chat-msg')).toHaveCount(2);
+    await expect(col.locator('.b24-chat-thread-col__feed > .b24-chat-feed > .b24-chat-feed__list > .b24-chat-msg')).toHaveCount(2);
     // поле ответа работает: ответ попадает в ленту, разделитель считает
     await col.locator('textarea').fill('Спасибо, понял');
     await col.locator('textarea').press('Enter');
-    await expect(col.locator('.b24-chat-thread-col__feed .b24-chat-msg')).toHaveCount(3);
+    await expect(col.locator('.b24-chat-thread-col__feed > .b24-chat-feed > .b24-chat-feed__list > .b24-chat-msg')).toHaveCount(3);
     await expect(col.locator('.b24-chat-thread-col__divider')).toHaveText('3 ответа');
     // колонка занимает всю высоту панели, лента прокручивается внутри, поле внизу
     const g = await col.evaluate((e) => { const a = e.closest('.b24-chat__aside')!.getBoundingClientRect(), c = e.getBoundingClientRect(), comp = e.querySelector('.b24-chat-thread-col__composer')!.getBoundingClientRect(); return { fill: Math.abs(a.height - c.height) < 2, bottom: Math.abs(a.bottom - comp.bottom) < 2 }; });

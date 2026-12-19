@@ -15,14 +15,38 @@ test.describe('колонка треда: плоский корень и реж�
     const bg = await root.locator('.b24-chat-msg__bubble').evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, sh: c.boxShadow, pad: c.paddingLeft }; });
     expect(bg).toEqual({ bg: 'rgba(0, 0, 0, 0)', sh: 'none', pad: '0px' });
     await expect(root.locator('.b24-chat-msg__meta')).toHaveCount(0);
-    const jump = head.locator('.b24-chat-thread-col__jump');
+    const jump = page.locator('.b24-chat-thread-col__strip .b24-chat-thread-col__jump');
     await expect(jump).toHaveAttribute('aria-label', 'Перейти к сообщению');
     await jump.click();
     expect(await page.evaluate(() => (window as any).__threadCalls)).toEqual(['jump:root']);
     await page.evaluate(() => (window as any).__thread.setCount(0));
     await expect(page.locator('.b24-chat-thread-col__divider')).toBeHidden();
     await page.evaluate(() => (window as any).__thread.setRoot({ id: 'root', dir: 'in', author: 'Мария Образцова', time: new Date(), text: 'Новый текст' }));
-    await expect(head.locator('.b24-chat-thread-col__jump')).toHaveCount(1);
+    await expect(page.locator('.b24-chat-thread-col__strip .b24-chat-thread-col__jump')).toHaveCount(1);
+    await expect(page.locator('.b24-chat-thread-col__strip-txt')).toHaveText('Новый текст');
+  });
+
+  test('полоса «Исходное сообщение»: значок вложения, корень — первый в ленте и прокручивается с ней, клик — к корню; без горизонтального скролла', async ({ page }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await open(page, '/chat.html?thread');
+    const col = page.locator('#chat-aside .b24-chat-thread-col');
+    const strip = col.locator('.b24-chat-thread-col__strip');
+    await expect(strip.locator('.b24-chat-pinbar__title')).toHaveText('Исходное сообщение · Мария Образцова');
+    await page.evaluate(() => (window as any).__thread.setRoot({ id: 'root', dir: 'in', author: 'Мария Образцова', time: new Date(), text: 'Длинный '.repeat(80), attachments: [{ type: 'video', url: 'https://example.com/v', width: 1920, height: 1080 }] }));
+    await expect(strip.locator('.b24-chat-thread-col__strip-msg > svg')).toHaveCount(1);
+    await page.evaluate(() => (window as any).__thread.setRoot({ id: 'root', dir: 'in', author: 'Мария Образцова', time: new Date(), attachments: [{ type: 'photo', url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }] }));
+    await expect(strip.locator('.b24-chat-thread-col__strip-txt')).toHaveText('Фото');
+    await page.evaluate(() => (window as any).__thread.setRoot({ id: 'root', dir: 'in', author: 'Мария Образцова', time: new Date(), text: 'Длинный текст '.repeat(60), attachments: [{ type: 'video', url: 'https://example.com/v', width: 1920, height: 1080 }] }));
+    const g = await col.evaluate((e) => {
+      const f = e.querySelector<HTMLElement>('.b24-chat-thread-col__feed .b24-chat-feed')!, r = e.querySelector<HTMLElement>('.b24-chat-thread-col__root')!;
+      return { first: f.querySelector('.b24-chat-thread-col__root') === Array.from(f.children).find((c) => c.matches('.b24-chat-thread-col__root')), noH: r.scrollWidth <= r.clientWidth + 1, noHFeed: f.scrollWidth <= f.clientWidth + 1, order: (r.compareDocumentPosition(f.querySelector('.b24-chat-thread-col__divider')!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, stripAbove: strip(e) };
+      function strip(x: Element) { return x.querySelector('.b24-chat-thread-col__strip')!.getBoundingClientRect().bottom <= x.querySelector('.b24-chat-thread-col__feed')!.getBoundingClientRect().top + 1; }
+    });
+    expect(g).toEqual({ first: true, noH: true, noHFeed: true, order: true, stripAbove: true });
+    await col.locator('.b24-chat-thread-col__feed > .b24-chat-feed').evaluate((e) => { e.scrollTop = e.scrollHeight; });
+    await strip.locator('.b24-chat-thread-col__strip-body').click();
+    await expect.poll(() => col.locator('.b24-chat-thread-col__feed > .b24-chat-feed').evaluate((e) => e.scrollTop)).toBe(0);
+    await expect(col.locator('.b24-chat-thread-col__root .b24-chat-msg')).toHaveClass(/is-flash/);
   });
 
   test('slider: панель поверх переписки, список слева доступен, Esc и затемнение — onClose, ширина тянется', async ({ page }) => {

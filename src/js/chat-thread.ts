@@ -3,6 +3,7 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { plural } from './controls';
 import { openContextMenu } from './context-menu';
+import { toPlain } from './chat-markup';
 import {
   createChatFeed, createChatComposer,
   type ChatMessage, type ChatFeedOptions, type ChatFeedHandle, type ChatComposerOptions, type ChatComposerHandle,
@@ -74,11 +75,12 @@ export function createChatThread(host: HTMLElement, options: ChatThreadOptions):
   const close = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-thread-col__close', 'aria-label': t('Закрыть тред'), title: t('Закрыть тред') }, html(icon('close', { size: 20 })));
   const head = h('div', { class: 'b24-chat-thread-col__head' }, back, h('span', { class: 'b24-chat-thread-col__titles' }, titleEl, whereEl),
     ...(options.onMuteToggle ? [bell] : []), ...(options.onLeave ? [more] : []), close);
+  const strip = h('div', { class: 'b24-chat-pinbar b24-chat-thread-col__strip' });
   const rootBox = h('div', { class: 'b24-chat-thread-col__root' });
   const divider = h('div', { class: 'b24-chat-thread-col__divider', role: 'separator' });
   const feedBox = h('div', { class: 'b24-chat-thread-col__feed' });
   const composerBox = h('div', { class: 'b24-chat-thread-col__composer' });
-  const el = h('div', { class: `b24-chat-thread-col is-mode-${mode}${options.onClose ? ' has-onclose' : ''}` }, head, rootBox, divider, feedBox, composerBox);
+  const el = h('div', { class: `b24-chat-thread-col is-mode-${mode}${options.onClose ? ' has-onclose' : ''}` }, head, strip, feedBox, composerBox);
   let slider: HTMLElement | null = null;
   let cleanup: (() => void) | null = null;
   if (mode === 'slider') {
@@ -139,34 +141,80 @@ export function createChatThread(host: HTMLElement, options: ChatThreadOptions):
   close.addEventListener('click', () => options.onClose?.());
   back.addEventListener('click', () => options.onClose?.());
 
-  // исходное сообщение — плоско, как в Slack: аватар, имя и время в строку, ниже текст и вложения; без пузыря и разделителя даты
+  // исходное сообщение — плоско, как в Slack: аватар, имя и время в строку, ниже текст и вложения; без пузыря и разделителя даты.
+  // Стоит первым элементом ленты ответов (прокручивается вместе с ней), над разделителем «N ответов»
   const rootFeed = createChatFeed(rootBox, { messages: [options.root], flat: true, ...(options.feed?.formatting != null ? { formatting: options.feed.formatting } : {}) });
-  const mountJump = () => {
-    if (!options.onRootJump) return;
-    const headEl = rootFeed.element.querySelector('.b24-chat-msg__flathead');
-    if (!headEl) return;
-    const jump = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-thread-col__jump', 'aria-label': t('Перейти к сообщению'), title: t('Перейти к сообщению') }, html(icon('arrowRight', { size: 16 })));
-    jump.addEventListener('click', () => options.onRootJump!(rootMsg));
-    headEl.append(jump);
-  };
-  mountJump();
   const feed = createChatFeed(feedBox, { ...options.feed, messages: options.feed?.messages ?? [] });
+  feed.element.insertBefore(divider, feed.element.querySelector('.b24-chat-feed__more'));
+  feed.element.insertBefore(rootBox, divider);
+
+  // компактная полоса под шапкой: «Исходное сообщение · автор», значок вложения и строка текста; клик — к корню в ленте
+  const attIcon = (m: ChatMessage): { icon: string; label: string } | null => {
+    const a = m.attachments?.[0];
+    if (!a) return null;
+    switch (a.type) {
+      case 'video': return { icon: 'video', label: t('Видео') };
+      case 'photo': return { icon: 'image', label: t('Фото') };
+      case 'file': return { icon: 'file', label: t('Файл') };
+      case 'voice': return { icon: 'mic', label: t('Голосовое сообщение') };
+      case 'sticker': return { icon: 'image', label: t('Стикер') };
+      case 'geo': return { icon: 'pin', label: t('Место') };
+      case 'poll': return { icon: 'list', label: t('Опрос') };
+      default: return null;
+    }
+  };
+  const paintStrip = () => {
+    const m = rootMsg;
+    const raw = (m.text ?? '').trim();
+    const plain = (options.feed?.formatting ? toPlain(raw) : raw).replace(/\s+/g, ' ');
+    const att = attIcon(m);
+    const txt = plain || att?.label || '';
+    const head = m.author ? `${t('Исходное сообщение')} · ${m.author}` : t('Исходное сообщение');
+    const body = h('button', { type: 'button', class: 'b24-chat-pinbar__body b24-chat-thread-col__strip-body', title: t('Показать исходное сообщение') },
+      h('span', { class: 'b24-chat-pinbar__text' }, h('span', { class: 'b24-chat-pinbar__title' }, head),
+        h('span', { class: 'b24-chat-pinbar__msg b24-chat-thread-col__strip-msg' }, ...(att ? [html(icon(att.icon as 'video', { size: 14 }))] : []), h('span', { class: 'b24-chat-thread-col__strip-txt' }, txt))));
+    body.addEventListener('click', () => void toRoot());
+    strip.replaceChildren(body);
+    if (options.onRootJump) {
+      const jump = h('button', { type: 'button', class: 'b24-chat-pinbar__x b24-chat-thread-col__jump', 'aria-label': t('Перейти к сообщению'), title: t('Перейти к сообщению') }, html(icon('arrowRight', { size: 16 })));
+      jump.addEventListener('click', () => options.onRootJump!(rootMsg));
+      strip.append(jump);
+    }
+  };
+  // плавно к корню: подгружаем старые ответы до упора, подсвечиваем
+  let toRootBusy = false;
+  const toRoot = async () => {
+    if (toRootBusy) return;
+    toRootBusy = true;
+    try {
+      const sc = feed.element;
+      for (let i = 0; i < 50 && options.feed?.onLoadMore && sc.querySelector('.b24-chat-feed__more:not([hidden])'); i++) {
+        const before = sc.querySelectorAll(':scope > .b24-chat-feed__list .b24-chat-msg').length;
+        (sc.querySelector('.b24-chat-feed__more') as HTMLButtonElement).click();
+        for (let k = 0; k < 40; k++) { await new Promise((r) => setTimeout(r, 50)); if (sc.querySelectorAll(':scope > .b24-chat-feed__list .b24-chat-msg').length !== before || !sc.querySelector('.b24-chat-feed__more:not([hidden])')) break; }
+      }
+      sc.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      const msg = rootBox.querySelector<HTMLElement>('.b24-chat-msg');
+      if (msg) { msg.classList.remove('is-flash'); void msg.offsetWidth; msg.classList.add('is-flash'); setTimeout(() => msg.classList.remove('is-flash'), 2000); }
+    } finally { toRootBusy = false; }
+  };
+  paintStrip();
   const composer = options.composer ? createChatComposer(composerBox, options.composer) : null;
   composerBox.hidden = !composer;
 
   // число ответов берём из ленты, если count не задан: следим за заменой сообщений
-  const countFromFeed = () => feed.element.querySelectorAll('.b24-chat-msg').length;
+  const countFromFeed = () => feed.element.querySelectorAll(':scope > .b24-chat-feed__list .b24-chat-msg').length;
   const paintCount = () => { const n = count ?? countFromFeed(); divider.textContent = n > 0 ? `${n} ${t(plural(n, ['ответ', 'ответа', 'ответов']))}` : ''; divider.hidden = !(n > 0); };
   paintCount();
   const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(() => { if (count == null) paintCount(); }) : null;
-  mo?.observe(feed.element, { childList: true, subtree: true });
+  mo?.observe(feed.element.querySelector(':scope > .b24-chat-feed__list')!, { childList: true, subtree: true });
 
   return {
     element: el,
     feed,
     composer,
     mode,
-    setRoot(m) { rootMsg = m; rootFeed.setMessages([m]); mountJump(); },
+    setRoot(m) { rootMsg = m; rootFeed.setMessages([m]); paintStrip(); },
     setWhere(text) { whereEl.textContent = text ?? ''; whereEl.hidden = !text; },
     setCount(n) { count = n; paintCount(); },
     setMuted(v) { muted = v; paintBell(); },
