@@ -453,6 +453,29 @@ test('панель мессенджера: группы «Линии» / «Со�
   await page.evaluate(() => (window as any).__gbar.destroy());
 });
 
+test('панель мессенджера: действия с place: top — вверху после «Все чаты», setActions раскладывает по местам', async ({ page }) => {
+  await open(page, '/chat.html');
+  const r = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    let clicked = 0;
+    const bar = B.createMessengerBar({ items: [{ id: 'a', name: 'Анна' }], onAll: () => {}, actions: [
+      { id: 'help', icon: 'question', label: 'Помощь', place: 'top', counter: 2, onClick: () => { clicked++; } },
+      { id: 'bell', icon: 'bell', label: 'Уведомления' },
+    ] });
+    (window as any).__tbar = bar;
+    const ids = (sel: string) => Array.from(bar.element.querySelectorAll(sel)).map((b: any) => b.dataset.id || 'all');
+    const first = { top: ids('.b24-im-bar__top > button'), bottom: ids('.b24-im-bar__bottom > button') };
+    bar.element.querySelector('.b24-im-bar__top [data-id="help"]').click();
+    bar.setActions([{ id: 'help', icon: 'question', label: 'Помощь', place: 'top', active: true }, { id: 'bell', icon: 'bell', label: 'Уведомления', place: 'top' }, { id: 'phone', icon: 'phone', label: 'Звонки' }]);
+    return { first, clicked, second: { top: ids('.b24-im-bar__top > button'), bottom: ids('.b24-im-bar__bottom > button') }, counter: bar.element.querySelectorAll('.b24-im-bar__top .b24-im-bar__counter').length };
+  });
+  expect(r.first).toEqual({ top: ['all', 'help'], bottom: ['bell'] });
+  expect(r.clicked).toBe(1);
+  expect(r.second).toEqual({ top: ['all', 'help', 'bell'], bottom: ['phone'] });
+  await expect(page.locator('.b24-im-bar').last().locator('.b24-im-bar__top [data-id="help"]')).toHaveAttribute('data-tip', 'Помощь');
+  await page.evaluate(() => (window as any).__tbar.destroy());
+});
+
 test('чаты: реакции внутри пузыря (reactionsInBubble), аватары вместо числа', async ({ page }) => {
   await open(page, '/chat.html');
   const r = await page.evaluate(() => {

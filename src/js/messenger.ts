@@ -44,6 +44,8 @@ export interface MessengerBarGroup {
 }
 export interface MessengerBarAction {
   id: string;
+  /** где кнопка: bottom (по умолчанию) — внизу панели; top — вверху, над списком диалогов, после «Все чаты» */
+  place?: 'top' | 'bottom';
   icon: IconName;
   label: string;
   counter?: number;
@@ -120,12 +122,22 @@ export function createMessengerBar(options: MessengerBarOptions): MessengerBarHa
   const typingText = (it: MessengerBarItem) => (typeof it.typing === 'string' ? it.typing : t('печатает…'));
   const label = (it: MessengerBarItem) => [it.name, it.channel, it.typing ? typingText(it) : ''].filter(Boolean).join(' · ');
 
+  const actionBtn = (a: MessengerBarAction) => {
+    const cls = ['b24-im-bar__btn', 'b24-im-bar__action', a.variant ? `b24-im-bar__action--${a.variant}` : '', a.pulse ? 'is-pulse' : '', a.active ? 'is-active' : '', a.className ?? ''].filter(Boolean).join(' ');
+    const b = h('button', { type: 'button', class: cls, 'data-id': a.id, 'aria-label': a.label, 'data-tip': a.label, 'aria-pressed': a.active ? 'true' : undefined, disabled: a.disabled || undefined }, html(icon(a.icon)), counterEl(a.counter));
+    if (a.status && a.status !== 'unknown') b.append(h('span', { class: `b24-im-bar__dot is-${a.status}`, 'aria-hidden': 'true' }));
+    b.addEventListener('click', (e) => a.onClick?.(b, e));
+    return b;
+  };
   const renderTop = () => {
     top.replaceChildren();
-    if (!options.onAll) return;
+    if (options.onAll) top.append(allBtn());
+    top.append(...actions.filter((a) => a.place === 'top').map(actionBtn));
+  };
+  const allBtn = () => {
     const b = h('button', { type: 'button', class: 'b24-im-bar__btn b24-im-bar__all', 'aria-label': options.allLabel ?? t('Все чаты'), 'data-tip': options.allLabel ?? t('Все чаты') }, html(icon('chat')), counterEl(allCounter));
     b.addEventListener('click', () => options.onAll!());
-    top.append(b);
+    return b;
   };
   const itemEl = (it: MessengerBarItem) => {
     const b = h('button', {
@@ -167,15 +179,7 @@ export function createMessengerBar(options: MessengerBarOptions): MessengerBarHa
     }
     list.replaceChildren(...out);
   };
-  const renderBottom = () => {
-    bottom.replaceChildren(...actions.map((a) => {
-      const cls = ['b24-im-bar__btn', 'b24-im-bar__action', a.variant ? `b24-im-bar__action--${a.variant}` : '', a.pulse ? 'is-pulse' : '', a.active ? 'is-active' : '', a.className ?? ''].filter(Boolean).join(' ');
-      const b = h('button', { type: 'button', class: cls, 'data-id': a.id, 'aria-label': a.label, 'data-tip': a.label, 'aria-pressed': a.active ? 'true' : undefined, disabled: a.disabled || undefined }, html(icon(a.icon)), counterEl(a.counter));
-      if (a.status && a.status !== 'unknown') b.append(h('span', { class: `b24-im-bar__dot is-${a.status}`, 'aria-hidden': 'true' }));
-      b.addEventListener('click', (e) => a.onClick?.(b, e));
-      return b;
-    }));
-  };
+  const renderBottom = () => { bottom.replaceChildren(...actions.filter((a) => a.place !== 'top').map(actionBtn)); };
 
   list.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.b24-im-bar__item');
@@ -213,7 +217,7 @@ export function createMessengerBar(options: MessengerBarOptions): MessengerBarHa
         if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
       });
     },
-    setActions(next) { actions = next; renderBottom(); },
+    setActions(next) { actions = next; renderTop(); renderBottom(); },
     setGroups(next) {
       barGroups = next;
       if (options.groupStyle === 'card') list.setAttribute('role', next?.length ? 'presentation' : 'list');
