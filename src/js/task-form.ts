@@ -6,7 +6,9 @@ import { createCombobox, type ComboItem, type CreateComboboxHandle } from './com
 import { createSortable, type SortableHandle } from './sortable';
 import { datepicker } from './calendar';
 import { timepicker, parseTime, formatTime } from './timepicker';
-import { formatDate, parseDate, startOfDay, addDays } from './date';
+import { formatDate, parseDate, startOfDay, addDays, MONTHS_GENITIVE } from './date';
+import { popover } from './controls';
+import { avatarHtml } from './avatar';
 import { openContextMenu } from './context-menu';
 
 /* ── Форма задачи (taskForm) и редактор шаблона (templateEditor) ──
@@ -80,7 +82,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const num = (v: string): number | null => { const s = v.replace(/\s/g, '').replace(',', '.'); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 
 /** Вкладки исполнителя + выбор */
-function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
+function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null, onPick?: (v: TaskAssignee | null) => void) {
   type Tab = 'user' | 'position' | 'shift';
   const tabs: Array<[Tab, string]> = [['user', t('Человек')]];
   if (o.positions?.length) tabs.push(['position', t('Должность')]);
@@ -106,14 +108,14 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
         value: cur?.type === 'user' && !cur.fromShift ? cur.id : null,
         ...(o.people ? { load: async (q: string) => { const r = await o.people!(q); r.forEach((p) => known.set(p.id, p)); return r.map(toItem); } } : {}),
         emptyText: t('Никого не нашли'),
-        onChange: (v) => { const p = typeof v === 'string' ? known.get(v) : null; cur = p ? { type: 'user', id: p.id, name: p.name, avatar: p.avatar } : null; },
+        onChange: (v) => { const p = typeof v === 'string' ? known.get(v) : null; cur = p ? { type: 'user', id: p.id, name: p.name, avatar: p.avatar } : null; onPick?.(cur); },
       });
     } else if (tab === 'position') {
       combo = createCombobox(box, {
         searchable: (o.positions?.length ?? 0) > 7, placeholder: t('Выберите должность'), ariaLabel: t('Должность'),
         items: (o.positions ?? []).map((p) => ({ value: p.id, label: p.name })),
         value: cur?.type === 'position' ? cur.id : null,
-        onChange: (v) => { const p = o.positions?.find((x) => x.id === v); cur = p ? { type: 'position', id: p.id, name: p.name } : null; },
+        onChange: (v) => { const p = o.positions?.find((x) => x.id === v); cur = p ? { type: 'position', id: p.id, name: p.name } : null; onPick?.(cur); },
       });
     } else {
       const list = h('div', { class: 'b24-task-form__shift', role: 'radiogroup', 'aria-label': t('Кто на смене') });
@@ -123,13 +125,13 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
         const anyBtns = anyOpts.map((pos) => {
           const on = cur?.type === 'shift' && (cur.id ?? null) === (pos?.id ?? null);
           const b = h('button', { type: 'button', role: 'radio', class: `b24-task-form__chip is-any${on ? ' is-active' : ''}`, 'aria-checked': String(on), 'data-person': '', 'data-shift-position': pos?.id ?? '' }, pos ? `${t('Любой на смене')} · ${pos.name}` : t('Любой на смене'));
-          b.addEventListener('click', () => { cur = pos ? { type: 'shift', id: pos.id, name: pos.name } : { type: 'shift' }; paint(people); });
+          b.addEventListener('click', () => { cur = pos ? { type: 'shift', id: pos.id, name: pos.name } : { type: 'shift' }; paint(people); onPick?.(cur); });
           return b;
         });
         const peopleBtns = people.map((p) => {
           const on = cur?.type === 'user' && cur.id === p.id;
           const b = h('button', { type: 'button', role: 'radio', class: `b24-task-form__chip${on ? ' is-active' : ''}`, 'aria-checked': String(on), 'data-person': p.id }, p.name, ...(p.caption ? [h('span', { class: 'b24-task-form__chipsub' }, p.caption)] : []));
-          b.addEventListener('click', () => { cur = { type: 'user', id: p.id, name: p.name, avatar: p.avatar, fromShift: true }; paint(people); });
+          b.addEventListener('click', () => { cur = { type: 'user', id: p.id, name: p.name, avatar: p.avatar, fromShift: true }; paint(people); onPick?.(cur); });
           return b;
         });
         list.replaceChildren(...anyBtns, ...peopleBtns);
@@ -547,5 +549,148 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
     m.element.classList.add('b24-task-form-modal');
     queueMicrotask(() => { if (!v.name) nameIn.focus(); });
     void m.result.then((res) => { tpDl.destroy(); tpRep.destroy(); f.who.destroy(); f.list.destroy(); resolve((res as TaskTemplateData | 'deleted' | undefined) ?? null); });
+  });
+}
+
+/* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
+ * Окно без шапки: крупное «Название задачи», огонёк «Срочно», ×; «Описание»; строки «Исполнитель» и «Крайний срок» (клик — выбор во всплывающем окне);
+ * кнопки-блоки «Чек-лист», «Нужно фото», «Нужна проверка», «Оплата»; внизу «Создать», «Отмена» и справа «Полная форма» — открывает taskForm с набранным.
+ */
+export interface QuickTaskFormOptions extends TaskFormOptions {
+  /** подпись ссылки «Полная форма»; false — без неё */
+  fullFormText?: string | false;
+}
+export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskFormData | null> {
+  const v = options.value ?? {};
+  let assignee: TaskAssignee | null = v.assignee ?? null;
+  let deadline: number | null = v.deadline ?? null;
+  let urgent = !!v.urgent;
+  let needPhoto = !!v.needPhoto;
+  let needReview = !!v.needReview;
+  const titleIn = h('input', { type: 'text', class: 'b24-quicktask__title', placeholder: t('Название задачи'), 'aria-label': t('Название задачи'), maxlength: '255', value: v.title ?? '' }) as HTMLInputElement;
+  const descIn = h('textarea', { class: 'b24-quicktask__desc', rows: '1', placeholder: t('Описание'), 'aria-label': t('Описание') }) as HTMLTextAreaElement;
+  descIn.value = v.description ?? '';
+  const fitDesc = () => { descIn.style.height = 'auto'; descIn.style.height = `${Math.min(200, descIn.scrollHeight)}px`; };
+  descIn.addEventListener('input', fitDesc);
+  const fire = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-quicktask__urgent', 'aria-pressed': String(urgent), 'aria-label': t('Срочно'), title: t('Срочно') }, html(icon('flame', { size: 20 }))) as HTMLButtonElement;
+  fire.addEventListener('click', () => { urgent = !urgent; fire.setAttribute('aria-pressed', String(urgent)); });
+  const closeX = h('button', { type: 'button', class: 'b24-close b24-quicktask__close', 'aria-label': t('Закрыть') }, html(icon('close')));
+
+  /* строки «Исполнитель» и «Крайний срок»: значение — кнопка, выбор — во всплывающем окне */
+  const whoBtn = h('button', { type: 'button', class: 'b24-quicktask__value', 'data-row': 'assignee' }) as HTMLButtonElement;
+  const dlBtn = h('button', { type: 'button', class: 'b24-quicktask__value', 'data-row': 'deadline' }) as HTMLButtonElement;
+  const paintWho = () => {
+    const a = assignee;
+    const label = !a ? t('Выбрать') : a.type === 'user' ? a.name : a.type === 'position' ? `${t('Должность')}: ${a.name}` : a.name ? `${t('Любой на смене')} · ${a.name}` : t('Любой на смене');
+    whoBtn.classList.toggle('is-empty', !a);
+    whoBtn.replaceChildren(...(a?.type === 'user' ? [html(avatarHtml(a.name, a.avatar, 'xs')).firstElementChild!] : [html(icon(a ? 'users' : 'userPlus', { size: 16 }))]), h('span', {}, label));
+  };
+  const paintDl = () => {
+    dlBtn.classList.toggle('is-empty', deadline == null);
+    const d = deadline != null ? new Date(deadline) : null;
+    dlBtn.replaceChildren(html(icon('calendar', { size: 16 })), h('span', {}, d ? `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''} ${formatTime(d.getHours() * 60 + d.getMinutes())}` : t('Без срока')));
+  };
+  paintWho(); paintDl();
+  let pop: { handle: ReturnType<typeof popover>; anchor: HTMLElement; done?: () => void } | null = null;
+  const closePop = () => { const p = pop; pop = null; p?.handle.close(); };
+  const openPop = (anchor: HTMLElement, content: HTMLElement, done?: () => void) => {
+    if (pop?.anchor === anchor) { closePop(); return; }
+    closePop();
+    const handle = popover(anchor, { content, width: 380, placement: 'bottom', closeOnOutside: false, closable: false, className: 'b24-quicktask__pop', onClose: () => { done?.(); if (pop?.handle === handle) pop = null; } });
+    pop = { handle, anchor, done };
+  };
+  let picker: ReturnType<typeof assigneePicker> | null = null;
+  whoBtn.addEventListener('click', () => {
+    picker?.destroy();
+    picker = assigneePicker(options, assignee, (a) => { assignee = a; paintWho(); if (a) closePop(); });
+    openPop(whoBtn, picker.element);
+  });
+  let dl: ReturnType<typeof deadlineBox> | null = null;
+  dlBtn.addEventListener('click', () => {
+    dl?.destroy();
+    dl = deadlineBox(options, deadline);
+    const apply = () => { const x = dl?.get(); if (x !== undefined) { deadline = x; paintDl(); } };
+    dl.element.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-quick]')) { apply(); closePop(); } });
+    dl.element.addEventListener('change', apply);
+    const ok = h('button', { type: 'button', class: 'b24-btn b24-btn--primary b24-btn--sm' }, t('Готово'));
+    ok.addEventListener('click', () => { apply(); closePop(); });
+    openPop(dlBtn, h('div', { class: 'b24-quicktask__dlpop' }, dl.element, h('div', { class: 'b24-quicktask__popfoot' }, ok)), apply);
+  });
+
+  /* блоки по кнопкам */
+  const steps = stepsEditor((v.checklist ?? []).map((x) => ({ kind: 'item', ...x })), false);
+  const listBox = h('div', { class: 'b24-quicktask__block', hidden: v.checklist?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Чек-лист')), steps.element);
+  const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input b24-input--sm b24-quicktask__pay', placeholder: '0', 'aria-label': t('Оплата, ₽'), value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
+  const payBox = h('div', { class: 'b24-quicktask__row', hidden: v.pay != null ? undefined : '' }, h('span', { class: 'b24-quicktask__label' }, t('Оплата, ₽')), payIn);
+  const chip = (label: string, ic: Parameters<typeof icon>[0], on: boolean, cb: (btn: HTMLButtonElement) => void) => {
+    const b = h('button', { type: 'button', class: `b24-quicktask__chip${on ? ' is-on' : ''}`, 'aria-pressed': String(on) }, html(icon(ic, { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
+    b.addEventListener('click', () => cb(b));
+    return b;
+  };
+  const press = (b: HTMLButtonElement, on: boolean) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); };
+  const chips = h('div', { class: 'b24-quicktask__chips' },
+    chip(t('Чек-лист'), 'list', !listBox.hidden, (b) => { listBox.hidden = !listBox.hidden; press(b, !listBox.hidden); if (!listBox.hidden && !steps.get().length) (steps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click(); }),
+    chip(t('Нужно фото'), 'image', needPhoto, (b) => { needPhoto = !needPhoto; press(b, needPhoto); }),
+    chip(t('Нужна проверка'), 'eye', needReview, (b) => { needReview = !needReview; press(b, needReview); }),
+    ...(options.showPay ? [chip(t('Оплата'), 'ticket', !payBox.hidden, (b) => { payBox.hidden = !payBox.hidden; press(b, !payBox.hidden); if (!payBox.hidden) payIn.focus(); })] : []));
+  const error = h('div', { class: 'b24-task-form__error', role: 'alert', hidden: '' });
+  const createBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? t('Создать')) as HTMLButtonElement;
+  const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
+  const fullBtn = options.fullFormText === false ? null : h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-quicktask__full' }, options.fullFormText ?? t('Полная форма'));
+  const body = h('div', { class: 'b24-quicktask' },
+    h('div', { class: 'b24-quicktask__head' }, titleIn, fire, closeX),
+    descIn,
+    h('div', { class: 'b24-quicktask__rows' },
+      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Исполнитель')), whoBtn),
+      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Крайний срок')), dlBtn),
+      payBox),
+    listBox,
+    h('hr', { class: 'b24-quicktask__sep' }),
+    chips,
+    error,
+    h('div', { class: 'b24-quicktask__foot' }, createBtn, cancelBtn, ...(fullBtn ? [fullBtn] : [])));
+  const collect = (): TaskFormData => ({
+    title: titleIn.value.trim(), description: descIn.value.trim(), assignee, deadline, urgent, needPhoto, needReview,
+    pay: payBox.hidden ? null : (() => { const n = num(payIn.value); return n == null || Number.isNaN(n) ? null : n; })(),
+    checklist: listBox.hidden ? [] : steps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
+    templateId: v.templateId ?? null,
+  });
+  return new Promise((resolve) => {
+    let full = false;
+    const m = modal({ content: body, size: 'sm', width: 580 });
+    m.element.classList.add('b24-quicktask-modal');
+    const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); };
+    let busy = false;
+    createBtn.addEventListener('click', async () => {
+      if (busy) return;
+      error.hidden = true;
+      const data = collect();
+      if (!data.title) return fail(t('Введите название задачи'), titleIn);
+      if (!data.assignee && options.requireAssignee !== false) return fail(t('Выберите исполнителя'), whoBtn);
+      if (options.showPay && !payBox.hidden && Number.isNaN(num(payIn.value) as number)) return fail(t('Введите сумму числом'), payIn);
+      const r = options.onSubmit?.(data);
+      let res: void | boolean | string = r as void | boolean | string;
+      if (r && typeof (r as Promise<unknown>).then === 'function') {
+        busy = true; createBtn.classList.add('b24-btn--loading');
+        try { res = await (r as Promise<void | boolean | string>); } catch { res = t('Не удалось сохранить'); } finally { busy = false; createBtn.classList.remove('b24-btn--loading'); }
+      }
+      if (typeof res === 'string') return fail(res);
+      if (res === false) return;
+      void m.close(data);
+    });
+    cancelBtn.addEventListener('click', () => void m.close(undefined));
+    closeX.addEventListener('click', () => void m.close(undefined));
+    fullBtn?.addEventListener('click', () => { full = true; void m.close(collect()); });
+    titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); createBtn.click(); } });
+    // клик по окну мимо всплывающего выбора — закрыть его
+    const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; if (pop && m.element.contains(tg) && !pop.anchor.contains(tg)) closePop(); };
+    document.addEventListener('mousedown', onDown, true);
+    queueMicrotask(() => { titleIn.focus(); fitDesc(); });
+    void m.result.then((res) => {
+      document.removeEventListener('mousedown', onDown, true);
+      closePop(); picker?.destroy(); dl?.destroy(); steps.destroy();
+      if (full) { const { fullFormText: _f, ...rest } = options; resolve(taskForm({ ...rest, value: { ...v, ...(res as TaskFormData) } })); return; }
+      resolve((res as TaskFormData | undefined) ?? null);
+    });
   });
 }

@@ -337,3 +337,50 @@ test('полоса важного: «Всего N важных сообщени�
   await page.evaluate(() => (window as any).__ic.setImportant(null));
   await expect(host.locator('.b24-chat-composer__important')).toBeHidden();
 });
+
+test('quickTaskForm: «+» в чатах задач — название, огонёк, исполнитель и срок во всплывающем выборе, чек-лист по кнопке, «Полная форма»', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html?tasks');
+  const list = page.locator('#chat-list');
+  await expect(page.locator('#task-quick')).toBeHidden();
+  await list.getByRole('tab', { name: /Задачи/ }).click();
+  await page.locator('#task-quick').click();
+  const form = page.locator('.b24-quicktask');
+  await expect(form.getByPlaceholder('Название задачи')).toBeFocused();
+  await expect(form.locator('[data-row="assignee"] > span').last()).toHaveText('Иван Примеров');
+  await expect(form.locator('[data-row="deadline"]')).toContainText('19:00');
+  await form.getByRole('button', { name: 'Создать' }).click();
+  await expect(form.locator('.b24-task-form__error')).toHaveText('Введите название задачи');
+  await form.getByPlaceholder('Название задачи').fill('Проверить холодильник');
+  await form.getByRole('button', { name: 'Срочно' }).click();
+  // исполнитель: должность
+  await form.locator('[data-row="assignee"]').click();
+  const pop = page.locator('.b24-quicktask__pop');
+  await pop.getByRole('tab', { name: 'Кто на смене' }).click();
+  await pop.getByRole('radio', { name: 'Пётр Тестов' }).click();
+  await expect(pop).toBeHidden();
+  await expect(form.locator('[data-row="assignee"] > span').last()).toHaveText('Пётр Тестов');
+  // срок: «Без срока»
+  await form.locator('[data-row="deadline"]').click();
+  await page.locator('.b24-quicktask__pop').getByRole('button', { name: 'Без срока' }).click();
+  await expect(form.locator('[data-row="deadline"]')).toHaveText('Без срока');
+  // чек-лист по кнопке: сразу пустой пункт
+  await form.getByRole('button', { name: 'Чек-лист' }).click();
+  await form.getByRole('textbox', { name: 'Пункт' }).fill('Температура +4');
+  await form.getByRole('button', { name: 'Нужно фото' }).click();
+  await form.getByRole('button', { name: 'Создать' }).click();
+  await expect(form).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__task_result)).toEqual({
+    title: 'Проверить холодильник', description: '', assignee: { type: 'user', id: '2', name: 'Пётр Тестов', fromShift: true }, deadline: null,
+    urgent: true, needPhoto: true, needReview: false, pay: null, checklist: [{ text: 'Температура +4' }], templateId: null,
+  });
+  // «Полная форма» — taskForm с набранным
+  await page.locator('#task-quick').click();
+  await page.locator('.b24-quicktask').getByPlaceholder('Название задачи').fill('Из быстрой');
+  await page.locator('.b24-quicktask').getByRole('button', { name: 'Полная форма' }).click();
+  const full = page.getByRole('dialog', { name: 'Задача' });
+  await expect(full.getByPlaceholder('Что нужно сделать')).toHaveValue('Из быстрой');
+  await full.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(full).toBeHidden();
+  expect((await page.evaluate(() => (window as any).__task_result)).title).toBe('Из быстрой');
+  expect(errors()).toEqual([]);
+});

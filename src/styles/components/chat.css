@@ -1245,3 +1245,42 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
   .b24-task-card__label { margin-top: 4px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-normal); color: var(--b24-text-secondary); }
   .b24-task-card__urgent { display: none; }
 }
+
+/* ── Быстрая форма задачи (quickTaskForm) ──
+ * .b24-quicktask-modal (шапка окна скрыта) > .b24-quicktask: __head (__title, __urgent, __close) · __desc · __rows (__row: __label + __value) · __block · __sep · __chips · __foot
+ */
+.b24-quicktask-modal > .b24-modal__header { display: none; }
+.b24-quicktask-modal > .b24-modal__body { padding: 22px 24px 20px; }
+.b24-quicktask { display: flex; flex-direction: column; gap: 12px; }
+.b24-quicktask__head { display: flex; align-items: center; gap: 6px; }
+.b24-quicktask__title { flex: 1 1 auto; min-width: 0; padding: 0; font: inherit; font-size: var(--b24-font-size-2xl); font-weight: var(--b24-font-weight-medium); color: var(--b24-text-primary); background: none; border: 0; outline: 0; }
+.b24-quicktask__title::placeholder, .b24-quicktask__desc::placeholder { color: var(--b24-text-subtle); }
+.b24-quicktask__urgent { color: var(--b24-text-secondary); }
+.b24-quicktask__urgent[aria-pressed="true"] { color: var(--b24-color-danger); background: var(--b24-color-soft-red-3, #fff0f0); }
+.b24-quicktask__close { margin: 0; }
+.b24-quicktask__desc { width: 100%; min-height: 24px; padding: 0; font: inherit; font-size: var(--b24-font-size-md); line-height: 1.5; color: var(--b24-text-primary); background: none; border: 0; outline: 0; resize: none; }
+.b24-quicktask__rows { display: flex; flex-direction: column; gap: 6px; }
+.b24-quicktask__row { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; min-height: 34px; }
+.b24-quicktask__row[hidden], .b24-quicktask__block[hidden] { display: none; }
+.b24-quicktask__label { color: var(--b24-text-secondary); }
+.b24-quicktask__value { display: inline-flex; align-items: center; gap: 8px; justify-self: start; max-width: 100%; min-height: 32px; padding: 4px 10px 4px 6px; font: inherit; color: var(--b24-text-primary); background: none; border: 0; border-radius: var(--b24-radius-sm); cursor: pointer; }
+.b24-quicktask__value:hover { background: var(--b24-bg-hover); }
+.b24-quicktask__value:focus-visible { outline: 2px solid var(--b24-focus-color); }
+.b24-quicktask__value > svg { flex: 0 0 auto; color: var(--b24-color-primary); }
+.b24-quicktask__value > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-quicktask__value.is-empty { color: var(--b24-color-link); }
+.b24-quicktask__value .b24-avatar { --_s: 22px; }
+.b24-quicktask__pay { width: 140px; }
+.b24-quicktask__block { display: flex; flex-direction: column; gap: 6px; }
+.b24-quicktask__blocktitle { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-quicktask__sep { margin: 2px 0; border: 0; border-top: 1px solid var(--b24-divider); }
+.b24-quicktask__chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.b24-quicktask__chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); background: var(--b24-bg-surface); border: 1px solid var(--b24-border-field); border-radius: var(--b24-radius-sm); cursor: pointer; }
+.b24-quicktask__chip:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-quicktask__chip.is-on { color: var(--b24-color-primary); border-color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 8%, var(--b24-bg-surface)); }
+.b24-quicktask__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-quicktask__foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.b24-quicktask__full { margin-left: auto; color: var(--b24-text-secondary); }
+.b24-quicktask__dlpop { display: flex; flex-direction: column; gap: 10px; }
+.b24-quicktask__popfoot { display: flex; justify-content: flex-end; }
+@media (max-width: 480px) { .b24-quicktask__row { grid-template-columns: 110px minmax(0, 1fr); } }

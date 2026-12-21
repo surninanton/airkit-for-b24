@@ -12,7 +12,7 @@
     <div id="header"></div>
     <div class="b24-chat" data-b24-chat id="chat">
       <div class="b24-chat__list">
-        <div class="b24-chat__list-head"><input class="b24-input b24-input--sm" type="search" placeholder="Поиск по диалогам" id="chat-search" aria-label="Поиск по диалогам"></div>
+        <div class="b24-chat__list-head" style="display:flex;gap:8px;align-items:center"><input class="b24-input b24-input--sm" type="search" placeholder="Поиск по диалогам" id="chat-search" aria-label="Поиск по диалогам"><button type="button" class="b24-btn b24-btn--primary b24-btn--sm b24-btn--icon" id="task-quick" aria-label="Новая задача" title="Новая задача" hidden style="flex:0 0 auto;border-radius:50%"></button></div>
         <div id="chat-list" style="display:contents"></div>
       </div>
       <div class="b24-chat__main" id="chat-main">
@@ -114,6 +114,8 @@
   const older = (n) => Array.from({ length: n }, (_, i) => ({ id: `o${msgId++}`, dir: i % 2 ? 'out' : 'in', author: i % 2 ? 'Оператор Елена' : undefined, time: day(2, 12, i * 3), text: i % 2 ? 'Уточните, пожалуйста, номер заказа.' : `Раннее сообщение №${i + 1}`, status: i % 2 ? 'read' : undefined }));
   // задачи (?tasks): чаты задач в разделе «Задачи», плашки в ленте; данные и окна — demo/tasks-demo.ts
   installTaskDemo(B24UI);
+  document.getElementById('task-quick').innerHTML = B24UI.icon('plus');
+  document.getElementById('task-quick').addEventListener('click', () => window.__quickTask());
   const feeds = {
     d1: [
       ...older(6),
@@ -168,6 +170,8 @@
     onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); else if (window.__tasks.some((x) => x.id === id)) window.__openTask(id); },
     ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 4, emptyText: 'Обсуждений задач нет' }] : [])], onSectionChange: (id) => {
       list.setItems(id === 'threads' ? threadRows : id === 'tasks' ? taskRows() : dialogs);
+      // «+» у поиска — быстрая форма задачи, только в разделе «Задачи»
+      document.getElementById('task-quick').hidden = id !== 'tasks';
     } } : {}),
   });
   let loaded = 0;

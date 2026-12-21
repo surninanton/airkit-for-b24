@@ -24,6 +24,11 @@ export function installTaskDemo(B24UI: any) {
     showPay: true,
   };
   w.__taskForm = null;
+  // быстрая форма (как «+» в чатах задач Б24): исполнитель — я, срок — завтра 19:00; «Полная форма» — taskForm с набранным
+  w.__quickTask = () => {
+    const tm = new Date(); tm.setDate(tm.getDate() + 1); tm.setHours(19, 0, 0, 0);
+    w.__taskForm = B24UI.quickTaskForm({ ...formCommon, shiftEnd: today(23, 0), value: { assignee: { type: 'user', id: '1', name: 'Иван Примеров' }, deadline: tm.getTime() } }).then((d) => { w.__task_result = d; return d; });
+  };
   w.__newTask = () => { w.__taskForm = B24UI.taskForm({
     ...formCommon,
     shiftEnd: today(23, 0),
