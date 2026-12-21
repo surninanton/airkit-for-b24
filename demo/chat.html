@@ -444,6 +444,7 @@
       actions: B24UI.taskClosed(tk) ? [] : ['done', 'return'],
       onAction: (a) => { window.__task_calls.push(`details:${a}`); },
       onItemToggle: (cid, done) => window.__task_calls.push(`item:${cid}:${done}`),
+      onItemPhoto: (cid, f) => { window.__task_calls.push(`details-photo:${cid}`); return new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 300)); },
     });
   };
   window.__openTaskChat = openTaskChat;

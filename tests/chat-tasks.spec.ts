@@ -62,6 +62,15 @@ test('раздел «Задачи» в чатах — чаты задач: ст�
   await details.locator('[data-task-action="done"]').click();
   expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['item:c4:true', 'details:done']);
   // «Открыть задачу» — слайдер
+  // фото к пункту с needPhoto: обязательный без фото отметить нельзя, после загрузки — миниатюра и галочка доступна
+  const c3 = details.locator('.b24-task__item[data-id="c3"]');
+  await expect(c3.locator('input[type="checkbox"]')).toBeDisabled();
+  await c3.locator('input[type="file"]').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
+  await expect(c3.locator('.b24-task__thumb img')).toBeVisible();
+  await expect(c3.locator('input[type="checkbox"]')).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).__task_calls)).toContain('details-photo:c3');
+  // «Открыть задачу» — кнопка-значок в шапке деталей
+  await expect(details.locator('.b24-task-details__head .b24-task-details__open')).toHaveAttribute('aria-label', 'Открыть задачу');
   await details.getByRole('button', { name: 'Открыть задачу' }).click();
   await expect(page.locator('.b24-task-panel')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -149,9 +158,12 @@ test('слайдер задачи (раскладка Б24): «Задача: Н�
   // чек-лист
   await task.locator('[data-item="c4"]').check();
   await expect(task.locator('.b24-task__item[data-id="c4"]')).toHaveClass(/is-done/);
-  await task.locator('[data-item="c3"]').check();
+  // обязательный пункт с «нужно фото» без фото отметить нельзя — сначала фото
+  await expect(task.locator('[data-item="c3"]')).toBeDisabled();
   await task.locator('.b24-task__item[data-id="c3"] input[type=file]').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   await expect(task.locator('.b24-task__item[data-id="c3"] .b24-task__thumb img')).toBeVisible();
+  await expect(task.locator('[data-item="c3"]')).toBeEnabled();
+  await task.locator('[data-item="c3"]').check();
   await expect(panel.locator('.b24-task__hint')).not.toContainText('обязательные пункты');
   // поле «деньги»: задержка, затем onFieldChange
   await task.locator('input[data-code="cash"]').fill('12 500,50');
@@ -185,7 +197,7 @@ test('слайдер задачи (раскладка Б24): «Задача: Н�
   await task.locator('.b24-task__discussion textarea').press('Enter');
   await expect(task.locator('.b24-task__discussion .b24-chat-msg')).toHaveCount(3);
   const calls = await page.evaluate(() => (window as any).__task_calls);
-  expect(calls).toEqual(['discussion', 'item:c4:true', 'item:c3:true', 'photo:c3', 'field:cash:12500.5', 'result', 'title:Пересчитать кассу', 'action:done']);
+  expect(calls).toEqual(['discussion', 'item:c4:true', 'photo:c3', 'item:c3:true', 'field:cash:12500.5', 'result', 'title:Пересчитать кассу', 'action:done']);
   expect(errors()).toEqual([]);
 });
 

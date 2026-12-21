@@ -144,6 +144,45 @@ const HISTORY: Record<string, { label: string; icon: IconName; cls: string }> = 
 };
 
 const photoOk = (p?: TaskPhoto | null) => !!p && !!(p.url || p.thumb);
+
+/* ── фото: миниатюра с лайтбоксом, выбор файла (камера на телефоне), загрузка с локальным превью ──
+ * Общие для слайдера задачи и панели деталей (createTaskDetails). */
+function photoTools(localPhotos: Map<string, string>, rerender: () => void) {
+  const thumb = (p: TaskPhoto, all: TaskPhoto[], idx: number, onRemove?: () => void, busy = false): HTMLElement => {
+    const b = h('button', { type: 'button', class: `b24-task__thumb${busy ? ' is-busy' : ''}`, 'aria-label': t('Открыть фото') }, h('img', { src: p.thumb ?? p.url, alt: p.name ?? t('Фото'), loading: 'lazy' }));
+    b.addEventListener('click', () => openLightbox(all.map((x) => ({ src: x.url || x.thumb || '', caption: x.name ?? '', alt: x.name ?? t('Фото') })), idx, { label: t('Просмотр изображения') }));
+    if (!onRemove) return b;
+    const x = h('button', { type: 'button', class: 'b24-task__thumb-x', 'aria-label': t('Удалить фото'), title: t('Удалить фото') }, html(icon('close', { size: 12 })));
+    x.addEventListener('click', onRemove);
+    return h('span', { class: 'b24-task__thumbwrap' }, b, x);
+  };
+  const pickPhoto = (onFile: (f: File) => void, label = t('Фото'), disabled = false): HTMLElement => {
+    const inp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: '' }) as HTMLInputElement;
+    const b = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--xs b24-task__photo-btn', disabled }, html(icon('image', { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
+    b.addEventListener('click', () => inp.click());
+    inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) onFile(f); });
+    return h('span', { class: 'b24-task__photo-pick' }, b, inp);
+  };
+  const upload = async (key: string, file: File, cb: ((f: File) => void | TaskPhoto | Promise<void | TaskPhoto>) | undefined, apply: (p: TaskPhoto | null) => void) => {
+    const url = URL.createObjectURL(file);
+    localPhotos.set(key, url);
+    apply({ url, thumb: url, name: file.name });
+    rerender();
+    try {
+      const r = await cb?.(file);
+      if (r && r.url) apply(r);
+    } catch {
+      apply(null);
+    } finally {
+      localPhotos.delete(key);
+      rerender();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  };
+  return { thumb, pickPhoto, upload };
+}
+/** пункт чек-листа: обязательный с «нужно фото» без фото отметить нельзя — сначала фото */
+const itemBlocked = (it: TaskChecklistItem) => !!it.required && !!it.needPhoto && !photoOk(it.photo);
 const fieldFilled = (f: TaskField) => (f.type === 'photo' ? photoOk(f.value as TaskPhoto | null) : f.value != null && String(f.value).trim() !== '');
 /** Что мешает «Выполнено»: пустой список — можно. */
 export function taskDoneBlockers(task: TaskSliderTask): string[] {
@@ -211,24 +250,30 @@ export interface TaskDetailsOptions {
   onAction?: (action: TaskAction, task: TaskSliderTask) => void | Promise<unknown>;
   /** галочки чек-листа; без обработчика пункты только для чтения */
   onItemToggle?: (id: string, done: boolean) => void;
+  /** фото к пункту с needPhoto (кнопка-значок, миниатюра, лайтбокс — как в слайдере): верните { url } или Promise */
+  onItemPhoto?: (id: string, file: File) => void | TaskPhoto | Promise<void | TaskPhoto>;
 }
 export interface TaskDetailsHandle { element: HTMLElement; setTask(patch: Partial<TaskSliderTask>): void; getTask(): TaskSliderTask; setActions(actions: TaskAction[]): void; destroy(): void }
 export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions): TaskDetailsHandle {
   let task: TaskSliderTask = { ...options.task };
   let actions = [...(options.actions ?? [])];
   const pending = new Set<TaskAction>();
+  const localPhotos = new Map<string, string>();
   const root = h('div', { class: 'b24-task-details', 'data-task-id': task.id });
   host.append(root);
+  const { thumb, pickPhoto, upload } = photoTools(localPhotos, () => render());
+  const setItem = (id: string, patch: Partial<TaskChecklistItem>) => { task = { ...task, checklist: (task.checklist ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }; };
   const render = () => {
     const overdue = taskOverdue(task);
     const mark = h('span', { class: `b24-task-details__mark${task.urgent ? ' is-urgent' : ''}${overdue ? ' is-overdue' : ''}${taskClosed(task) ? ' is-closed' : ''}`, 'aria-hidden': 'true' }, html(icon(overdue ? 'warning' : taskClosed(task) ? 'checkCircle' : 'tasks', { size: 22 })));
     const head = h('div', { class: 'b24-task-details__head' }, mark, h('div', { class: 'b24-task-details__ident' }, h('div', { class: 'b24-task-details__title' }, task.title)));
-    const parts: Node[] = [head];
     if (options.onOpen) {
-      const open = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-task-details__open' }, h('span', {}, t('Открыть задачу')), html(icon('chevronRight', { size: 16 })));
+      // «Открыть задачу» — кнопка-значок у правого края шапки напротив заголовка
+      const open = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-task-details__open', 'aria-label': t('Открыть задачу'), title: t('Открыть задачу') }, html(icon('externalLink', { size: 18 })));
       open.addEventListener('click', () => options.onOpen!(task));
-      parts.push(open);
+      head.append(open);
     }
+    const parts: Node[] = [head];
     parts.push(taskInfoCard(task));
     if (task.description?.trim()) parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Описание')), h('div', { class: 'b24-task__desc b24-task-details__desc' }, renderMarkup(task.description))));
     const items = task.checklist ?? [];
@@ -238,9 +283,19 @@ export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions
       for (const it of items) {
         const cb = h('input', { type: 'checkbox', 'data-item': it.id }) as HTMLInputElement;
         cb.checked = !!it.done;
-        cb.disabled = !options.onItemToggle || !!it.disabled;
-        cb.addEventListener('change', () => { task = { ...task, checklist: (task.checklist ?? []).map((x) => (x.id === it.id ? { ...x, done: cb.checked } : x)) }; options.onItemToggle?.(it.id, cb.checked); render(); });
-        list.append(h('li', { class: `b24-task__item${it.done ? ' is-done' : ''}`, 'data-id': it.id }, h('label', { class: 'b24-check b24-task__check' }, cb, h('span', { class: 'b24-task__item-text' }, it.text, ...(it.required ? [h('span', { class: 'b24-task__req', 'aria-hidden': 'true' }, '*')] : [])))));
+        const blocked = !it.done && itemBlocked(it);
+        cb.disabled = !options.onItemToggle || !!it.disabled || blocked;
+        if (blocked && options.onItemToggle && !it.disabled) cb.title = t('Сначала добавьте фото');
+        cb.addEventListener('change', () => { setItem(it.id, { done: cb.checked }); options.onItemToggle?.(it.id, cb.checked); render(); });
+        const row = h('li', { class: `b24-task__item${it.done ? ' is-done' : ''}${it.required && (!it.done || (it.needPhoto && !photoOk(it.photo))) ? ' is-missing' : ''}`, 'data-id': it.id }, h('label', { class: 'b24-check b24-task__check' }, cb, h('span', { class: 'b24-task__item-text' }, it.text, ...(it.required ? [h('span', { class: 'b24-task__req', 'aria-hidden': 'true' }, '*')] : []))));
+        if (it.needPhoto || photoOk(it.photo)) {
+          const extra = h('div', { class: 'b24-task__item-extra' });
+          if (photoOk(it.photo)) extra.append(thumb(it.photo!, [it.photo!], 0, undefined, localPhotos.has(it.id)));
+          if (it.needPhoto && options.onItemPhoto && !it.disabled && !taskClosed(task)) extra.append(pickPhoto((f) => { void upload(it.id, f, (file) => options.onItemPhoto!(it.id, file), (p) => setItem(it.id, { photo: p })); }, photoOk(it.photo) ? t('Переснять') : t('Фото')));
+          else if (it.needPhoto && !photoOk(it.photo)) extra.append(h('span', { class: 'b24-task__muted' }, t('Нужно фото')));
+          if (extra.childElementCount) row.append(extra);
+        }
+        list.append(row);
       }
       parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Чек-лист')), taskProgress({ done, total: items.length }), list));
     }
@@ -327,39 +382,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
 
   const infoCard = (): HTMLElement => taskInfoCard(task);
 
-  /* ── фото: миниатюра, лайтбокс, выбор файла (камера на телефоне) ── */
-  const thumb = (p: TaskPhoto, all: TaskPhoto[], idx: number, onRemove?: () => void, busy = false): HTMLElement => {
-    const b = h('button', { type: 'button', class: `b24-task__thumb${busy ? ' is-busy' : ''}`, 'aria-label': t('Открыть фото') }, h('img', { src: p.thumb ?? p.url, alt: p.name ?? t('Фото'), loading: 'lazy' }));
-    b.addEventListener('click', () => openLightbox(all.map((x) => ({ src: x.url || x.thumb || '', caption: x.name ?? '', alt: x.name ?? t('Фото') })), idx, { label: t('Просмотр изображения') }));
-    if (!onRemove) return b;
-    const x = h('button', { type: 'button', class: 'b24-task__thumb-x', 'aria-label': t('Удалить фото'), title: t('Удалить фото') }, html(icon('close', { size: 12 })));
-    x.addEventListener('click', onRemove);
-    return h('span', { class: 'b24-task__thumbwrap' }, b, x);
-  };
-  const pickPhoto = (onFile: (f: File) => void, label = t('Фото'), disabled = false): HTMLElement => {
-    const inp = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: '' }) as HTMLInputElement;
-    const b = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--xs b24-task__photo-btn', disabled }, html(icon('image', { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
-    b.addEventListener('click', () => inp.click());
-    inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) onFile(f); });
-    return h('span', { class: 'b24-task__photo-pick' }, b, inp);
-  };
-  const upload = async (key: string, file: File, cb: ((f: File) => void | TaskPhoto | Promise<void | TaskPhoto>) | undefined, apply: (p: TaskPhoto | null) => void) => {
-    const url = URL.createObjectURL(file);
-    localPhotos.set(key, url);
-    apply({ url, thumb: url, name: file.name });
-    renderMain();
-    try {
-      const r = await cb?.(file);
-      if (r && r.url) apply(r);
-    } catch {
-      apply(null);
-    } finally {
-      localPhotos.delete(key);
-      renderMain();
-      renderFooter();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
-  };
+  const { thumb, pickPhoto, upload } = photoTools(localPhotos, () => { renderMain(); renderFooter(); });
 
   /* ── левая колонка ── */
   const card = (title: Node | string, body: Node, extra?: Node): HTMLElement => h('section', { class: 'b24-card' }, h('div', { class: 'b24-card__header' }, h('h3', { class: 'b24-card__title' }, title), ...(extra ? [extra] : [])), h('div', { class: 'b24-card__body' }, body));
@@ -378,7 +401,8 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       for (const it of items) {
         const cb = h('input', { type: 'checkbox', 'data-item': it.id }) as HTMLInputElement;
         cb.checked = !!it.done;
-        cb.disabled = !!it.disabled;
+        cb.disabled = !!it.disabled || (!it.done && itemBlocked(it));
+        if (!it.done && itemBlocked(it) && !it.disabled) cb.title = t('Сначала добавьте фото');
         cb.addEventListener('change', () => { handle.updateItem(it.id, { done: cb.checked }); options.onItemToggle?.(it.id, cb.checked); });
         const needPhoto = it.needPhoto && !photoOk(it.photo);
         const row = h('li', { class: `b24-task__item${it.done ? ' is-done' : ''}${it.required && (!it.done || needPhoto) ? ' is-missing' : ''}`, 'data-id': it.id },
