@@ -164,12 +164,13 @@ test('кнопка с обводкой: в покое прозрачная с р
   await page.keyboard.press('Tab');
   await btn.focus();
   await expect.poll(async () => (await st()).color).toBe('rgb(255, 255, 255)');
-  expect((await st()).bg).toMatch(/^rgb\(/);
+  // фон анимируется transition — ждём, а не читаем сразу после цвета текста
+  await expect.poll(async () => (await st()).bg).toMatch(/^rgb\(/);
   if (info.project.name === 'desktop') {
     await page.mouse.move(0, 0); await btn.evaluate((el) => (el as HTMLElement).blur());
     await btn.hover();
     await expect.poll(async () => (await st()).color).toBe('rgb(255, 255, 255)');
-    expect((await st()).bg).toMatch(/^rgb\(/);
+    await expect.poll(async () => (await st()).bg).toMatch(/^rgb\(/);
   }
   // размеры xs / sm
   for (const sel of ['.b24-btn--outline-success.b24-btn--sm', '.b24-btn--outline-danger.b24-btn--xs']) {

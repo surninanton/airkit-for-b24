@@ -24,6 +24,9 @@ export function installTaskDemo(B24UI: any) {
     showPay: true,
   };
   w.__taskForm = null;
+  // шаблоны задач: «Закрытие смены» грузится (loadTemplate) и приносит поля ввода, «Приёмка овощей» — с готовыми данными
+  const taskTemplates = [{ id: 'close', name: 'Закрытие смены' }, { id: 'veg', name: 'Приёмка овощей', data: { title: 'Принять поставку овощей', checklist: [{ text: 'Проверить накладную', required: true }, { text: 'Взвесить', needPhoto: true }] } }];
+  const loadTemplate = async (id) => ({ title: 'Закрыть смену', urgent: true, needPhoto: true, assignee: { type: 'position', id: 'op', name: 'Оператор' }, checklist: [{ text: 'Снять Z-отчёт', required: true }, { text: 'Вынести мусор' }], fields: [{ code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true }, { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo' }] });
   // быстрая форма (как «+» в чатах задач Б24): исполнитель — я, срок — завтра 19:00; «Полная форма» — taskForm с набранным
   // полная форма в слайдере (как «Новая задача» в Б24); с value — правка
   w.__fullTask = (value) => {
@@ -35,13 +38,12 @@ export function installTaskDemo(B24UI: any) {
   };
   w.__quickTask = () => {
     const tm = new Date(); tm.setDate(tm.getDate() + 1); tm.setHours(19, 0, 0, 0);
-    w.__taskForm = B24UI.quickTaskForm({ ...formCommon, shiftEnd: today(23, 0), author: { id: '0', name: 'Мария Образцова' }, value: { assignee: { type: 'user', id: '1', name: 'Иван Примеров' }, deadline: tm.getTime() } }).then((d) => { w.__task_result = d; return d; });
+    w.__taskForm = B24UI.quickTaskForm({ ...formCommon, shiftEnd: today(23, 0), author: { id: '0', name: 'Мария Образцова' }, templates: taskTemplates, loadTemplate, value: { assignee: { type: 'user', id: '1', name: 'Иван Примеров' }, deadline: tm.getTime() } }).then((d) => { w.__task_result = d; return d; });
   };
   w.__newTask = () => { w.__taskForm = B24UI.taskForm({
     ...formCommon,
     shiftEnd: today(23, 0),
-    templates: [{ id: 'close', name: 'Закрытие смены' }, { id: 'veg', name: 'Приёмка овощей', data: { title: 'Принять поставку овощей', checklist: [{ text: 'Проверить накладную', required: true }, { text: 'Взвесить', needPhoto: true }] } }],
-    loadTemplate: async (id) => ({ title: 'Закрыть смену', urgent: true, needPhoto: true, assignee: { type: 'position', id: 'op', name: 'Оператор' }, checklist: [{ text: 'Снять Z-отчёт', required: true }, { text: 'Вынести мусор' }] }),
+    templates: taskTemplates, loadTemplate,
   }).then((d) => { w.__task_result = d; return d; }); };
   w.__newTemplate = (value) => { w.__taskForm = B24UI.templateEditor({ ...formCommon, value, onDelete: () => true }).then((d) => { w.__task_result = d; return d; }); };
   // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение

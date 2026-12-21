@@ -396,7 +396,7 @@ test('quickTaskForm: «+» в чатах задач — название, ого
   await expect(form).toBeHidden();
   expect(await page.evaluate(() => (window as any).__task_result)).toEqual({
     title: 'Проверить холодильник', description: '', assignee: { type: 'user', id: '2', name: 'Пётр Тестов', fromShift: true }, deadline: null,
-    urgent: true, needPhoto: true, needReview: false, pay: null, checklist: [{ text: 'Температура +4' }], templateId: null,
+    urgent: true, needPhoto: true, needReview: false, pay: null, checklist: [{ text: 'Температура +4' }], fields: [], templateId: null,
   });
   // «Полная форма» — слайдер openTaskForm с набранным
   await page.locator('#task-quick').click();
@@ -444,5 +444,33 @@ test('openTaskForm: полная форма в слайдере (как «Нов
   await form.getByRole('button', { name: 'Отмена' }).click();
   await expect(form).toHaveCount(0);
   expect(await page.evaluate(() => (window as any).__task_result)).toBeNull();
+  expect(errors()).toEqual([]);
+});
+
+test('quickTaskForm: «Из шаблона ▾» заполняет форму, поля ввода шаблона видны и возвращаются в результате; поле можно добавить руками', async ({ page }) => {
+  const { errors } = await open(page, '/tasks.html');
+  await page.evaluate(() => (window as any).__quickTask());
+  const form = page.locator('.b24-quicktask');
+  await expect(form.locator('.b24-quicktask__fields')).toBeHidden();
+  await form.locator('[data-tpl]').click();
+  await page.getByRole('menuitem', { name: 'Закрытие смены' }).click();
+  await expect(form.locator('.b24-quicktask__title')).toHaveValue('Закрыть смену');
+  const fields = form.locator('.b24-quicktask__fields');
+  await expect(fields).toBeVisible();
+  await expect(fields.locator('.b24-task-form__step.is-field')).toHaveCount(2);
+  await expect(fields.locator('.b24-task-form__code').first()).toHaveValue('cash');
+  await expect(form.locator('[data-tpl] span')).toHaveText('Закрытие смены');
+  // своё поле: подпись без кода → код f3
+  await fields.getByRole('button', { name: 'Поле ввода' }).click();
+  await fields.locator('.b24-task-form__step.is-field').nth(2).locator('input[aria-label="Подпись поля"]').fill('Комментарий');
+  await form.getByRole('button', { name: 'Создать' }).click();
+  await expect(form).toBeHidden();
+  const r = await page.evaluate(() => (window as any).__task_result);
+  expect(r.templateId).toBe('close');
+  expect(r.fields).toEqual([
+    { code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true },
+    { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo' },
+    { code: 'f3', label: 'Комментарий', type: 'text' },
+  ]);
   expect(errors()).toEqual([]);
 });

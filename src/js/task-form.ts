@@ -25,6 +25,8 @@ export type TaskAssignee =
   /** «Любой на смене»; с shiftPositions — смена должности: id и name должности */
   | { type: 'shift'; id?: string | null; name?: string };
 export interface TaskFormItem { id?: string; text: string; required?: boolean; needPhoto?: boolean }
+/** поле ввода задачи (результат, который исполнитель заполнит в слайдере) */
+export interface TaskFormField { code: string; label: string; type: TaskTemplateFieldType; required?: boolean }
 export interface TaskFormData {
   title: string;
   description: string;
@@ -37,6 +39,8 @@ export interface TaskFormData {
   /** оплата, ₽ (showPay); null — не задана */
   pay: number | null;
   checklist: TaskFormItem[];
+  /** поля ввода (блок «Поля ввода» в быстрой и полной форме; приходят из шаблона — loadTemplate) */
+  fields?: TaskFormField[];
   /** шаблон, из которого заполнена форма */
   templateId?: string | null;
 }
@@ -167,10 +171,13 @@ export type TaskTemplateStep =
   | { kind: 'item'; id?: string; text: string; required?: boolean; needPhoto?: boolean }
   | { kind: 'field'; id?: string; label: string; type: TaskTemplateFieldType; required?: boolean; code?: string };
 type Step = TaskTemplateStep & { key: string };
-function stepsEditor(initial: TaskTemplateStep[], withFields: boolean) {
+/** mode: false — только пункты, true — пункты и поля одним списком (шаблон), 'fields' — только поля ввода */
+function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
+  const withFields = mode === true;
+  const fieldsOnly = mode === 'fields';
   let steps: Step[] = initial.map((s) => ({ ...s, key: uid() } as Step));
   const host = h('div', { class: 'b24-task-form__steps' });
-  const empty = h('div', { class: 'b24-task__muted b24-task-form__empty' }, withFields ? t('Пунктов и полей пока нет') : t('Пунктов пока нет'));
+  const empty = h('div', { class: 'b24-task__muted b24-task-form__empty' }, withFields ? t('Пунктов и полей пока нет') : fieldsOnly ? t('Полей пока нет') : t('Пунктов пока нет'));
   const types: Array<[TaskTemplateFieldType, string]> = [['text', t('Текст')], ['number', t('Число')], ['money', t('Сумма, ₽')], ['photo', t('Фото')]];
   let focusKey: string | null = null;
   const toggle = (label: string, on: boolean, cb: (v: boolean) => void, icn: Parameters<typeof icon>[0]) => {
@@ -180,7 +187,7 @@ function stepsEditor(initial: TaskTemplateStep[], withFields: boolean) {
   };
   const sortable: SortableHandle = createSortable(host, {
     items: [],
-    label: withFields ? t('Пункты и поля') : t('Пункты чек-листа'),
+    label: withFields ? t('Пункты и поля') : fieldsOnly ? t('Поля ввода') : t('Пункты чек-листа'),
     renderItem: (it, content) => {
       const s = steps.find((x) => x.key === it.id);
       if (!s) return;
@@ -220,8 +227,8 @@ function stepsEditor(initial: TaskTemplateStep[], withFields: boolean) {
   };
   const addItem = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, html(icon('plus', { size: 14 })), t('Пункт'));
   addItem.addEventListener('click', () => add('item'));
-  const btns = h('div', { class: 'b24-task-form__add' }, addItem);
-  if (withFields) {
+  const btns = h('div', { class: 'b24-task-form__add' }, ...(fieldsOnly ? [] : [addItem]));
+  if (withFields || fieldsOnly) {
     const addField = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, html(icon('plus', { size: 14 })), t('Поле ввода'));
     addField.addEventListener('click', () => add('field'));
     btns.append(addField);
@@ -613,6 +620,8 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   /* блоки по кнопкам: чек-лист, фото, проверка, оплата */
   const steps = stepsEditor((v.checklist ?? []).map((x) => ({ kind: 'item', ...x })), false);
   const listBox = h('div', { class: 'b24-quicktask__block', hidden: v.checklist?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Чек-лист')), steps.element);
+  const fieldSteps = stepsEditor((v.fields ?? []).map((x) => ({ kind: 'field', ...x })), 'fields');
+  const fieldsBox = h('div', { class: 'b24-quicktask__block b24-quicktask__fields', hidden: v.fields?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Поля ввода')), fieldSteps.element);
   const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input b24-input--sm b24-quicktask__pay', placeholder: '0', 'aria-label': t('Оплата, ₽'), value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
   const payBox = h('div', { class: 'b24-quicktask__row', hidden: v.pay != null ? undefined : '' }, h('span', { class: 'b24-quicktask__label' }, t('Оплата, ₽')), payIn);
   const press = (b: HTMLButtonElement, on: boolean) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); };
@@ -626,8 +635,14 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (b) press(b, !listBox.hidden);
     if (!listBox.hidden && !steps.get().length) (steps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click();
   };
+  const toggleFields = (b?: HTMLButtonElement | null) => {
+    fieldsBox.hidden = !fieldsBox.hidden;
+    if (b) press(b, !fieldsBox.hidden);
+    if (!fieldsBox.hidden && !fieldSteps.get().length) (fieldSteps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click();
+  };
   const chips = h('div', { class: 'b24-quicktask__chips' },
     chip(t('Чек-лист'), 'list', !listBox.hidden, (b) => toggleList(b), 'checklist'),
+    chip(t('Поля ввода'), 'edit', !fieldsBox.hidden, (b) => toggleFields(b), 'fields'),
     chip(t('Нужно фото'), 'image', needPhoto, (b) => { needPhoto = !needPhoto; press(b, needPhoto); }, 'photo'),
     chip(t('Нужна проверка'), 'eye', needReview, (b) => { needReview = !needReview; press(b, needReview); }, 'review'),
     ...(options.showPay ? [chip(t('Оплата'), 'ticket', !payBox.hidden, (b) => { payBox.hidden = !payBox.hidden; press(b, !payBox.hidden); if (!payBox.hidden) payIn.focus(); }, 'pay')] : []));
@@ -636,6 +651,8 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     title: titleIn.value.trim(), description: descIn.value.trim(), assignee, deadline, urgent, needPhoto, needReview,
     pay: payBox.hidden ? null : (() => { const n = num(payIn.value); return n == null || Number.isNaN(n) ? null : n; })(),
     checklist: listBox.hidden ? [] : steps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
+    // код поля: из шаблона или свой; без кода — f1, f2… по порядку
+    fields: fieldsBox.hidden ? [] : fieldSteps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field' && !!s.label.trim()).map(({ kind: _k, id: _i, ...x }, i) => ({ code: x.code?.trim() || `f${i + 1}`, label: x.label.trim(), type: x.type, ...(x.required ? { required: true } : {}) })),
     templateId,
   });
   const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); };
@@ -668,9 +685,24 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (d.needReview != null) { needReview = d.needReview; const b = chipOf('review'); if (b) press(b, needReview); }
     if (d.pay !== undefined) { payIn.value = d.pay != null ? String(d.pay) : ''; payBox.hidden = d.pay == null; const b = chipOf('pay'); if (b) press(b, !payBox.hidden); }
     if (d.checklist) { steps.set(d.checklist.map((x) => ({ kind: 'item', ...x }))); listBox.hidden = !d.checklist.length; const b = chipOf('checklist'); if (b) press(b, !listBox.hidden); }
+    if (d.fields) { fieldSteps.set(d.fields.map((x) => ({ kind: 'field', ...x }))); fieldsBox.hidden = !d.fields.length; const b = chipOf('fields'); if (b) press(b, !fieldsBox.hidden); }
   };
-  const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); };
-  return { titleIn, descIn, fitDesc, fire, whoBtn, dlBtn, listBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
+  const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); fieldSteps.destroy(); };
+  /** кнопка «Из шаблона ▾» / «Шаблоны ▾»: меню шаблонов, выбранный заполняет форму */
+  const templateButton = (cls: string, label: string) => {
+    if (!options.templates?.length && !options.loadTemplate) return null;
+    const tb = h('button', { type: 'button', class: cls, 'aria-haspopup': 'menu', 'data-tpl': '' }, html(icon('file', { size: 14 })), h('span', {}, label), html(icon('chevronDown', { size: 14 })));
+    tb.addEventListener('click', () => templateMenu(tb, options.templates ?? [], async (tpl) => {
+      try {
+        const data = tpl.data ?? (options.loadTemplate ? await options.loadTemplate(tpl.id) : {});
+        fill(data);
+        templateId = tpl.id;
+        tb.querySelector('span')!.textContent = tpl.name;
+      } catch { error.textContent = t('Не удалось загрузить шаблон'); error.hidden = false; }
+    }));
+    return tb;
+  };
+  return { titleIn, descIn, fitDesc, fire, whoBtn, dlBtn, listBox, fieldsBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, toggleFields, templateButton, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
 }
 
 /* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
@@ -690,6 +722,7 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
   const createBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? t('Создать')) as HTMLButtonElement;
   const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
   const fullBtn = options.fullFormText === false ? null : h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-quicktask__full' }, options.fullFormText ?? t('Полная форма'));
+  const tplBtn = d.templateButton('b24-btn b24-btn--plain b24-btn--sm b24-quicktask__tpl', t('Из шаблона'));
   const body = h('div', { class: 'b24-quicktask' },
     h('div', { class: 'b24-quicktask__head' }, d.titleIn, d.fire, closeX),
     d.descIn,
@@ -698,10 +731,11 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
       h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Крайний срок')), d.dlBtn),
       d.payBox),
     d.listBox,
+    d.fieldsBox,
     h('hr', { class: 'b24-quicktask__sep' }),
     d.chips,
     d.error,
-    h('div', { class: 'b24-quicktask__foot' }, createBtn, cancelBtn, ...(fullBtn ? [fullBtn] : [])));
+    h('div', { class: 'b24-quicktask__foot' }, createBtn, cancelBtn, ...(tplBtn ? [tplBtn] : []), ...(fullBtn ? [fullBtn] : [])));
   return new Promise((resolve) => {
     let full = false;
     const m = modal({ content: body, size: 'sm', width: 580 });
@@ -758,26 +792,20 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
   const descTools = h('div', { class: 'b24-taskform__desctools' });
   const listTool = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tool' }, html(icon('list', { size: 16 })), h('span', {}, t('Чек-лист')));
   listTool.addEventListener('click', () => d.toggleList(d.chips.querySelector<HTMLButtonElement>('[data-block="checklist"]')));
-  descTools.append(listTool);
+  const fieldsTool = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tool' }, html(icon('edit', { size: 16 })), h('span', {}, t('Поля ввода')));
+  fieldsTool.addEventListener('click', () => d.toggleFields(d.chips.querySelector<HTMLButtonElement>('[data-block="fields"]')));
+  descTools.append(listTool, fieldsTool);
   const row = (label: string, value: Node) => h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, label), value);
   const author = typeof options.author === 'string' ? (options.author.trim() ? { id: '', name: options.author.trim() } : null) : options.author ?? null;
   const authorEl = author?.name ? h('span', { class: 'b24-user b24-taskform__author' }, html(avatarHtml(author.name, author.avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, author.name)) : null;
   const card = (cls: string, ...kids: Node[]) => h('section', { class: `b24-card b24-taskform__card ${cls}` }, h('div', { class: 'b24-card__body' }, ...kids));
   d.listBox.classList.add('b24-card', 'b24-taskform__card');
+  d.fieldsBox.classList.add('b24-card', 'b24-taskform__card');
   const submitBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? (editing ? t('Сохранить') : t('Поставить задачу'))) as HTMLButtonElement;
   const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
   const foot = h('div', { class: 'b24-task__foot' }, h('div', { class: 'b24-task__buttons' }, submitBtn, cancelBtn));
-  if (options.templates?.length) {
-    const tb = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tpl', 'aria-haspopup': 'menu' }, h('span', {}, t('Шаблоны')), html(icon('chevronDown', { size: 14 })));
-    tb.addEventListener('click', () => templateMenu(tb, options.templates!, async (tpl) => {
-      try {
-        const data = tpl.data ?? (options.loadTemplate ? await options.loadTemplate(tpl.id) : {});
-        d.fill(data);
-        d.setTemplate(tpl.id);
-      } catch { d.error.textContent = t('Не удалось загрузить шаблон'); d.error.hidden = false; }
-    }));
-    foot.firstElementChild!.append(tb);
-  }
+  const tplBtn = d.templateButton('b24-btn b24-btn--plain b24-btn--sm b24-taskform__tpl', t('Шаблоны'));
+  if (tplBtn) foot.firstElementChild!.append(tplBtn);
   const placeholder = h('div', { class: 'b24-taskform__chat' },
     h('div', { class: 'b24-card b24-taskform__chatcard' },
       h('div', { class: 'b24-taskform__chattitle' }, t('Здесь будет чат задачи')),
@@ -790,6 +818,7 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
       card('b24-taskform__desccard', d.descIn, descTools),
       card('b24-taskform__info', h('div', { class: 'b24-quicktask__rows' }, ...(authorEl ? [row(t('Постановщик'), authorEl)] : []), row(t('Исполнитель'), d.whoBtn), row(t('Крайний срок'), d.dlBtn), d.payBox)),
       d.listBox,
+      d.fieldsBox,
       d.chips,
       d.error)),
     foot);
