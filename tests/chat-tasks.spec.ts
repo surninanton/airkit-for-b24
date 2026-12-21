@@ -48,8 +48,13 @@ test('раздел «Задачи» в списке: группы, свёрну�
   await list.getByRole('radio', { name: 'Смена' }).click();
   await expect(list.getByRole('radio', { name: 'Смена' })).toHaveAttribute('aria-checked', 'true');
   await list.getByRole('button', { name: 'Новая задача' }).click();
+  await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeHidden();
   await list.getByRole('button', { name: 'Варианты создания' }).click();
-  await page.getByRole('menuitem', { name: 'Из шаблона…' }).click();
+  await page.getByRole('menuitem', { name: 'Новый шаблон…' }).click();
+  await expect(page.getByRole('dialog', { name: 'Новый шаблон задачи' })).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['filter:shift', 'create', 'template']);
   // в «Чатах» панели задач нет
   await list.getByRole('tab', { name: /Чаты/ }).click();
@@ -87,7 +92,7 @@ test('слайдер задачи: шапка, чек-лист, поля, фот
   await expect(task.locator('.b24-task__head')).toContainText('Срочно');
   await expect(task.locator('.b24-task__head')).toContainText('Исполнитель: Иван Примеров');
   await expect(task.locator('.b24-task__head')).toContainText('Поставил: Мария Образцова');
-  const done = panel.locator('.b24-sidepanel__footer [data-action="done"]');
+  const done = panel.locator('.b24-sidepanel__footer [data-task-action="done"]');
   await expect(done).toBeDisabled();
   await expect(panel.locator('.b24-task__hint')).toContainText('обязательные пункты: 2');
   // чек-лист
@@ -141,4 +146,98 @@ test('раздел списка: свой emptyText; setEmptyText', async ({ pag
   await expect(list.locator('.b24-chat-list__empty')).toHaveText('Задач нет');
   await page.evaluate(() => (window as any).__list.setEmptyText('Ничего не найдено'));
   await expect(list.locator('.b24-chat-list__empty')).toHaveText('Ничего не найдено');
+});
+
+test('taskForm: проверка, исполнитель (человек / должность / на смене), срок кнопками, переключатели, оплата, чек-лист, «Из шаблона»', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html?tasks');
+  await page.evaluate(() => (window as any).__newTask());
+  const dlg = page.getByRole('dialog', { name: 'Новая задача' });
+  await dlg.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(dlg.locator('.b24-task-form__error')).toHaveText('Введите задачу');
+  await dlg.getByPlaceholder('Что нужно сделать').fill('Помыть витрину');
+  await dlg.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(dlg.locator('.b24-task-form__error')).toHaveText('Выберите, кому поставить задачу');
+  // должность, затем «на смене»
+  await dlg.getByRole('tab', { name: 'Должность' }).click();
+  await dlg.getByRole('tab', { name: 'Кто на смене' }).click();
+  await dlg.getByRole('radio', { name: 'Пётр Тестов' }).click();
+  await expect(dlg.getByRole('radio', { name: 'Пётр Тестов' })).toHaveAttribute('aria-checked', 'true');
+  // срок
+  await dlg.getByRole('button', { name: 'Завтра' }).click();
+  await expect(dlg.locator('.b24-task-form__time')).toHaveValue('10:00');
+  await dlg.locator('.b24-task-form__switch', { hasText: 'Срочно' }).click();
+  await dlg.locator('.b24-task-form__switch', { hasText: 'Нужно фото' }).click();
+  await dlg.locator('.b24-field', { hasText: 'Оплата' }).locator('input').fill('150');
+  // чек-лист: Enter — следующий пункт
+  await dlg.getByRole('button', { name: 'Пункт' }).click();
+  await dlg.getByRole('textbox', { name: 'Пункт' }).first().fill('Снять ценники');
+  await dlg.getByRole('textbox', { name: 'Пункт' }).first().press('Enter');
+  await dlg.getByRole('textbox', { name: 'Пункт' }).nth(1).fill('Протереть стекло');
+  await dlg.getByRole('button', { name: 'Обязательный' }).nth(1).click();
+  await dlg.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(dlg).toBeHidden();
+  const r = await page.evaluate(() => (window as any).__task_result);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(10, 0, 0, 0);
+  expect(r).toEqual({
+    title: 'Помыть витрину', description: '', assignee: { type: 'user', id: '2', name: 'Пётр Тестов', fromShift: true }, deadline: tomorrow.getTime(),
+    urgent: true, needPhoto: true, needReview: false, pay: 150,
+    checklist: [{ text: 'Снять ценники' }, { text: 'Протереть стекло', required: true }], templateId: null,
+  });
+  // из шаблона
+  await page.evaluate(() => (window as any).__newTask());
+  const dlg2 = page.getByRole('dialog', { name: 'Новая задача' });
+  await dlg2.getByRole('button', { name: 'Из шаблона' }).click();
+  await page.getByRole('menuitem', { name: 'Закрытие смены' }).click();
+  await expect(dlg2.getByPlaceholder('Что нужно сделать')).toHaveValue('Закрыть смену');
+  await expect(dlg2.getByRole('textbox', { name: 'Пункт' })).toHaveCount(2);
+  await dlg2.getByRole('button', { name: 'Без срока' }).click();
+  await dlg2.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(dlg2).toBeHidden();
+  const r2 = await page.evaluate(() => (window as any).__task_result);
+  expect(r2.assignee).toEqual({ type: 'position', id: 'op', name: 'Оператор' });
+  expect(r2.templateId).toBe('close');
+  expect(r2.deadline).toBeNull();
+  expect(r2.urgent).toBe(true);
+  expect(errors()).toEqual([]);
+});
+
+test('templateEditor: пункты и поля одним списком, повтор, срок, публикация в чат, удаление', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html?tasks');
+  await page.evaluate(() => (window as any).__newTemplate());
+  const dlg = page.getByRole('dialog', { name: 'Новый шаблон задачи' });
+  await dlg.getByRole('textbox', { name: /Название шаблона/ }).fill('Открытие смены');
+  await dlg.getByPlaceholder('Что нужно сделать').fill('Открыть смену');
+  await dlg.getByRole('button', { name: 'Поле ввода' }).click();
+  await dlg.getByRole('textbox', { name: 'Подпись поля' }).fill('Размен в кассе');
+  await dlg.getByRole('combobox', { name: 'Тип поля' }).selectOption('money');
+  await dlg.getByRole('textbox', { name: 'Код поля' }).fill('change');
+  await dlg.getByRole('button', { name: 'Пункт', exact: true }).click();
+  await dlg.getByRole('textbox', { name: 'Пункт' }).fill('Включить свет');
+  // пункт выше поля: Alt+↑ по ручке
+  await dlg.locator('.b24-sortable__handle').nth(1).focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await dlg.getByRole('combobox', { name: 'Срок' }).selectOption('shiftEnd');
+  await dlg.getByRole('combobox', { name: 'Повтор' }).selectOption('shiftStart');
+  await dlg.getByRole('combobox', { name: 'Смена должности' }).selectOption('cash');
+  await dlg.locator('.b24-task-form__switch', { hasText: 'Публиковать в чат' }).click();
+  await dlg.getByRole('button', { name: 'Сохранить шаблон' }).click();
+  await expect(dlg).toBeHidden();
+  const r = await page.evaluate(() => (window as any).__task_result);
+  expect(r).toMatchObject({
+    name: 'Открытие смены', title: 'Открыть смену', deadline: { type: 'shiftEnd' }, repeat: { type: 'shiftStart', positionId: 'cash' }, publishToChat: false,
+    steps: [{ kind: 'item', text: 'Включить свет' }, { kind: 'field', label: 'Размен в кассе', type: 'money', code: 'change' }],
+  });
+  // правка: по дням недели, удаление
+  await page.evaluate(() => (window as any).__newTemplate({ name: 'Уборка', title: 'Уборка зала', repeat: { type: 'weekdays', days: [1, 3], time: '21:00' } }));
+  const dlg2 = page.getByRole('dialog', { name: 'Шаблон задачи' });
+  await dlg2.getByRole('button', { name: 'Пт' }).click();
+  await dlg2.getByRole('button', { name: 'Пн' }).click();
+  await dlg2.getByRole('button', { name: 'Сохранить шаблон' }).click();
+  await expect(dlg2).toBeHidden();
+  expect((await page.evaluate(() => (window as any).__task_result)).repeat).toEqual({ type: 'weekdays', days: [3, 5], time: '21:00' });
+  await page.evaluate(() => (window as any).__newTemplate({ name: 'Уборка', title: 'Уборка зала' }));
+  await page.getByRole('dialog', { name: 'Шаблон задачи' }).getByRole('button', { name: 'Удалить шаблон' }).click();
+  await expect(page.getByRole('dialog', { name: 'Шаблон задачи' })).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__task_result)).toBe('deleted');
+  expect(errors()).toEqual([]);
 });

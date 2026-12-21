@@ -1135,3 +1135,51 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task__foot { display: contents; }
 .b24-task__hint { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
 .b24-task__hint > svg { flex: 0 0 auto; }
+
+/* ── Форма задачи и редактор шаблона (taskForm, templateEditor) ── */
+.b24-task-form { display: flex; flex-direction: column; gap: 14px; }
+.b24-task-form__top { display: flex; justify-content: flex-start; }
+.b24-task-form__tpl > span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-task-form__who { display: flex; flex-direction: column; gap: 8px; }
+.b24-task-form__tabs { align-self: flex-start; }
+.b24-task-form__shift, .b24-task-form__quick, .b24-task-form__days { display: flex; flex-wrap: wrap; gap: 6px; }
+.b24-task-form__chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 12px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-primary); background: var(--b24-bg-surface-2, #f1f4f7); border: 1px solid transparent; border-radius: 14px; cursor: pointer; }
+.b24-task-form__chip:hover { background: var(--b24-bg-hover); }
+.b24-task-form__chip.is-active { color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 10%, var(--b24-bg-surface)); border-color: var(--b24-color-primary); }
+.b24-task-form__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-task-form__chipsub { font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-task-form__day { min-width: 40px; justify-content: center; padding: 3px 8px; }
+.b24-task-form__deadline { display: flex; flex-direction: column; gap: 8px; }
+.b24-task-form__dt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.b24-task-form__dt > .b24-input:not(.b24-task-form__time):not(.b24-task-form__short), .b24-task-form__dt > .b24-select { flex: 1 1 160px; min-width: 0; }
+.b24-task-form__time { flex: 0 0 96px; width: 96px; }
+.b24-task-form__short { flex: 0 0 84px; width: 84px; }
+.b24-task-form__switches { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.b24-task-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 16px; }
+.b24-task-form__repeat { display: flex; flex-direction: column; gap: 8px; }
+.b24-task-form__repeat-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.b24-task-form__repeat-extra[hidden] { display: none; }
+.b24-task-form__inline { display: inline-flex; align-items: center; gap: 6px; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-task-form__inline > .b24-select { width: auto; }
+.b24-task-form__list { display: flex; flex-direction: column; gap: 6px; }
+.b24-task-form__empty { padding: 4px 0; }
+.b24-task-form__empty[hidden] { display: none; }
+.b24-task-form__add { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.b24-task-form__add > .b24-btn > svg { width: 14px; height: 14px; }
+.b24-task-form__step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; width: 100%; min-width: 0; }
+.b24-task-form__step > .b24-input:not(.b24-task-form__code) { flex: 1 1 180px; min-width: 0; }
+.b24-task-form__step > .b24-select { flex: 0 0 auto; width: auto; }
+.b24-task-form__code { flex: 0 0 96px; width: 96px; font-family: var(--b24-font-mono, ui-monospace, monospace); }
+.b24-task-form__kind { display: grid; flex: 0 0 auto; place-items: center; color: var(--b24-text-subtle); }
+.b24-task-form__step.is-field .b24-task-form__kind { color: var(--b24-color-primary); }
+.b24-task-form__flags { display: inline-flex; flex: 0 0 auto; gap: 4px; }
+.b24-task-form__flag { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; font: inherit; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); background: transparent; border: 1px solid var(--b24-border-field); border-radius: 13px; cursor: pointer; }
+.b24-task-form__flag:hover { background: var(--b24-bg-hover); }
+.b24-task-form__flag.is-on { color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 10%, var(--b24-bg-surface)); border-color: var(--b24-color-primary); }
+.b24-task-form__flag:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-task-form__rm { flex: 0 0 auto; margin-left: auto; }
+.b24-task-form__error { padding: 8px 12px; font-size: var(--b24-font-size-sm); color: var(--b24-color-danger); background: var(--b24-color-soft-red-3, #fff0f0); border-radius: var(--b24-radius-sm); }
+.b24-task-form__error[hidden] { display: none; }
+.b24-task-form .b24-sortable { gap: 6px; }
+.b24-task-form-modal .b24-modal__footer { flex-wrap: wrap; }
+.b24-task-form-modal .b24-modal__footer > .b24-btn:nth-child(3) { margin-left: auto; color: var(--b24-color-danger); }

@@ -122,6 +122,23 @@
     { id: 't5', title: 'Заменить картридж в принтере чеков', status: 'done', assignee: { name: 'Олег Вымыслов' }, deadline: Date.now() - 20 * H },
   ];
   window.__task_calls = [];
+  // форма задачи и редактор шаблона
+  const taskStaff = [{ id: '1', name: 'Иван Примеров', caption: 'Оператор' }, { id: '2', name: 'Пётр Тестов', caption: 'Повар' }, { id: '3', name: 'Анна Выдумкина', caption: 'Кассир' }, { id: '4', name: 'Олег Вымыслов', caption: 'Курьер' }];
+  const taskPositions = [{ id: 'op', name: 'Оператор' }, { id: 'cook', name: 'Повар' }, { id: 'cash', name: 'Кассир' }];
+  const formCommon = {
+    people: async (q) => taskStaff.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())),
+    positions: taskPositions,
+    shift: () => new Promise((r) => setTimeout(() => r(taskStaff.slice(0, 2)), 150)),
+    showPay: true,
+  };
+  window.__taskForm = null;
+  window.__newTask = () => { window.__taskForm = B24UI.taskForm({
+    ...formCommon,
+    shiftEnd: today(23, 0),
+    templates: [{ id: 'close', name: 'Закрытие смены' }, { id: 'veg', name: 'Приёмка овощей', data: { title: 'Принять поставку овощей', checklist: [{ text: 'Проверить накладную', required: true }, { text: 'Взвесить', needPhoto: true }] } }],
+    loadTemplate: async (id) => ({ title: 'Закрыть смену', urgent: true, needPhoto: true, assignee: { type: 'position', id: 'op', name: 'Оператор' }, checklist: [{ text: 'Снять Z-отчёт', required: true }, { text: 'Вынести мусор' }] }),
+  }).then((d) => { window.__task_result = d; return d; }); };
+  window.__newTemplate = (value) => { window.__taskForm = B24UI.templateEditor({ ...formCommon, value, onDelete: () => true }).then((d) => { window.__task_result = d; return d; }); };
   // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение
   window.__openTask = (id) => {
     const base = window.__tasks.find((x) => x.id === id) ?? window.__tasks[0];
@@ -230,7 +247,7 @@
   const taskBar = B24UI.createTaskListBar(list.slots.top, {
     filters: [{ id: 'my', label: 'Мои', count: 2 }, { id: 'positions', label: 'Должности' }, { id: 'created', label: 'Я поставил' }, { id: 'shift', label: 'Смена' }, { id: 'all', label: 'Все' }],
     onChange: (id) => window.__task_calls.push(`filter:${id}`),
-    create: { onClick: () => window.__task_calls.push('create'), menu: [{ label: 'Пустая задача', icon: 'plus', onClick: () => window.__task_calls.push('create') }, { label: 'Из шаблона…', icon: 'file', onClick: () => window.__task_calls.push('template') }] },
+    create: { onClick: () => { window.__task_calls.push('create'); window.__newTask(); }, menu: [{ label: 'Пустая задача', icon: 'plus', onClick: () => { window.__task_calls.push('create'); window.__newTask(); } }, { label: 'Новый шаблон…', icon: 'file', onClick: () => { window.__task_calls.push('template'); window.__newTemplate(); } }] },
   });
   taskBar.element.hidden = true;
   let loaded = 0;
