@@ -21,7 +21,7 @@
 
 .b24-counter-panel--light { background: var(--b24-btn-neutral-bg); }
 .b24-counter-panel--light .b24-counter-panel__item { color: var(--b24-text-primary); }
-.b24-counter-panel--light .b24-counter-panel__item:hover:not(:disabled) { background: var(--b24-bg-surface-hover, rgba(0, 0, 0, 0.05)); }
+.b24-counter-panel--light .b24-counter-panel__item:hover:not(:disabled) { background: var(--b24-bg-hover); }
 .b24-counter-panel--light .b24-counter-panel__item.is-active { background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-2xs); color: var(--b24-text-primary); }
 .b24-counter-panel--light .b24-counter-panel__item:disabled { color: var(--b24-text-disabled); }
 .b24-counter-panel--light .b24-counter-panel__item.is-zero .b24-counter { background: var(--b24-text-disabled); color: #fff; }

@@ -136,6 +136,14 @@
       radial-gradient(60% 70% at 88% 8%, rgba(31, 134, 255, 0.25) 0%, rgba(31, 134, 255, 0) 60%),
       radial-gradient(45% 55% at 12% 100%, rgba(133, 58, 245, 0.18) 0%, rgba(133, 58, 245, 0) 70%),
       linear-gradient(160deg, #131a26 0%, #0d1117 100%);
+    --b24-chart-1: #3b8cff;
+    --b24-chart-2: #c97a1a;
+    --b24-chart-3: #17917e;
+    --b24-chart-4: #9d6fe0;
+    --b24-chart-5: #d4546b;
+    --b24-chart-6: #1897b2;
+    --b24-chart-grid: #2a2e34;
+    --b24-chart-axis: #353a41;
     color-scheme: dark;
   }
 }

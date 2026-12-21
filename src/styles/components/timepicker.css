@@ -50,7 +50,7 @@
 .b24-timepicker__cell.is-selected { background: var(--b24-color-primary); color: #fff; font-weight: var(--b24-font-weight-semibold); }
 .b24-timepicker__col--hints { width: 96px; }
 .b24-timepicker__cell.has-hint { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 42px; line-height: 1.1; }
-.b24-timepicker__hint { font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-normal); color: var(--b24-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; box-sizing: border-box; }
+.b24-timepicker__hint { font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-regular); color: var(--b24-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; padding: 0 4px; box-sizing: border-box; }
 .b24-timepicker__cell.is-selected .b24-timepicker__hint { color: rgba(255, 255, 255, 0.85); }
 .b24-timepicker__cell:disabled { color: var(--b24-text-disabled); opacity: 0.45; cursor: default; background: transparent; }
 

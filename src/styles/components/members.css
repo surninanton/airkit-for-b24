@@ -66,7 +66,7 @@ button.b24-member:focus-visible { outline: 2px solid var(--b24-focus-color); out
 .b24-member-list__add:hover { background: var(--b24-bg-hover); }
 .b24-member-list__add:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 .b24-member-list__add-icon { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; color: var(--b24-color-link); background: var(--b24-color-soft-blue-3, #e5f4ff); }
-.b24-member__role { flex: 0 0 auto; padding: 1px 8px; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); background: var(--b24-bg-surface-3); border-radius: var(--b24-radius-full, 999px); white-space: nowrap; }
+.b24-member__role { flex: 0 0 auto; padding: 1px 8px; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); background: var(--b24-bg-surface-3); border-radius: var(--b24-radius-pill); white-space: nowrap; }
 
 /* выбор участников: вкладки групп, чекбоксы, чипы */
 .b24-user-picker__tabs { align-self: flex-start; }
