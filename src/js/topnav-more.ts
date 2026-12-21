@@ -1,5 +1,5 @@
 import { icon } from '../icons';
-import { h, html } from './dom';
+import { h, html, destroyable, type Destroyable } from './dom';
 import { dropdown } from './dropdown';
 import { t } from './i18n';
 import { formatCount99 } from './format';
@@ -15,9 +15,9 @@ const ITEM = ':scope > .b24-topnav__item:not(.b24-topnav__more)';
 const isActive = (el: Element) =>
   el.getAttribute('aria-current') === 'page' || el.getAttribute('aria-current') === 'true' || el.getAttribute('aria-selected') === 'true' || el.classList.contains('is-active');
 
-export function initTopnavMore(nav: HTMLElement): () => void {
+export function initTopnavMore(nav: HTMLElement): Destroyable {
   const prev = (nav as HTMLElement & { _b24More?: () => void })._b24More;
-  if (prev) return prev;
+  if (prev) return destroyable(prev);
   nav.classList.add('has-more');
   const label = h('span', {}, t('Ещё'));
   const badge = h('span', { class: 'b24-counter', hidden: '' });
@@ -133,5 +133,5 @@ export function initTopnavMore(nav: HTMLElement): () => void {
     delete (nav as HTMLElement & { _b24More?: () => void })._b24More;
   }
   (nav as HTMLElement & { _b24More?: () => void })._b24More = off;
-  return off;
+  return destroyable(off);
 }

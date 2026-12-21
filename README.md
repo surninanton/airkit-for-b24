@@ -970,6 +970,13 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 
 **Таблицы:** `initTableSelection(table)` — «выбрать все» (`thead input[data-b24-check-all]`), `aria-selected` строк и событие `b24:selection { count }`; её вызывают и `initSortableTable`, и `initGrid`, так что грид не зависит от `data-b24-sortable`. `syncTableSelection(table)` — пересчитать вручную после замены строк.
 
+## Соглашения по классам
+
+- **Состояние — `is-*`:** `is-active` (текущий пункт: вкладка, раздел, диалог), `is-selected` (выбран в списке/календаре), `is-on` (переключатель-чип включён, рядом с ним всегда `aria-pressed`/`aria-checked`), `is-open`, `is-loading`, `is-error`, `is-done`, `is-disabled` (там, где нет атрибута `disabled`). Где есть семантический атрибут (`aria-selected`, `aria-current`, `:disabled`, `[hidden]`), стили опираются на него, класс — дубль для разметки без JS.
+- **Вид и размер — БЭМ-модификатор `--*`:** `--xs/--sm/--lg/--xl`, `--glass` (на подложке Air), `--light` (на светлом), `--primary/--success/--warning/--danger`. Размерная шкала: `.b24-btn` xs/sm/lg, `.b24-input`/`.b24-select`/`.b24-textarea` sm/lg, `.b24-switch--sm`, `.b24-tabs--sm` (и с `--pills`), `.b24-segmented--sm`, `.b24-counter--sm/--lg`, `.b24-badge--sm/--lg`, `.b24-avatar` xs/sm/lg/xl. Стекло: `.b24-input/.b24-select/.b24-textarea/.b24-combobox/.b24-segmented/.b24-tabs/.b24-filter --glass`.
+- **Исключение:** `.b24-btn--loading` — состояние загрузки кнопки исторически задано модификатором; `b24-btn--loading` остаётся рабочим.
+- **Handle:** `create*`/`init*`/`enable*` возвращают объект с `destroy()`; функции-отписки (`enableKanbanDnd`, `enableColumnReorder`, `initRepeater`, `initTopnavMore`…) можно и вызвать, и `.destroy()`.
+
 ## Токены и кастомизация
 
 Все значения лежат в CSS-переменных, см. `src/styles/tokens.css`. Переопределять можно глобально или на любом контейнере:

@@ -58,8 +58,6 @@
 .b24-kanban__column:last-child .b24-kanban__header::after { display: none; }
 .b24-kanban__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b24-kanban__count { flex: 0 0 auto; font-weight: var(--b24-font-weight-regular); opacity: 0.7; }
-.b24-kanban__header-actions { margin-left: auto; display: flex; opacity: 0; transition: opacity var(--b24-duration-fast); }
-.b24-kanban__header:hover .b24-kanban__header-actions { opacity: 1; }
 
 .b24-kanban__total {
   flex: 0 0 auto;
@@ -193,10 +191,6 @@ a.b24-kanban-card__title:hover { color: var(--b24-color-link); }
   border-top: 1px solid var(--b24-divider);
 }
 .b24-kanban-card__footer > :last-child { margin-left: auto; }
-.b24-kanban-card__actions {
-  position: absolute; top: 6px; right: 6px;
-  display: flex; flex-direction: column; gap: 2px;
-}
 
 /* Зоны сброса для стадий вне доски: полоса внизу видимой части доски, только во время перетаскивания */
 .b24-kanban-dropzones {

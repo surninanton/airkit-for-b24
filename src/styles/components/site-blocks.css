@@ -83,7 +83,6 @@
   box-shadow: 0 0 0 1px var(--b24-divider-accent);
 }
 .b24-plan.is-featured,
-.b24-plan--featured { box-shadow: 0 0 0 2px var(--b24-color-primary), var(--b24-shadow-xl); }
 .b24-plan__ribbon {
   position: absolute; top: 0; left: 50%;
   transform: translate(-50%, -50%);

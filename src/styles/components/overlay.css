@@ -117,7 +117,6 @@
 .b24-modal__title { margin: 0; font-size: var(--b24-font-size-2xl); font-weight: var(--b24-font-weight-semibold); line-height: 1.35; flex: 1 1 auto; }
 .b24-modal__body { padding: 8px 24px 20px; overflow-y: auto; color: var(--b24-text-secondary); line-height: var(--b24-line-height-lg); }
 .b24-modal__footer { display: flex; gap: var(--b24-space-xs); align-items: center; padding: 14px 24px 20px; }
-.b24-modal__footer--end { justify-content: flex-end; }
 .b24-close {
   display: inline-grid; place-items: center; flex: 0 0 auto;
   width: 30px; height: 30px; padding: 0; margin: -4px -8px 0 0;

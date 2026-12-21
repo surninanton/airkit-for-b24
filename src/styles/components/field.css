@@ -61,6 +61,8 @@
 
 .b24-input--sm, .b24-select--sm { --_h: var(--b24-size-sm); font-size: var(--b24-font-size-sm); padding: 0 10px; }
 .b24-input--lg, .b24-select--lg { --_h: var(--b24-size-lg); font-size: var(--b24-font-size-lg); padding: 0 14px; border-radius: var(--b24-radius-md); }
+.b24-textarea--sm { font-size: var(--b24-font-size-sm); padding: 6px 10px; }
+.b24-textarea--lg { font-size: var(--b24-font-size-lg); padding: 10px 14px; border-radius: var(--b24-radius-md); }
 
 .b24-textarea { height: auto; min-height: 80px; padding: 8px 12px; resize: vertical; line-height: var(--b24-line-height-lg); }
 

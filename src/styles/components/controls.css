@@ -110,6 +110,12 @@
 .b24-segmented > label[style*="--accent"] > span svg { color: var(--accent); }
 .b24-segmented > label[style*="--accent"] > input:checked + span svg { color: currentColor; }
 .b24-segmented__img { width: 20px; height: 20px; flex: 0 0 auto; object-fit: contain; border-radius: 4px; }
+.b24-segmented--sm > label > span { height: 22px; padding: 0 8px; font-size: var(--b24-font-size-xs); }
+/* на подложке Air рядом со стеклянными полями */
+.b24-segmented--glass { background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(12px); }
+.b24-segmented--glass > label > span { color: var(--b24-glass-text-secondary); }
+.b24-segmented--glass > label > span:hover { color: var(--b24-glass-text); }
+.b24-segmented--glass > label > input:checked + span { color: var(--b24-glass-text); background: rgba(255, 255, 255, 0.22); box-shadow: none; }
 .b24-segmented--wide { display: flex; }
 .b24-segmented--wide > label { flex: 1 1 0; }
 .b24-segmented--wide > label > span { justify-content: center; width: 100%; }

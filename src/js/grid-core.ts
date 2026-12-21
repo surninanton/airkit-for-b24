@@ -42,6 +42,7 @@ export function layoutWidths(visibleKeys: string[], widths: Record<string, numbe
 export const MAX_AUTOFIT_WIDTH = 600;
 
 import { storageGet, storageSet } from './storage';
+import { destroyable, type Destroyable } from './dom';
 
 export function loadGridState(key: string | undefined): Partial<GridState> | null {
   if (!key) return null;
@@ -224,7 +225,7 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,.b24-table__resizer,[d
  * Заголовки th[data-key] (без data-fixed) можно перетаскивать мышью/пальцем.
  * Во время перетаскивания рисуются «призрак» заголовка и вертикальная линия места вставки.
  */
-export function enableColumnReorder(headRow: HTMLTableRowElement, opts: ReorderOptions): () => void {
+export function enableColumnReorder(headRow: HTMLTableRowElement, opts: ReorderOptions): Destroyable {
   let pending: { th: HTMLElement; x: number; y: number; id: number } | null = null;
   let drag: { th: HTMLElement; key: string; ghost: HTMLElement; line: HTMLElement; offsetX: number; beforeKey: string | null | undefined } | null = null;
 
@@ -320,23 +321,23 @@ export function enableColumnReorder(headRow: HTMLTableRowElement, opts: ReorderO
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onCancel);
   document.addEventListener('keydown', onKey, true);
-  return () => {
+  return destroyable(() => {
     finish(true);
     headRow.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
     document.removeEventListener('keydown', onKey, true);
-  };
+  });
 }
 
 /**
  * Направляющая как в гриде Битрикс24: пока курсор в заголовке, у столбца под курсором
  * граница тянется линией через всю высоту таблицы. Во время изменения ширины — подсвечена и идёт за границей.
  */
-export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): () => void {
+export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): Destroyable {
   const head = table.tHead;
-  if (!head) return () => {};
+  if (!head) return destroyable(() => {});
   if (getComputedStyle(wrap).position === 'static') wrap.style.position = 'relative';
   const line = document.createElement('div');
   line.className = 'b24-col-guide';
@@ -400,14 +401,14 @@ export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): (
   head.addEventListener('mouseleave', hide);
   head.addEventListener('pointerdown', onDown, true); // перехват: ручка ширины останавливает всплытие
   wrap.addEventListener('scroll', onScroll, { passive: true });
-  return () => {
+  return destroyable(() => {
     head.removeEventListener('mouseover', onOver);
     head.removeEventListener('mouseleave', hide);
     head.removeEventListener('pointerdown', onDown, true);
     table.removeEventListener('b24:grid-layout', onLayout);
     wrap.removeEventListener('scroll', onScroll);
     line.remove();
-  };
+  });
 }
 
 /**
@@ -416,7 +417,7 @@ export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): (
  * (нет max-height), шапка сдвигается на `--b24-head-shift` — на сколько обёртка ушла выше `top`. Горизонтальная прокрутка сохраняется.
  * `top` — отступ сверху (px или функция), например высота закреплённой шапки приложения; по умолчанию CSS-переменная `--b24-sticky-top` на <html>, иначе низ закреплённой `.b24-shell__header`.
  */
-export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top?: number | (() => number)): () => void {
+export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top?: number | (() => number)): Destroyable {
   let raf = 0;
   const topPx = () => {
     if (typeof top === 'number') return top;
@@ -446,14 +447,14 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
   ro?.observe(table);
   schedule();
-  return () => {
+  return destroyable(() => {
     if (raf) cancelAnimationFrame(raf);
     window.removeEventListener('scroll', schedule, { capture: true } as EventListenerOptions);
     window.removeEventListener('resize', schedule);
     ro?.disconnect();
     wrap.style.removeProperty('--b24-head-shift');
     wrap.classList.remove('is-head-float');
-  };
+  });
 }
 
 /** Шапка оболочки прозрачная только в верхней точке страницы: когда содержимое прокручено под неё, ставим `html.b24-scrolled`

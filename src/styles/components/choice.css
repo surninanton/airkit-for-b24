@@ -72,6 +72,10 @@
 .b24-switch > input:checked { background: var(--b24-color-primary); }
 .b24-switch > input:checked::after { transform: translateX(14px); }
 .b24-switch--success > input:checked { background: var(--b24-color-success); }
+/* компактный переключатель (строки настроек, таблицы) */
+.b24-switch--sm > input { width: 26px; height: 14px; }
+.b24-switch--sm > input::after { width: 10px; height: 10px; }
+.b24-switch--sm > input:checked::after { transform: translateX(12px); }
 
 .b24-check:has(input:disabled),
 .b24-switch:has(input:disabled) { opacity: 0.5; cursor: default; }

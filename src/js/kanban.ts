@@ -11,7 +11,7 @@
  * mutateDom=false (React): DOM не трогается, состояние обновляет onMove.
  */
 
-import { h } from './dom';
+import { h, destroyable, type Destroyable } from './dom';
 import { t } from './i18n';
 import { readableTextColor } from './color';
 
@@ -61,12 +61,12 @@ const instances = new WeakMap<HTMLElement, { off: () => void; options: KanbanDnd
  * возвращает прежнюю функцию отключения, а переданные опции заменяют прежние.
  * Заодно красит колонки с data-color (paintKanbanColumns).
  */
-export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): () => void {
+export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): Destroyable {
   paintKanbanColumns(board);
   const existing = instances.get(board);
   if (existing) {
     if (opts) existing.options = opts;
-    return existing.off;
+    return destroyable(existing.off);
   }
   const state = { options: opts ?? {}, off: () => {} };
   instances.set(board, state);
@@ -379,7 +379,7 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
     board.removeEventListener('click', onClickCapture, true);
     board.removeEventListener('keydown', onCardKey);
   };
-  return state.off;
+  return destroyable(state.off);
 }
 
 /** Контрастный цвет текста для цветной шапки колонки. */
@@ -501,7 +501,7 @@ export function openKanbanQuickAdd(column: HTMLElement, options: KanbanQuickAddO
 }
 
 /** Клик по «+» (.b24-kanban__add) в любой колонке доски открывает форму быстрого добавления. Возвращает функцию отключения. */
-export function enableKanbanQuickAdd(board: HTMLElement, options: KanbanQuickAddOptions): () => void {
+export function enableKanbanQuickAdd(board: HTMLElement, options: KanbanQuickAddOptions): Destroyable {
   const onClick = (e: MouseEvent) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('.b24-kanban__add');
     const column = btn?.closest<HTMLElement>(COLUMN);
@@ -510,7 +510,7 @@ export function enableKanbanQuickAdd(board: HTMLElement, options: KanbanQuickAdd
     if (opened) opened.close(); else openKanbanQuickAdd(column, options);
   };
   board.addEventListener('click', onClick);
-  return () => board.removeEventListener('click', onClick);
+  return destroyable(() => board.removeEventListener('click', onClick));
 }
 
 /* ── Выбор стадии в карточке: одна строка с прокруткой, текущая — по центру ───── */

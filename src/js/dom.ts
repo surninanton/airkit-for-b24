@@ -10,6 +10,10 @@ export function safeHref(url: unknown): string {
   return ['http', 'https', 'mailto', 'tel'].includes(scheme) ? s : '';
 }
 
+/** Функция-отписка, у которой есть и destroy(): enable* и init* возвращают её, чтобы handle выглядел одинаково */
+export type Destroyable = (() => void) & { destroy(): void };
+export const destroyable = (fn: () => void): Destroyable => Object.assign(fn, { destroy: fn });
+
 /** Отложенный вызов: fn выполняется через ms после последнего вызова; .cancel() — отменить ожидающий */
 export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): ((...args: A) => void) & { cancel(): void } {
   let timer = 0;

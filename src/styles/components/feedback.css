@@ -31,7 +31,6 @@
   animation: b24-shimmer 1.4s ease-in-out infinite;
 }
 .b24-skeleton--circle { border-radius: 50%; width: 32px; height: 32px; }
-.b24-skeleton--block { height: 80px; border-radius: var(--b24-radius-md); }
 @keyframes b24-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
 /* Progress bar */

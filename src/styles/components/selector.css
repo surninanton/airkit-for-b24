@@ -82,6 +82,11 @@ select.b24-combobox__native { position: absolute; width: 1px; height: 1px; margi
   transition: border-color var(--b24-duration-fast), box-shadow var(--b24-duration-fast);
 }
 .b24-combobox:hover { border-color: var(--b24-text-disabled); }
+/* стеклянный комбобокс — рядом с .b24-input--glass в шапке раздела на подложке Air */
+.b24-combobox--glass { color: var(--b24-glass-text); background: rgba(255, 255, 255, 0.12); border-color: var(--b24-glass-border-soft); backdrop-filter: blur(12px); }
+.b24-combobox--glass:hover { border-color: var(--b24-glass-border); }
+.b24-combobox--glass .b24-combobox__placeholder { color: var(--b24-glass-text-secondary); }
+.b24-combobox--glass::after { border-color: var(--b24-glass-text-secondary); }
 .b24-combobox:focus-visible,
 .b24-combobox.is-open { outline: none; border-color: var(--b24-color-primary-light); box-shadow: 0 0 0 3px rgba(88, 177, 255, 0.22); }
 .b24-combobox::after {

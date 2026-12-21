@@ -31,7 +31,6 @@
   scroll-margin-top: calc(var(--b24-site-header-h, 64px) + 56px);
 }
 .b24-section--compact { padding: calc(var(--b24-section-pad) / 2) 0; }
-.b24-section--flush-top { padding-top: 0; }
 .b24-section--air { background: transparent; }
 .b24-section--light {
   color: var(--b24-text-primary);
@@ -68,8 +67,7 @@
   color: var(--b24-glass-text);
   transition: background-color var(--b24-duration) var(--b24-ease), box-shadow var(--b24-duration) var(--b24-ease);
 }
-.b24-site-header.is-scrolled,
-.b24-site-header--solid {
+.b24-site-header.is-scrolled {
   background-color: color-mix(in srgb, var(--b24-air-bg-color) 82%, transparent);
   backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: 0 1px 0 var(--b24-glass-border-soft);

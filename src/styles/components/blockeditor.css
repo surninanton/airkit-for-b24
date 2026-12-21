@@ -147,7 +147,6 @@
 .b24-blockeditor .tc-toolbox__toggler:hover { color: var(--b24-color-primary); }
 
 /* только чтение: без плейсхолдеров и рамок */
-.b24-blockeditor--readonly .ce-toolbar, .b24-blockeditor--readonly .ce-inline-toolbar { display: none; }
 
 /* уведомления Editor.js */
 .b24-blockeditor ~ .cdx-notifies .cdx-notify, .cdx-notifies .cdx-notify { color: var(--b24-text-primary); background: var(--b24-bg-surface); border-radius: var(--b24-radius-md); box-shadow: var(--b24-shadow-3xl); }

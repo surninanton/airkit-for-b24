@@ -1,6 +1,6 @@
 import { icon } from '../icons';
 import { createCombobox, type ComboItem, type CreateComboboxHandle } from './combobox';
-import { h, html } from './dom';
+import { h, html, destroyable, type Destroyable } from './dom';
 import { t } from './i18n';
 
 /* ── Повторяющиеся строки ──────────────────────────────────
@@ -133,7 +133,7 @@ export function createRepeater<T>(host: HTMLElement, options: RepeaterOptions<T>
  * в строке [data-b24-repeater-remove]. Имена полей вида rows[__i__][key] / rows[0][key] перенумеровываются
  * по порядку — сервер получает плотный массив. Без JS видны строки, пришедшие с сервера.
  */
-export function initRepeater(root: HTMLElement): () => void {
+export function initRepeater(root: HTMLElement): Destroyable {
   const list = root.querySelector<HTMLElement>('.b24-repeater__list') ?? root;
   const tpl = root.querySelector<HTMLTemplateElement>('template');
   const addBtn = root.querySelector<HTMLElement>('[data-b24-repeater-add]');
@@ -181,7 +181,7 @@ export function initRepeater(root: HTMLElement): () => void {
   root.addEventListener('click', onClick);
   root.classList.add('is-enhanced');
   renumber();
-  return () => { root.removeEventListener('click', onClick); root.classList.remove('is-enhanced'); };
+  return destroyable(() => { root.removeEventListener('click', onClick); root.classList.remove('is-enhanced'); });
 }
 
 /* ── Редактор «ключ → значение» ────────────────────────────

@@ -59,6 +59,9 @@
   border-radius: 6px;
 }
 .b24-tabs--pills .b24-tabs__item::after { display: none; }
+/* компактные вкладки: в карточке, в шапке панели */
+.b24-tabs--sm .b24-tabs__item { height: 32px; font-size: var(--b24-font-size-sm); }
+.b24-tabs--pills.b24-tabs--sm .b24-tabs__item { height: 22px; padding: 0 8px; font-size: var(--b24-font-size-xs); }
 .b24-tabs--pills .b24-tabs__item[aria-selected="true"],
 .b24-tabs--pills .b24-tabs__item.is-active {
   background: var(--b24-bg-surface);
