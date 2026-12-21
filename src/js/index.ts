@@ -34,6 +34,7 @@ export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type Send
 export { pickImportant, importantColor, IMPORTANT_COLORS, type ChatImportant, type ChatImportantColor, type PickImportantOptions } from './chat-important';
 export { taskCard, fillTaskRow, taskListItems, taskGroup, taskStatusLabel, taskStatusTone, taskClosed, taskOverdue, taskWhoText, taskProgress, taskStatusBadge, formatTaskDeadline, formatTaskDeadlineShort, createTaskListBar, DEFAULT_TASK_FILTERS, TASK_GROUP_LABELS, type ChatTask, type ChatTaskStatus, type ChatTaskPerson, type ChatTaskGroup, type TaskFilterChip, type TaskListBarOptions, type TaskListBarHandle } from './chat-task';
 export { openTaskSlider, createTaskDetails, taskInfoCard, taskDoneBlockers, overdueFor, type TaskDetailsOptions, type TaskDetailsHandle, type TaskSliderOptions, type TaskSliderHandle, type TaskSliderTask, type TaskAction, type TaskChecklistItem, type TaskField, type TaskFieldType, type TaskPhoto, type TaskHistoryItem } from './task-slider';
+export { createChatRail, initChatLayout, type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatLayoutHandle, type ChatLayoutOptions } from './chat-layout';
 export { createNotifySettings, openNotifySettings, type NotifySettingsOptions, type NotifySettingsHandle, type NotifySettingsChannel, type NotifySettingsType, type NotifySettingsGroup, type NotifySettingsValues, type NotifySettingsState, type NotifyQuietHours } from './notify-settings';
 export { createNotifications, openNotifications, notificationsLabel, type NotificationItem, type NotificationAction, type NotificationsOptions, type NotificationsHandle } from './notifications';
 export { taskForm, quickTaskForm, openTaskForm, templateEditor, type QuickTaskFormOptions, type OpenTaskFormOptions, type TaskFormOptions, type TaskFormData, type TaskFormField, type TaskFormItem, type TaskAssignee, type TaskPersonOption, type TaskTemplateRef, type TemplateEditorOptions, type TaskTemplateData, type TaskTemplateStep, type TaskTemplateFieldType, type TaskTemplateDeadline, type TaskRepeat } from './task-form';
@@ -45,10 +46,10 @@ export { pinDialog, type PinDialogOptions, type PinDialogResult, type PinColor }
 export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandle, type ChatReactionFilter } from './chat-search';
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from './poll-dialog';
 export {
-  createChatList, createChatRail, chatMenuItems, createChatFeed, createChatComposer, initChatLayout, formatChatListTime, formatChatDay,
-  type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatMessageThread, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatSendMenu, type ChatImportantBar, type ChatDate,
+  createChatList, chatMenuItems, createChatFeed, createChatComposer, formatChatListTime, formatChatDay,
+  type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatMessageThread, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatSendMenu, type ChatImportantBar, type ChatDate,
   type ChatMessage, type ChatAttachment, type ChatPoll, type ChatPollOption, type ChatFeedOptions, type ChatFeedHandle, type ChatAroundResult, type ChatScrollOptions, type ChatSelectAction, type ChatPinnedMessage, type ChatFeedBackground, type ChatMentionsOptions, type ChatMentionCandidate,
-  type ChatComposerOptions, type ChatComposerHandle, type ChatQuickReply, type ChatQuickFolder, type ChatQuickReplies, type ChatLayoutHandle,
+  type ChatComposerOptions, type ChatComposerHandle, type ChatQuickReply, type ChatQuickFolder, type ChatQuickReplies, 
 } from './chat';
 export {
   createMessengerBar, openChatDock, getChatDocks,

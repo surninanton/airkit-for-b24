@@ -29,7 +29,7 @@ import { warnLayout } from './page-header';
 import { createRating, getRating } from './rating';
 import { setAutoInit, setAutoDestroy } from './dom';
 import { initTopnavMore } from './topnav-more';
-import { initChatLayout } from './chat';
+import { initChatLayout } from './chat-layout';
 import { watchShellScroll } from './grid-core';
 
 /**

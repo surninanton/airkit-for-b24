@@ -1,9 +1,6 @@
 import { createContext, useContext, useEffect, useRef, type MouseEvent, type MutableRefObject, type ReactNode } from 'react';
-import {
-  createChatComposer, createChatFeed, createChatList, initChatLayout,
-  type ChatComposerHandle, type ChatComposerOptions, type ChatFeedHandle, type ChatFeedOptions,
-  type ChatLayoutHandle, type ChatListHandle, type ChatRailItem, type ChatListOptions, type ChatMessage, type ChatListItem,
-} from '../js/chat';
+import { createChatComposer, createChatFeed, createChatList, type ChatComposerHandle, type ChatComposerOptions, type ChatFeedHandle, type ChatFeedOptions, type ChatListHandle, type ChatListOptions, type ChatMessage, type ChatListItem } from '../js/chat';
+import { initChatLayout, type ChatLayoutHandle, type ChatRailItem } from '../js/chat-layout';
 import {
   createMessengerBar, openChatDock,
   type MessengerBarHandle, type MessengerBarItem, type MessengerBarAction, type MessengerBarGroup, type ChatDockHandle,

@@ -69,5 +69,6 @@ export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandl
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from '../js/poll-dialog';
 export { pickUser, pickMembers, matchMember, type Member, type PickUserOptions, type PickGroup, type PickGroupItem, type PickTitleField, type PickMembersResult } from '../js/members';
 export type { MessengerBarItem, MessengerBarAction } from '../js/messenger';
-export type { ChatMessage, ChatListItem, ChatListSection, ChatMessageThread, ChatListThread, ChatAttachment, ChatPoll, ChatPollOption, ChatChannel, ChatRailItem, ChatRailStatus, ChatReaction, ChatMessageAction, ComposerAttachment, ChatComposerMode, ChatSendContext } from '../js/chat';
+export type { ChatMessage, ChatListItem, ChatListSection, ChatMessageThread, ChatListThread, ChatAttachment, ChatPoll, ChatPollOption, ChatChannel, ChatReaction, ChatMessageAction, ComposerAttachment, ChatComposerMode, ChatSendContext } from '../js/chat';
+export type { ChatRailItem, ChatRailStatus } from '../js/chat-layout';
 export type { KanbanDropZone } from '../js/kanban';
