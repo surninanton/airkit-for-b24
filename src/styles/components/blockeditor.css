@@ -146,7 +146,9 @@
 .b24-blockeditor .tc-toolbox__toggler, .b24-blockeditor .tc-popover__item-icon { color: var(--b24-text-subtle); }
 .b24-blockeditor .tc-toolbox__toggler:hover { color: var(--b24-color-primary); }
 
-/* только чтение: без плейсхолдеров и рамок */
+/* только чтение (.b24-blockeditor--readonly — публичный модификатор, его ставит приложение): без тулбаров, плейсхолдеров и рамок */
+.b24-blockeditor--readonly .ce-toolbar, .b24-blockeditor--readonly .ce-inline-toolbar { display: none; }
+.b24-blockeditor--readonly .ce-block--selected .ce-block__content, .b24-blockeditor--readonly [contenteditable]:focus { background: transparent; box-shadow: none; outline: none; }
 
 /* уведомления Editor.js */
 .b24-blockeditor ~ .cdx-notifies .cdx-notify, .cdx-notifies .cdx-notify { color: var(--b24-text-primary); background: var(--b24-bg-surface); border-radius: var(--b24-radius-md); box-shadow: var(--b24-shadow-3xl); }

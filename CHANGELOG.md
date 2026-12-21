@@ -2,11 +2,15 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.110.1
+
+- Возвращён `.b24-blockeditor--readonly` (режим «только просмотр» редактора блоков: без тулбаров и рамок) — это публичный модификатор, который ставит приложение; в 0.110.0 он был удалён как неиспользуемый по ошибке.
+
 ## 0.110.0
 
 Ревью кита, волна 3 (часть без ломки API): классы и модификаторы.
 
-- Удалены мёртвые правила CSS, которых не ставит ни кит, ни демо: `.b24-blockeditor--readonly`, `.b24-plan--featured`, `.b24-section--flush-top`, `.b24-site-header--solid`, `.b24-btn--disabled` (используйте `disabled` / `aria-disabled`), `.b24-modal__footer--end`, `.b24-counter--light/--outline`, `.b24-datepicker-range`, `.b24-skeleton--block`, `.b24-table__cell-actions`, `.b24-kanban-card__actions`, `.b24-kanban__header-actions`, `.b24-task-card__who/__deadline`.
+- Удалены мёртвые правила CSS, которых не ставит ни кит, ни демо: `.b24-plan--featured`, `.b24-section--flush-top`, `.b24-site-header--solid`, `.b24-btn--disabled` (используйте `disabled` / `aria-disabled`), `.b24-modal__footer--end`, `.b24-counter--light/--outline`, `.b24-datepicker-range`, `.b24-skeleton--block`, `.b24-table__cell-actions`, `.b24-kanban-card__actions`, `.b24-kanban__header-actions`, `.b24-task-card__who/__deadline`.
 - Классы, которые код ставил без стилей, получили их: `.b24-task__item.is-missing` (обязательный пункт, мешающий закрыть задачу — полоса слева), `.b24-chat-attchip.is-uploading`, `.b24-chat-att--video.is-nothumb`; остальные хуки перечислены комментарием в `chat.css`.
 - Новые модификаторы: `.b24-switch--sm`, `.b24-textarea--sm/--lg`, `.b24-tabs--sm` (и с `--pills`), `.b24-segmented--sm`, `.b24-segmented--glass`, `.b24-counter--sm`, `.b24-combobox--glass`.
 - `enableKanbanDnd`, `enableKanbanQuickAdd`, `enableColumnReorder`, `enableColumnGuide`, `enableStickyHead`, `initRepeater`, `initTopnavMore` возвращают `Destroyable` — функцию-отписку, у которой есть и `.destroy()`; `destroyable(fn)` экспортируется.

@@ -974,6 +974,7 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 
 - **Состояние — `is-*`:** `is-active` (текущий пункт: вкладка, раздел, диалог), `is-selected` (выбран в списке/календаре), `is-on` (переключатель-чип включён, рядом с ним всегда `aria-pressed`/`aria-checked`), `is-open`, `is-loading`, `is-error`, `is-done`, `is-disabled` (там, где нет атрибута `disabled`). Где есть семантический атрибут (`aria-selected`, `aria-current`, `:disabled`, `[hidden]`), стили опираются на него, класс — дубль для разметки без JS.
 - **Вид и размер — БЭМ-модификатор `--*`:** `--xs/--sm/--lg/--xl`, `--glass` (на подложке Air), `--light` (на светлом), `--primary/--success/--warning/--danger`. Размерная шкала: `.b24-btn` xs/sm/lg, `.b24-input`/`.b24-select`/`.b24-textarea` sm/lg, `.b24-switch--sm`, `.b24-tabs--sm` (и с `--pills`), `.b24-segmented--sm`, `.b24-counter--sm/--lg`, `.b24-badge--sm/--lg`, `.b24-avatar` xs/sm/lg/xl. Стекло: `.b24-input/.b24-select/.b24-textarea/.b24-combobox/.b24-segmented/.b24-tabs/.b24-filter --glass`.
+- **Модификаторы для приложения** (кит их не ставит, но поддерживает): `.b24-blockeditor--readonly` — редактор блоков только для чтения; `.b24-card--bordered/--flat`; `.b24-input--lg/.b24-select--lg`.
 - **Исключение:** `.b24-btn--loading` — состояние загрузки кнопки исторически задано модификатором; `b24-btn--loading` остаётся рабочим.
 - **Handle:** `create*`/`init*`/`enable*` возвращают объект с `destroy()`; функции-отписки (`enableKanbanDnd`, `enableColumnReorder`, `initRepeater`, `initTopnavMore`…) можно и вызвать, и `.destroy()`.
 
