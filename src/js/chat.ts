@@ -24,6 +24,7 @@ import { openLightbox, type GalleryItem } from './site';
 import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
 import { contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
 import { pickSendTime } from './send-time';
+import { taskCard, fillTaskRow, type ChatTask } from './chat-task';
 import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor } from './chat-important';
 import { plural } from './controls';
 
@@ -147,6 +148,8 @@ export interface ChatListItem {
   kind?: 'chat' | 'channel';
   /** строка треда (раздел «Треды»): name — чат-родитель, аватар — его аватар (нет — значок треда) */
   thread?: ChatListThread;
+  /** строка задачи (раздел «Задачи»): цветная метка (срочная / обычная), заголовок, исполнитель или «Должность · Взял: Имя», справа срок (просрочено — красным), прогресс «3/6», статус. Строки и группы — taskListItems(tasks) */
+  task?: Omit<ChatTask, 'id'> & { id?: string };
 }
 /** Тред в списке: исходное сообщение жирным, где он, последний ответ, участники, @ и счётчик */
 export interface ChatListThread {
@@ -180,6 +183,8 @@ export interface ChatListOptions {
   label?: string;
   /** меню строки: правый клик, долгое нажатие, Shift+F10 / клавиша меню; вернуть [] или null — без меню */
   itemActions?: (item: ChatListItem) => Array<ChatMenuAction<ChatListItem>> | null | undefined;
+  /** сворачиваемые группы (item.group): заголовок — кнопка со стрелкой и числом строк. Группы задач (строки с task) сворачиваются всегда, остальные — при collapsible: true; collapsed — свёрнутые сейчас (по умолчанию ['Выполненные']) */
+  groups?: { collapsible?: boolean; collapsed?: string[]; onToggle?: (group: string, collapsed: boolean) => void };
 }
 export interface ChatListHandle {
   element: HTMLElement;
@@ -195,6 +200,10 @@ export interface ChatListHandle {
   getSection(): string | null;
   /** заменить набор разделов */
   setSections(sections: ChatListSection[]): void;
+  /** свернуть / развернуть группу (groups.collapsible) */
+  setGroupCollapsed(group: string, collapsed: boolean): void;
+  /** top — место между разделами и списком (фильтр-чипы задач, createTaskListBar) */
+  slots: { top: HTMLElement };
   destroy(): void;
 }
 
@@ -271,8 +280,12 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     secBar.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
   });
   paintSections();
-  host.append(secBar, root);
+  const topSlot = h('div', { class: 'b24-chat-list__top-slot' });
+  host.append(secBar, topSlot, root);
   const rows = new Map<string, HTMLElement>();
+  /* группы задач (строки с task) сворачиваются всегда, остальные — при groups.collapsible; «Выполненные» по умолчанию свёрнута */
+  const collapsed = new Set(options.groups?.collapsed ?? [t('Выполненные')]);
+  const canCollapse = (g: string, seq: ChatListItem[]) => !!options.groups?.collapsible || seq.some((x) => x.group === g && !!x.task);
 
   /** строка треда: исходное сообщение, где он, последний ответ, участники стопкой, @ и счётчик */
   const fillThread = (row: HTMLElement, it: ChatListItem, th: ChatListThread) => {
@@ -298,6 +311,8 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   };
   const fill = (row: HTMLElement, it: ChatListItem) => {
     if (it.thread) { fillThread(row, it, it.thread); return; }
+    if (it.task) { fillTaskRow(row, it.task, { active: it.id === active, unread: it.unread }); row.hidden = !!it.group && collapsed.has(it.group); return; }
+    row.hidden = !!it.group && collapsed.has(it.group) && !!options.groups?.collapsible;
     row.className = `b24-chat-list__item${it.kind === 'channel' ? ' is-channel' : ''}${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
     row.setAttribute('aria-selected', String(it.id === active));
     const av0 = it.saved
@@ -343,11 +358,23 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     }
     const out: HTMLElement[] = [];
     let group: string | undefined;
-    for (const it of ordered()) {
-      if (it.group && it.group !== group) out.push(h('div', { class: 'b24-chat-list__group', role: 'presentation' }, it.group));
+    const seq = ordered();
+    for (const it of seq) {
+      if (it.group && it.group !== group) {
+        if (canCollapse(it.group, seq)) {
+          const g = it.group;
+          const n = seq.filter((x) => x.group === g).length;
+          const shut = collapsed.has(g);
+          const head = h('button', { type: 'button', class: `b24-chat-list__group b24-chat-list__group--toggle${shut ? ' is-collapsed' : ''}`, 'aria-expanded': String(!shut), 'data-group': g },
+            html(icon('chevronDown', { size: 14 })), h('span', {}, g), h('span', { class: 'b24-chat-list__groupcount' }, String(n)));
+          head.addEventListener('click', () => { handle.setGroupCollapsed(g, !collapsed.has(g)); options.groups?.onToggle?.(g, collapsed.has(g)); });
+          out.push(head);
+        } else out.push(h('div', { class: 'b24-chat-list__group', role: 'presentation' }, it.group));
+      }
       group = it.group;
       const row = h('button', { type: 'button', role: 'option', 'data-id': it.id, tabindex: '-1' });
       fill(row, it);
+      if (it.group && collapsed.has(it.group) && canCollapse(it.group, seq)) row.hidden = true;
       rows.set(it.id, row);
       out.push(row);
     }
@@ -369,7 +396,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     if (row) select(row.dataset.id!);
   });
   root.addEventListener('keydown', (e) => {
-    const list = Array.from(rows.values());
+    const list = Array.from(rows.values()).filter((r) => !r.hidden);
     const i = list.indexOf(document.activeElement as HTMLElement);
     if (i < 0) return;
     let next = -1;
@@ -416,7 +443,14 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     setSection(id) { if (sections.some((x) => x.id === id)) { section = id; paintSections(); } },
     getSection: () => section,
     setSections(next) { sections = next.map((x) => ({ ...x })); paintSections(); },
-    destroy() { menu?.destroy(); secBar.remove(); root.remove(); },
+    setGroupCollapsed(g, shut) {
+      if (shut) collapsed.add(g); else collapsed.delete(g);
+      root.querySelectorAll<HTMLElement>('.b24-chat-list__group--toggle').forEach((b) => { if (b.dataset.group === g) { b.classList.toggle('is-collapsed', shut); b.setAttribute('aria-expanded', String(!shut)); } });
+      if (!canCollapse(g, items)) return;
+      items.forEach((it) => { if (it.group === g) { const r = rows.get(it.id); if (r) r.hidden = shut; } });
+    },
+    slots: { top: topSlot },
+    destroy() { menu?.destroy(); secBar.remove(); topSlot.remove(); root.remove(); },
   };
   return handle;
 }
@@ -434,7 +468,9 @@ export type ChatAttachment =
   | { type: 'video'; src?: string; poster?: string; width?: number; height?: number; size?: number; processing?: boolean; player?: string; url?: string; thumb?: string; name?: string; duration?: number }
   | { type: 'geo'; lat: number; lng: number; label?: string; url?: string }
   /** опрос: до голоса — варианты (радио / флажки), после голоса или завершения — полосы с процентами; действия — колбэки ленты onPollVote / onPollUnvote / onPollClose / onPollRemind / onPollVoters */
-  | ({ type: 'poll' } & ChatPoll);
+  | ({ type: 'poll' } & ChatPoll)
+  /** задача: плашка во всю ширину пузыря (срочная — красная, обычная — голубая): заголовок, исполнитель или должность и «Взял», срок, статус, прогресс; клик — onTaskOpen. Обновление — feed.update(id, { attachments }) */
+  | ({ type: 'task' } & ChatTask);
 
 export interface ChatPollOption {
   text: string;
@@ -492,7 +528,7 @@ export interface ChatReplyRef {
   id: string;
   author?: string;
   text?: string;
-  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | 'poll' | (string & {});
+  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | 'poll' | 'task' | (string & {});
   quote?: boolean;
 }
 export interface ChatMessageAction {
@@ -615,6 +651,8 @@ export interface ChatFeedOptions {
   formatting?: boolean;
   /** клик по блоку ответа (replyTo): исходное сообщение есть в ленте — прокрутка к нему с подсветкой, нет — вызывается onReplyClick (если не задан, но есть onLoadAround — лента подгружает окно вокруг сообщения сама) */
   onReplyClick?: (id: string, message: ChatMessage) => void;
+  /** клик по плашке задачи (вложение type: 'task') — откройте слайдер задачи (openTaskSlider) */
+  onTaskOpen?: (id: string, message: ChatMessage) => void;
   /** клик по строке «Подтвердили N из M» у важного сообщения (important.acked): покажите список прочитавших (anchor — сама строка) */
   onImportantReaders?: (id: string, anchor: HTMLElement, message: ChatMessage) => void;
   /** «Цитировать»: при выделении текста в сообщении рядом с выделением всплывает кнопка (и «Копировать»); без обработчика кнопки нет */
@@ -912,6 +950,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   const attachment = (a: ChatAttachment, m: ChatMessage): HTMLElement => {
     switch (a.type) {
       case 'poll': return pollCard(a, m);
+      case 'task': return taskCard(a, options.onTaskOpen ? (id) => options.onTaskOpen!(id, m) : undefined);
       case 'photo': {
         // без адреса (вложение без ссылки): не битая картинка и не ссылка на текущую страницу, а неактивная плашка
         if (!a.url && !a.thumb) return h('div', { class: 'b24-chat-att b24-chat-att--file is-disabled' }, html(icon('image')), h('span', { class: 'b24-chat-att__body' }, h('span', { class: 'b24-chat-att__name' }, a.name ?? t('Фото'))));
@@ -1056,7 +1095,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   /** Блок «ответ на…» в пузыре: полоска акцента, автор, 1–2 строки; клик — к исходному сообщению. */
   const replyBlock = (m: ChatMessage): HTMLElement => {
     const r = m.replyTo!;
-    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), poll: t('Опрос') };
+    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), poll: t('Опрос'), task: t('Задача') };
     const body = r.text?.trim() ? (options.formatting ? toPlain(r.text) : r.text) : r.attachment ? kinds[r.attachment] ?? r.attachment : '';
     const el = h('div', { class: `b24-chat-msg__reply${r.quote ? ' is-quote' : ''}`, role: 'button', tabindex: '0', 'data-reply-id': r.id, title: t('Перейти к сообщению') },
       r.quote ? html(icon('quote', { size: 12 })) : '', r.author ? h('span', { class: 'b24-chat-msg__reply-author' }, r.author) : '', h('span', { class: 'b24-chat-msg__reply-text' }, body));
@@ -1082,6 +1121,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     // только стикер: без пузыря, время плашкой поверх нижнего угла
     const a0 = m.attachments?.[0];
     if (!m.deleted && !m.text && !m.replyTo && !m.forwarded && m.attachments?.length === 1 && a0?.type === 'sticker' && a0.url) el.classList.add('is-sticker');
+    if (!m.deleted && m.attachments?.some((x) => x.type === 'task')) el.classList.add('has-task');
     if (m.important && !m.deleted) {
       el.classList.add('is-important');
       el.style.setProperty('--b24-important-bg', importantColor(m.important.color));

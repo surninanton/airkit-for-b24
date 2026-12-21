@@ -111,6 +111,17 @@
   ];
   let msgId = 100;
   const older = (n) => Array.from({ length: n }, (_, i) => ({ id: `o${msgId++}`, dir: i % 2 ? 'out' : 'in', author: i % 2 ? 'Оператор Елена' : undefined, time: day(2, 12, i * 3), text: i % 2 ? 'Уточните, пожалуйста, номер заказа.' : `Раннее сообщение №${i + 1}`, status: i % 2 ? 'read' : undefined }));
+  // задачи (?tasks): раздел «Задачи» в списке, плашки задач в ленте
+  const H = 3600e3;
+  const today = (hh, mm = 0) => { const d = new Date(); d.setHours(hh, mm, 0, 0); return d.getTime(); };
+  window.__tasks = [
+    { id: 't1', title: 'Пересчитать кассу перед закрытием смены', urgent: true, status: 'progress', assignee: { name: 'Иван Примеров' }, deadline: Date.now() - 2 * H, progress: { done: 2, total: 5 } },
+    { id: 't2', title: 'Принять поставку овощей и проверить накладную', status: 'new', assigneeLabel: 'Повар', takenBy: { name: 'Пётр Тестов' }, deadline: today(23, 30), progress: { done: 3, total: 6 } },
+    { id: 't3', title: 'Протереть витрину холодильника', status: 'new', assigneeLabel: 'Оператор', deadline: Date.now() + 26 * H },
+    { id: 't4', title: 'Обновить ценники на напитки', status: 'review', assignee: { name: 'Анна Выдумкина' }, progress: { done: 4, total: 4 } },
+    { id: 't5', title: 'Заменить картридж в принтере чеков', status: 'done', assignee: { name: 'Олег Вымыслов' }, deadline: Date.now() - 20 * H },
+  ];
+  window.__task_calls = [];
   const feeds = {
     d1: [
       ...older(6),
@@ -126,6 +137,10 @@
       { id: 'm7', dir: 'out', author: 'Оператор Елена', time: day(1, 18, 10), text: 'Напомню завтра утром.', status: 'failed', error: 'клиент ограничил сообщения от бота' },
       { id: 'm8', dir: 'in', time: ago(3), attachments: [{ type: 'voice', url: voice, duration: 2 }] },
       { id: 'm9', dir: 'in', time: ago(2), text: 'А доставка до Кутлинки сколько стоит?' },
+      ...(new URLSearchParams(location.search).has('tasks') ? [
+        { id: 'task-m1', dir: 'in', author: 'Мария Образцова', time: ago(2), attachments: [{ type: 'task', ...window.__tasks[0] }], thread: { count: 3, lastAt: ago(1), participants: [{ name: 'Иван Примеров' }] } },
+        { id: 'task-m2', dir: 'out', author: 'Оператор Елена', time: ago(1), attachments: [{ type: 'task', ...window.__tasks[1] }], status: 'read' },
+      ] : []),
       ...(new URLSearchParams(location.search).has('important') ? [
         { id: 'imp1', dir: 'in', author: 'Мария Образцова', time: ago(2), text: 'С понедельника смена начинается в 9:00. **Ключи — у администратора.**', important: { color: 'coral', ack: true } },
         { id: 'imp2', dir: 'out', author: 'Оператор Елена', time: ago(1), text: 'Новое меню на витрине с пятницы', important: { color: 'green', ack: true, acked: { done: 5, total: 8 } }, status: 'read' },
@@ -147,7 +162,8 @@
 
   let active = 'd1';
   // разделы списка (?sections): «Чаты 2 | Треды 17»; содержимое раздела подставляет приложение
-  const withSections = new URLSearchParams(location.search).has('sections');
+  const withSections = new URLSearchParams(location.search).has('sections') || new URLSearchParams(location.search).has('tasks');
+  const taskRows = () => B24UI.taskListItems(window.__tasks, { unread: (x) => (x.id === 't2' ? 1 : 0) });
   const threadRows = [
     { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
     { id: 'th2', name: 'Иван Примеров', thread: { root: 'Нужно согласовать график выходных', where: 'в личном с Иваном', last: 'Вы: давайте в среду', lastAt: new Date(Date.now() - 3600e3), participants: [{ name: 'Иван Примеров' }] } },
@@ -156,8 +172,17 @@
   const list = B24UI.createChatList(document.getElementById('chat-list'), {
     items: dialogs, value: active,
     onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); },
-    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }], onSectionChange: (id) => list.setItems(id === 'threads' ? threadRows : dialogs) } : {}),
+    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 3 }] : [])], onSectionChange: (id) => {
+      taskBar.element.hidden = id !== 'tasks';
+      list.setItems(id === 'threads' ? threadRows : id === 'tasks' ? taskRows() : dialogs);
+    } } : {}),
   });
+  const taskBar = B24UI.createTaskListBar(list.slots.top, {
+    filters: [{ id: 'my', label: 'Мои', count: 2 }, { id: 'positions', label: 'Должности' }, { id: 'created', label: 'Я поставил' }, { id: 'shift', label: 'Смена' }, { id: 'all', label: 'Все' }],
+    onChange: (id) => window.__task_calls.push(`filter:${id}`),
+    create: { onClick: () => window.__task_calls.push('create'), menu: [{ label: 'Пустая задача', icon: 'plus', onClick: () => window.__task_calls.push('create') }, { label: 'Из шаблона…', icon: 'file', onClick: () => window.__task_calls.push('template') }] },
+  });
+  taskBar.element.hidden = true;
   let loaded = 0;
   const feed = B24UI.createChatFeed(document.getElementById('chat-feed'), {
     messages: feeds.d1, hasMore: true,
@@ -175,6 +200,7 @@
       feed.setMessages(feeds[active]);
     },
     onReply: (m) => { composer.setValue(`> ${m.text ?? ''}\n`); composer.focus(); },
+    onTaskOpen: (id) => window.__task_calls.push(`open:${id}`),
     onImportantReaders: (id, anchor) => { window.__imp_calls.push(`readers:${id}`); B24UI.popover(anchor, { title: 'Подтвердили', text: 'Мария Образцова, Игорь Сафонов, Оператор Елена', placement: 'top' }); },
     // треды (?threads): сводка под сообщением и «Ответить в треде»
     ...(new URLSearchParams(location.search).has('threads') ? {

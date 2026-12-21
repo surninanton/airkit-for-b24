@@ -1016,3 +1016,71 @@ button.b24-chat-msg__acked:focus-visible { outline: 2px solid var(--b24-focus-co
 .b24-important-pick__color { width: 36px; height: 36px; padding: 0; background: var(--_c); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); cursor: pointer; transition: box-shadow var(--b24-duration-fast); }
 .b24-important-pick__color[aria-checked="true"] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 0 0 2px var(--b24-bg-surface), 0 0 0 4px var(--b24-color-primary); }
 .b24-important-pick__color:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 4px; }
+
+/* ── Задачи: плашка в ленте, строка списка, панель фильтров ──
+ * .b24-chat-msg.has-task — пузырь во всю ширину колонки (до 520px)
+ * .b24-task-card(.is-urgent .is-overdue .is-closed) > __head · __title · __who · __deadline · .b24-task-progress
+ * .b24-chat-list__item.is-task > __taskmark · __body (__tasktitle, __deadline, .b24-task-progress, __taskstatus)
+ * .b24-task-bar > __creategroup · __chips > __chip(.is-active) > __count
+ */
+.b24-chat-msg.has-task { width: 100%; max-width: min(92%, 520px); }
+.b24-chat-msg.has-task .b24-chat-msg__col { flex: 1 1 auto; min-width: 0; }
+.b24-chat-msg.has-task .b24-chat-msg__bubble { width: 100%; }
+.b24-task-card {
+  --_c: var(--b24-color-primary);
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; box-sizing: border-box; margin: 2px 0;
+  padding: 8px 10px 9px 12px; font: inherit; text-align: left; color: var(--b24-text-primary);
+  background: color-mix(in srgb, var(--_c) 9%, var(--b24-bg-surface)); border: 0; border-radius: 10px; box-shadow: inset 3px 0 0 var(--_c);
+}
+button.b24-task-card { cursor: pointer; transition: background-color var(--b24-duration-fast); }
+button.b24-task-card:hover { background: color-mix(in srgb, var(--_c) 15%, var(--b24-bg-surface)); }
+button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-task-card.is-urgent { --_c: var(--b24-color-danger); }
+.b24-task-card.is-closed { --_c: var(--b24-text-disabled); }
+.b24-task-card__head { display: flex; align-items: center; gap: 5px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-semibold); color: var(--_c); }
+.b24-task-card.is-closed .b24-task-card__head { color: var(--b24-text-subtle); }
+.b24-task-card__head > svg, .b24-task-card__head > .b24-task-status { flex: 0 0 auto; }
+.b24-task-card__head > span:not(.b24-task-status) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-task-card__head > .b24-task-status { margin-left: auto; }
+.b24-task-card__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-semibold); line-height: 1.3; overflow-wrap: anywhere; }
+.b24-task-card.is-closed .b24-task-card__title { color: var(--b24-text-secondary); }
+.b24-task-card__who { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); overflow-wrap: anywhere; }
+.b24-task-card__deadline { display: flex; align-items: center; gap: 4px; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-task-card__deadline > svg { flex: 0 0 auto; }
+.b24-task-card__deadline.is-overdue { color: var(--b24-color-danger); font-weight: var(--b24-font-weight-medium); }
+.b24-task-progress { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); font-variant-numeric: tabular-nums; }
+.b24-task-progress__track { position: relative; flex: 1 1 auto; min-width: 40px; height: 4px; overflow: hidden; background: color-mix(in srgb, var(--b24-text-primary) 10%, transparent); border-radius: 2px; }
+.b24-task-progress__bar { position: absolute; inset: 0 auto 0 0; background: var(--b24-color-primary); border-radius: 2px; }
+.b24-task-progress.is-full .b24-task-progress__bar { background: var(--b24-color-success, #2fc6a7); }
+.b24-task-progress__text { flex: 0 0 auto; white-space: nowrap; }
+.b24-task-card .b24-task-progress { margin-top: 2px; }
+
+.b24-chat-list__item.is-task { --_c: var(--b24-color-primary); align-items: flex-start; }
+.b24-chat-list__item.is-task.is-urgent { --_c: var(--b24-color-danger); }
+.b24-chat-list__item.is-task.is-closed { --_c: var(--b24-text-disabled); }
+.b24-chat-list__taskmark { display: grid; flex: 0 0 auto; place-items: center; width: 32px; height: 32px; margin-top: 1px; color: var(--_c); background: color-mix(in srgb, var(--_c) 12%, transparent); border-radius: 8px; box-shadow: inset 3px 0 0 var(--_c); }
+.b24-chat-list__tasktitle { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-chat-list__item.is-task.is-closed .b24-chat-list__tasktitle { color: var(--b24-text-secondary); font-weight: var(--b24-font-weight-normal); }
+.b24-chat-list__deadline.is-overdue { color: var(--b24-color-danger); font-weight: var(--b24-font-weight-semibold); }
+.b24-chat-list__item.is-task .b24-task-progress { flex: 0 0 auto; gap: 4px; }
+.b24-chat-list__item.is-task .b24-task-progress__track { flex: 0 0 28px; min-width: 0; }
+.b24-chat-list__taskstatus { flex: 0 0 auto; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); white-space: nowrap; }
+.b24-chat-list__group--toggle { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; font-family: inherit; text-align: left; cursor: pointer; }
+.b24-chat-list__group--toggle:hover { color: var(--b24-text-secondary); }
+.b24-chat-list__group--toggle:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
+.b24-chat-list__group--toggle > svg { flex: 0 0 auto; transition: transform var(--b24-duration-fast); }
+.b24-chat-list__group--toggle.is-collapsed > svg { transform: rotate(-90deg); }
+.b24-chat-list__groupcount { font-weight: var(--b24-font-weight-normal); }
+.b24-chat-list__top-slot:empty { display: none; }
+
+.b24-task-bar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px 12px; }
+.b24-task-bar__creategroup { align-self: flex-start; }
+.b24-task-bar__creategroup > .b24-btn:first-child { border-radius: var(--b24-radius-sm) 0 0 var(--b24-radius-sm); }
+.b24-task-bar__creategroup > .b24-btn:only-child { border-radius: var(--b24-radius-sm); }
+.b24-task-bar__creategroup > .b24-task-bar__createmore { border-radius: 0 var(--b24-radius-sm) var(--b24-radius-sm) 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.35); }
+.b24-task-bar__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.b24-task-bar__chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); background: var(--b24-bg-surface-2, #f1f4f7); border: 0; border-radius: 13px; cursor: pointer; }
+.b24-task-bar__chip:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-task-bar__chip.is-active { color: #fff; background: var(--b24-color-primary); }
+.b24-task-bar__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-task-bar__count { font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-semibold); opacity: 0.8; }

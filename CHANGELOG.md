@@ -2,6 +2,17 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.96.0
+
+Задачи в чате, часть 1 (заказ pizzairoll): плашка в ленте и раздел в списке.
+
+- Вложение `{ type: 'task', … }` (`ChatTask`): плашка во всю ширину пузыря — срочная красная, обычная голубая; заголовок, исполнитель или «Должность · Взял», срок (просрочено красным), статус, прогресс «3 из 6». `createChatFeed({ onTaskOpen(id, message) })`. Сводка треда под плашкой — как у любого сообщения.
+- `ChatListItem.task` — строка задачи в `createChatList`; `taskListItems(tasks)` — строки с группами «Просрочено / Сегодня / Позже / Без срока / Выполненные».
+- `createChatList`: сворачиваемые группы (`groups: { collapsible, collapsed, onToggle }`, `setGroupCollapsed`); группы задач сворачиваются всегда, «Выполненные» свёрнута по умолчанию. `slots.top` — место между разделами и списком.
+- `createTaskListBar` — «Новая задача ▾» и фильтр-чипы «Мои / Должности / Я поставил / Смена / Все».
+- Помощники и типы: `taskCard`, `fillTaskRow`, `formatTaskDeadline`, `formatTaskDeadlineShort`, `taskStatusLabel`, `taskStatusTone`, `taskOverdue`, `taskClosed`, `taskGroup`, `taskWhoText`, `taskProgress`, `taskStatusBadge`; `ChatTask`, `ChatTaskStatus`, `ChatTaskGroup`.
+- Демо: `chat.html?tasks`.
+
 ## 0.95.0
 
 Важное сообщение (заказ pizzairoll).
