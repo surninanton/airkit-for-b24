@@ -18,7 +18,8 @@ test('задачи в ленте: карточка задачи (как в ча�
   await expect(page.locator('.b24-chat-msg[data-id="task-m1"] .b24-chat-thread')).toBeVisible();
   const normal = page.locator('.b24-chat-msg[data-id="task-m2"] .b24-task-card');
   await expect(normal).not.toHaveClass(/is-urgent/);
-  await expect(normal.locator('.b24-task-card__props')).toContainText('Должность:Повар · взял Пётр Тестов');
+  await expect(normal.locator('.b24-task-card__props')).toContainText('Должность:Повар');
+  await expect(normal.locator('.b24-task-card__props')).toContainText('Взял:Пётр Тестов');
   await urgent.click();
   expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['open:t1', 'discussion']);
   await page.keyboard.press('Escape');

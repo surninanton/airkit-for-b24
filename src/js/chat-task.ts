@@ -99,7 +99,7 @@ export function taskCard(task: ChatTask, onOpen?: (id: string) => void, now = ne
   prop(t('Статус'), taskStatusLabel(task));
   if (task.author) prop(t('Постановщик'), task.author.name);
   if (task.assignee) prop(t('Исполнитель'), task.assignee.name);
-  else if (task.assigneeLabel) prop(t('Должность'), task.takenBy ? `${task.assigneeLabel} · ${t('взял')} ${task.takenBy.name}` : task.assigneeLabel);
+  else if (task.assigneeLabel) { prop(t('Должность'), task.assigneeLabel); if (task.takenBy) prop(t('Взял'), task.takenBy.name); } // «Взял» — отдельной строкой, как в taskInfoCard
   if (task.deadline != null) prop(t('Крайний срок'), `${formatTaskDeadline(task.deadline, now)}${overdue ? ` · ${t('просрочена')}` : ''}`, overdue ? ' is-overdue' : '');
   const rows: Node[] = [head, grid];
   if (task.progress && task.progress.total > 0) rows.push(taskProgress(task.progress));
