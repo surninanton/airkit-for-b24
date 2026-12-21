@@ -45,8 +45,10 @@ test('раздел «Задачи» в списке: группы, свёрну�
   await expect(list.locator('.b24-chat-list__item[data-id="t2"]')).toContainText('Повар · Взял: Пётр Тестов');
   await expect(list.locator('.b24-chat-list__item[data-id="t3"] .b24-chat-list__deadline')).toHaveText('завтра');
   // чипы и создание
-  await list.getByRole('radio', { name: 'Смена' }).click();
-  await expect(list.getByRole('radio', { name: 'Смена' })).toHaveAttribute('aria-checked', 'true');
+  // узкая колонка: «Смена» и «Все» — в «Ещё ▾»
+  await list.locator('.b24-task-bar__more').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Смена' }).click();
+  await expect(list.locator('.b24-task-bar__more')).toHaveText('Смена');
   await list.getByRole('button', { name: 'Новая задача' }).click();
   await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -262,4 +264,53 @@ test('taskForm: shiftPositions — «Любой на смене · Должно�
   await expect(dlg2.getByRole('radio', { name: 'Любой на смене', exact: true })).toHaveAttribute('aria-checked', 'true');
   await dlg2.getByRole('button', { name: 'Сохранить' }).click();
   expect((await page.evaluate(() => (window as any).__sp2)).assignee).toEqual({ type: 'shift' });
+});
+
+test('createTaskListBar: на узкой колонке чипы не переносятся — лишние в «Ещё ▾», выбранный спрятанный — на месте «Ещё»', async ({ page }) => {
+  await open(page, '/chat.html');
+  await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.id = 'tb-host';
+    host.style.cssText = 'position:fixed;left:10px;top:10px;width:240px;z-index:9999;background:#fff';
+    document.body.append(host);
+    (window as any).__tb = [];
+    (window as any).__tbh = (window as any).B24UI.createTaskListBar(host, { onChange: (id: string) => (window as any).__tb.push(id), create: { onClick: () => {} } });
+  });
+  const bar = page.locator('#tb-host .b24-task-bar__chips');
+  const tops = await bar.locator('.b24-task-bar__chip:visible').evaluateAll((els) => [...new Set(els.map((e) => (e as HTMLElement).offsetTop))]);
+  expect(tops.length).toBe(1);
+  const more = bar.locator('.b24-task-bar__more');
+  await expect(more).toBeVisible();
+  await expect(more).toHaveText('Ещё');
+  await more.click();
+  await page.getByRole('menuitemcheckbox', { name: 'Все' }).click();
+  expect(await page.evaluate(() => (window as any).__tb)).toEqual(['all']);
+  await expect(more).toHaveText('Все');
+  await expect(more).toHaveClass(/is-active/);
+  // шире — все видны, «Ещё» нет
+  await page.evaluate(() => { document.getElementById('tb-host')!.style.width = '700px'; });
+  await expect(more).toBeHidden();
+  await expect(bar.getByRole('radio', { name: 'Все' })).toHaveAttribute('aria-checked', 'true');
+});
+
+test('полоса важного: «Всего N важных сообщений» над полосой при total > 1; без onImportantJump текст не кнопка', async ({ page }) => {
+  await open(page, '/chat.html');
+  await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.id = 'it-host';
+    host.style.cssText = 'position:fixed;left:10px;top:200px;width:360px;z-index:9999;background:#fff';
+    document.body.append(host);
+    (window as any).__ic = (window as any).B24UI.createChatComposer(host, { onSend: () => {} });
+    (window as any).__ic.setImportant({ id: 'a', author: 'Мария', text: 'Текст', color: 'blue', total: 3, more: 2 });
+  });
+  const host = page.locator('#it-host');
+  await expect(host.locator('.b24-chat-composer__imp-total')).toHaveText('Всего 3 важных сообщения');
+  await expect(host.locator('.b24-chat-composer__imp-more')).toHaveCount(0);
+  await expect(host.locator('div.b24-chat-composer__imp-body')).toHaveCount(1);
+  await page.evaluate(() => (window as any).__ic.setImportant({ id: 'a', text: 'x', total: 5 }));
+  await expect(host.locator('.b24-chat-composer__imp-total')).toHaveText('Всего 5 важных сообщений');
+  await page.evaluate(() => (window as any).__ic.setImportant({ id: 'a', text: 'x', total: 1 }));
+  await expect(host.locator('.b24-chat-composer__imp-total')).toBeHidden();
+  await page.evaluate(() => (window as any).__ic.setImportant(null));
+  await expect(host.locator('.b24-chat-composer__important')).toBeHidden();
 });

@@ -1008,6 +1008,9 @@ button.b24-chat-msg__acked:focus-visible { outline: 2px solid var(--b24-focus-co
 .b24-chat-composer__imp-who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .b24-chat-composer__imp-title > svg { flex: 0 0 auto; }
 .b24-chat-composer__imp-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--b24-font-size-sm); line-height: 1.35; color: rgba(31, 35, 41, 0.8); overflow-wrap: anywhere; }
+.b24-chat-composer__imp-body.is-static { cursor: default; }
+.b24-chat-composer__imp-total { margin: 0 0 4px 2px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-medium); color: var(--b24-text-secondary); }
+.b24-chat-composer__imp-total[hidden] { display: none; }
 .b24-chat-composer__imp-side { display: flex; flex: 0 0 auto; align-items: center; }
 .b24-chat-composer__imp-more { flex: 0 0 auto; margin-left: auto; padding-left: 6px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-normal); color: rgba(31, 35, 41, 0.66); }
 
@@ -1078,7 +1081,10 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task-bar__creategroup > .b24-btn:first-child { border-radius: var(--b24-radius-sm) 0 0 var(--b24-radius-sm); }
 .b24-task-bar__creategroup > .b24-btn:only-child { border-radius: var(--b24-radius-sm); }
 .b24-task-bar__creategroup > .b24-task-bar__createmore { border-radius: 0 var(--b24-radius-sm) var(--b24-radius-sm) 0; box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.35); }
-.b24-task-bar__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.b24-task-bar__chips { display: flex; flex-wrap: nowrap; gap: 6px; min-width: 0; overflow: hidden; }
+.b24-task-bar__chip { flex: 0 0 auto; white-space: nowrap; }
+.b24-task-bar__chip[hidden] { display: none; }
+.b24-task-bar__more > svg { flex: 0 0 auto; }
 .b24-task-bar__chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); background: var(--b24-bg-surface-2, #f1f4f7); border: 0; border-radius: 13px; cursor: pointer; }
 .b24-task-bar__chip:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
 .b24-task-bar__chip.is-active { color: #fff; background: var(--b24-color-primary); }

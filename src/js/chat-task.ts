@@ -180,8 +180,40 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
         h('span', {}, f.label), ...(f.count ? [h('span', { class: 'b24-task-bar__count' }, f.count > 99 ? '99+' : String(f.count))] : []));
       b.addEventListener('click', () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); });
       return b;
-    }));
+    }), more);
+    fit();
   };
+  /* не поместившиеся чипы — в «Ещё ▾» (как в topnav); выбранный спрятанный — подписью на «Ещё», кнопка подсвечена */
+  const more = h('button', { type: 'button', class: 'b24-task-bar__chip b24-task-bar__more', 'aria-haspopup': 'menu', hidden: '' }) as HTMLButtonElement;
+  const hiddenIds = (): string[] => Array.from(chips.querySelectorAll<HTMLElement>('[data-filter]')).filter((x) => x.hidden).map((x) => x.dataset.filter!);
+  const paintMore = () => {
+    const hid = hiddenIds();
+    const sel = hid.includes(value) ? filters.find((x) => x.id === value) : null;
+    more.classList.toggle('is-active', !!sel);
+    more.setAttribute('aria-label', sel ? `${t('Ещё')}: ${sel.label}` : t('Ещё'));
+    more.replaceChildren(h('span', {}, sel ? sel.label : t('Ещё')), html(icon('chevronDown', { size: 14 })));
+  };
+  const fits = () => chips.scrollWidth <= chips.clientWidth + 1;
+  const fit = () => {
+    const els = Array.from(chips.querySelectorAll<HTMLElement>('[data-filter]'));
+    els.forEach((x) => { x.hidden = false; });
+    more.hidden = true;
+    if (!chips.clientWidth || fits()) return;
+    more.hidden = false;
+    for (let i = els.length - 1; i >= 0; i--) {
+      els[i].hidden = true;
+      paintMore();
+      if (fits()) break;
+    }
+  };
+  more.addEventListener('click', () => {
+    const r = more.getBoundingClientRect();
+    openContextMenu(r.left, r.bottom + 4, hiddenIds().map((id) => {
+      const f = filters.find((x) => x.id === id)!;
+      return { label: f.count ? `${f.label} · ${f.count > 99 ? '99+' : f.count}` : f.label, checked: f.id === value, onClick: () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); } };
+    }));
+  });
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
   chips.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const i = filters.findIndex((x) => x.id === value);
@@ -189,15 +221,16 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
     if (!n) return;
     e.preventDefault();
     value = n.id; paint(); options.onChange?.(n.id);
-    chips.querySelector<HTMLElement>('[aria-checked=true]')?.focus();
+    (chips.querySelector<HTMLElement>('[aria-checked=true]:not([hidden])') ?? more).focus();
   });
-  paint();
   host.append(root);
+  paint();
+  ro?.observe(chips);
   return {
     element: root,
     setValue(id) { if (filters.some((x) => x.id === id)) { value = id; paint(); } },
     getValue: () => value,
     setCount(id, n) { const f = filters.find((x) => x.id === id); if (f) { f.count = n ?? undefined; paint(); } },
-    destroy() { root.remove(); },
+    destroy() { ro?.disconnect(); root.remove(); },
   };
 }

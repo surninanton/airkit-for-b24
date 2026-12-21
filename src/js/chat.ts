@@ -1771,8 +1771,10 @@ export interface ChatImportantBar {
   text?: string;
   /** ключ палитры или CSS-цвет */
   color?: ChatImportantColor | string;
-  /** ещё N неподтверждённых важных — подпись «ещё N» */
+  /** ещё N неподтверждённых важных — подпись «ещё N» (устарело: используйте total) */
   more?: number;
+  /** всего неподтверждённых важных, включая показанное: при total > 1 над полосой строка «Всего N важных сообщений» (вместо «ещё N») */
+  total?: number;
   /** false — без кнопки «Прочитал» (подтверждение не требуется) */
   ack?: boolean;
 }
@@ -2258,6 +2260,8 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   /* полоса важного сообщения (setImportant) — над всем остальным */
   const impBar = h('div', { class: 'b24-chat-composer__important', hidden: '', role: 'region', 'aria-label': t('Важное сообщение') });
   root.prepend(impBar);
+  const impTotal = h('div', { class: 'b24-chat-composer__imp-total', hidden: '' });
+  impBar.before(impTotal);
   schedBar.addEventListener('click', () => options.onScheduledOpen?.());
 
   /* голосовые сообщения: микрофон вместо «Отправить», запись → предпрослушивание → отправка */
@@ -2685,15 +2689,19 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     setImportant(b) {
       impBar.hidden = !b;
       root.classList.toggle('has-important', !!b);
+      const total = b?.total ?? 0;
+      impTotal.hidden = !b || total <= 1;
+      impTotal.textContent = total > 1 ? t('Всего {n} {word}', { n: total, word: plural(total, [t('важное сообщение'), t('важных сообщения'), t('важных сообщений')]) }) : '';
       if (!b) { impBar.replaceChildren(); impBar.removeAttribute('data-id'); return; }
       impBar.dataset.id = b.id;
       impBar.style.setProperty('--b24-important-bg', importantColor(b.color));
       const cut = toPlain(b.text ?? '').replace(/\s+/g, ' ').trim();
-      const body = h('button', { type: 'button', class: 'b24-chat-composer__imp-body', title: t('Перейти к сообщению') },
+      const jump = !!options.onImportantJump;
+      const body = h(jump ? 'button' : 'div', { class: `b24-chat-composer__imp-body${jump ? '' : ' is-static'}`, ...(jump ? { type: 'button', title: t('Перейти к сообщению') } : {}) },
         h('span', { class: 'b24-chat-composer__imp-title' }, html(icon('megaphone', { size: 14 })), h('span', { class: 'b24-chat-composer__imp-who' }, b.author ? `${t('Важное')} · ${b.author}` : t('Важное')),
-          b.more && b.more > 0 ? h('span', { class: 'b24-chat-composer__imp-more' }, t('ещё {n}', { n: b.more })) : ''),
+          b.total == null && b.more && b.more > 0 ? h('span', { class: 'b24-chat-composer__imp-more' }, t('ещё {n}', { n: b.more })) : ''),
         h('span', { class: 'b24-chat-composer__imp-text' }, cut.length > 280 ? `${cut.slice(0, 280)}…` : cut));
-      body.addEventListener('click', () => options.onImportantJump?.(b.id));
+      if (jump) body.addEventListener('click', () => options.onImportantJump!(b.id));
       const side = h('span', { class: 'b24-chat-composer__imp-side' });
       if (b.ack !== false) {
         const ok = h('button', { type: 'button', class: 'b24-btn b24-btn--sm b24-btn--primary b24-chat-composer__imp-ack' }, t('Прочитал'));
