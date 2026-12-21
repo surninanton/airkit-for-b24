@@ -10,7 +10,9 @@ test('центр уведомлений: колокольчик → панель
   await expect(sec).toContainText('Нужна ваша реакция');
   await expect(sec.locator('.b24-counter')).toHaveText('3');
   await expect(panel.locator('.b24-notify__item.is-pending')).toHaveCount(3);
-  await expect(panel.locator('.b24-notify__day')).toHaveText(['Сегодня', 'Вчера']);
+  // демо отсчитывает время от «сейчас»: сразу после полуночи свежие уведомления ещё вчерашние
+  if (new Date().getHours() >= 3) await expect(panel.locator('.b24-notify__day')).toHaveText(['Сегодня', 'Вчера']);
+  else await expect(panel.locator('.b24-notify__day').first()).toBeVisible();
   // разметка: жирное и ссылка с текстом
   const n2 = panel.locator('.b24-notify__item[data-id="n2"]');
   await expect(n2.locator('a')).toHaveText('Касса');

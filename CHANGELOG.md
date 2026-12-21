@@ -2,6 +2,14 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.106.0
+
+Настройки уведомлений (заказ pizzairoll).
+
+- `openNotifySettings(options)` / `createNotifySettings(host, options)` — таблица «тип уведомления × канал» с переключателями: группы типов («Чаты», «Задачи», «Касса и заказы»), каналы («В центре», «Звук», «На сайте», «В приложении», «Telegram / MAX»), липкая шапка столбцов, заблокированные ячейки с подсказкой (`locked`), каналы «скоро» (`disabled` + `soon`). Сверху «Не беспокоить» (приглушает `dndChannels`) и «Тихие часы с … до …». С `onSave` — «Сохранить / Отмена», без — автосохранение по `onChange(type, channel, on)`. На телефоне строки — карточки. Типы `NotifySettingsOptions`, `NotifySettingsHandle`, `NotifySettingsChannel`, `NotifySettingsType`, `NotifySettingsGroup`, `NotifySettingsValues`, `NotifySettingsState`, `NotifyQuietHours`.
+- Центр уведомлений: `onSettings` — пункт «Настройки уведомлений» в «•••».
+- Тест центра уведомлений не падает сразу после полуночи.
+
 ## 0.105.0
 
 Центр уведомлений (заказ pizzairoll).

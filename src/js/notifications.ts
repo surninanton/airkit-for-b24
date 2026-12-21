@@ -65,6 +65,8 @@ export interface NotificationsOptions {
   onDndChange?: (on: boolean) => void;
   /** свои пункты меню «•••» */
   menu?: ContextMenuItem[];
+  /** пункт «Настройки уведомлений» в «•••» — откройте openNotifySettings(…) */
+  onSettings?: () => void;
   /** клик по карточке (кроме кнопок и ссылок) — перейти к источнику */
   onOpen?: (id: string, item: NotificationItem) => void;
   emptyText?: string;
@@ -210,7 +212,9 @@ export function createNotifications(host: HTMLElement, options: NotificationsOpt
       ...(options.onReadAll || items.some((x) => !x.read) ? [{ label: t('Прочитать все'), icon: 'checkDouble' as IconName, disabled: !unread(), onClick: () => { items.forEach((x) => { x.read = true; }); options.onReadAll?.(); render(); } }] : []),
       ...(options.onSoundChange ? [{ label: t('Звук уведомлений'), icon: 'bell' as IconName, checked: sound, onClick: () => { sound = !sound; options.onSoundChange!(sound); } }] : []),
       ...(options.onDndChange ? [{ label: t('Не беспокоить'), icon: 'bellOff' as IconName, checked: dnd, onClick: () => { dnd = !dnd; options.onDndChange!(dnd); render(); } }] : []),
-      ...(options.menu?.length ? [{ separator: true } as ContextMenuItem, ...options.menu] : []),
+      ...(options.menu?.length || options.onSettings ? [{ separator: true } as ContextMenuItem] : []),
+      ...(options.onSettings ? [{ label: t('Настройки уведомлений'), icon: 'settings' as IconName, onClick: () => options.onSettings!() }] : []),
+      ...(options.menu ?? []),
     ]);
   });
   list.addEventListener('scroll', async () => {

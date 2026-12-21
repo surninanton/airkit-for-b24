@@ -565,6 +565,37 @@
   ];
   window.__notify_calls = [];
   const setBell = (n) => bar.setActions([{ id: 'bell', icon: 'bell', label: 'Уведомления', counter: n, onClick: () => window.__openBell() }, { id: 'search', icon: 'search', label: 'Поиск' }]);
+  // настройки уведомлений: тип × канал, «Не беспокоить», «Тихие часы»
+  let nsetState = {
+    values: { msg: { center: true, sound: true, popup: true, telegram: false }, mention: { center: true, sound: true, popup: true, telegram: true }, important: { center: true, sound: true, popup: true, telegram: true }, 'task-new': { center: true, sound: false, popup: true }, 'task-deadline': { center: true, sound: true, popup: true, telegram: true }, order: { center: true, sound: true, popup: true }, cash: { center: true, sound: false, popup: false, telegram: true } },
+    dnd: false, quiet: { on: false, from: '22:00', to: '08:00' },
+  };
+  window.__nset_calls = [];
+  window.__openNotifySettings = (mode) => {
+    const save = mode !== 'auto';
+    window.__nset = B24UI.openNotifySettings({
+      groups: [
+        { title: 'Чаты', types: [{ id: 'msg', label: 'Личные сообщения' }, { id: 'mention', label: 'Упоминания', hint: '@имя в групповых чатах' }, { id: 'important', label: 'Важные сообщения' }] },
+        { title: 'Задачи', types: [{ id: 'task-new', label: 'Новая задача' }, { id: 'task-deadline', label: 'Срок истекает' }] },
+        { title: 'Касса и заказы', types: [{ id: 'order', label: 'Новый заказ' }, { id: 'cash', label: 'Касса: ошибки и бумага' }] },
+      ],
+      channels: [
+        { id: 'center', label: 'В центре', hint: 'Лента в колокольчике' },
+        { id: 'sound', label: 'Звук' },
+        { id: 'popup', label: 'На сайте', hint: 'Всплывающее уведомление' },
+        { id: 'app', label: 'В приложении', hint: 'Пуш на телефон', disabled: true, soon: true },
+        { id: 'telegram', label: 'Telegram / MAX' },
+      ],
+      values: nsetState.values,
+      locked: { important: { center: 'Важные сообщения всегда приходят в центр' } },
+      dnd: nsetState.dnd, dndChannels: ['sound', 'popup'],
+      quiet: nsetState.quiet,
+      onDndChange: (on) => window.__nset_calls.push(`dnd:${on}`),
+      onQuietChange: (q) => window.__nset_calls.push(`quiet:${q.on}:${q.from}-${q.to}`),
+      onChange: (type, ch, on) => window.__nset_calls.push(`change:${type}:${ch}:${on}`),
+      ...(save ? { onSave: (st) => { window.__nset_calls.push('save'); nsetState = st; window.__notify?.setDnd(st.dnd); } } : {}),
+    });
+  };
   window.__openBell = () => {
     let page = 0;
     window.__notify = B24UI.openNotifications({
@@ -584,6 +615,7 @@
         window.__notify.setHasMore(page < 2);
         r();
       }, 200)),
+      onSettings: () => window.__openNotifySettings(),
       onCountChange: (n) => setBell(n),
       onClose: () => { notifyItems = window.__notify.getItems(); },
     });
