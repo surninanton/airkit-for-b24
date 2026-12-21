@@ -92,6 +92,11 @@
             <div class="b24-card__body">
               <div class="b24-setting"><div><label class="b24-setting__label" for="st-limit">Запусков на элемент в сутки</label><p class="b24-setting__hint">Защита от повторов: элемент не обрабатывается чаще</p></div><div class="b24-setting__control"><input class="b24-input" id="st-limit" name="limit" type="number" min="1" max="6" value="1" style="max-width:120px"></div></div>
               <div class="b24-setting"><div><div class="b24-setting__label">Не запускать в выходные</div></div><div class="b24-setting__control"><label class="b24-switch"><input type="checkbox" name="weekends" value="1"><span class="b24-sr-only">Не запускать в выходные</span></label></div></div>
+              <div class="b24-setting"><div><div class="b24-setting__label">Время запуска</div><p class="b24-setting__hint">Когда обходчики проходят по элементам</p></div><div class="b24-setting__control" role="radiogroup" aria-label="Время запуска">
+                <label class="b24-check"><input type="radio" name="runtime" value="night" checked><span>Ночью</span></label>
+                <label class="b24-check"><input type="radio" name="runtime" value="morning"><span>Утром</span></label>
+                <label class="b24-check"><input type="radio" name="runtime" value="manual"><span>Вручную</span></label>
+              </div></div>
             </div>
           </section>
           <section class="b24-card b24-settings__section" id="s-notify">

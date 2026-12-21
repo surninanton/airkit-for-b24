@@ -1,5 +1,5 @@
 import { avatarColor, initials } from './avatar';
-import { h, lockScroll, trapFocus } from './dom';
+import { h, lockScroll, pushLayer, trapFocus } from './dom';
 import { intlLocale, t } from './i18n';
 import { modal } from './modal';
 
@@ -202,7 +202,6 @@ export function createLockScreen(options: LockScreenOptions): LockScreenHandle {
     if (tgt !== document.body && tgt !== document.documentElement && !root.contains(tgt)) return;
     if (/^\d$/.test(e.key) && !(e.target as HTMLElement).matches('.b24-lock__input')) { e.preventDefault(); press(e.key); }
     else if (e.key === 'Backspace') { e.preventDefault(); erase(); }
-    else if (e.key === 'Escape' && users.length > 1) { e.preventDefault(); showUsers(); }
   };
 
   // остальная страница недоступна, пока экран открыт
@@ -210,9 +209,12 @@ export function createLockScreen(options: LockScreenOptions): LockScreenHandle {
   for (const el of Array.from(document.body.children) as HTMLElement[]) {
     if (!el.inert && el.tagName !== 'SCRIPT') { el.inert = true; inerted.push(el); }
   }
+  const prevFocus = document.activeElement as HTMLElement | null;
   document.body.append(root);
   const releaseScroll = lockScroll();
   const releaseTrap = trapFocus(root);
+  // экран — верхний слой: Esc возвращает к списку профилей и не закрывает окна под экраном
+  const releaseLayer = pushLayer(() => { if (users.length > 1) showUsers(); });
   document.addEventListener('keydown', onKey, true);
   if (selected || !users.length) showPin(selected); else showUsers();
 
@@ -221,9 +223,11 @@ export function createLockScreen(options: LockScreenOptions): LockScreenHandle {
     closed = true;
     clearInterval(clockTimer);
     document.removeEventListener('keydown', onKey, true);
+    releaseLayer();
     releaseTrap();
     releaseScroll();
     inerted.forEach((el) => { el.inert = false; });
+    if (prevFocus?.isConnected) prevFocus.focus?.({ preventScroll: true });
     root.classList.add('is-closing');
     setTimeout(() => root.remove(), 260);
     return true;

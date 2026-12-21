@@ -120,7 +120,8 @@ export function modal(options: ModalOptions): ModalHandle {
     dialog.append(footer);
   }
 
-  if (closable) releaseLayer = pushLayer(() => void handle.close(undefined));
+  // слой занимает и не закрываемое окно: иначе Esc закроет панель или окно под ним
+  releaseLayer = pushLayer(() => { if (closable) void handle.close(undefined); });
   overlay.addEventListener('mousedown', (e) => {
     if (closable && closeOnOverlay && e.target === overlay) void handle.close(undefined);
   });

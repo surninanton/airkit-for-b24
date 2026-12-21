@@ -17,15 +17,29 @@ export interface SettingsHandle {
   destroy(): void;
 }
 
-function serialize(form: HTMLFormElement): string {
-  const out: string[] = [];
+/* Снимок значений формы: по элементу (а не по имени), чтобы радио-группы и одноимённые чекбоксы
+ * восстанавливались каждый своим состоянием. Сигнатура — для сравнения «есть ли изменения». */
+type FormSnapshot = Map<Element, string | boolean | string[]>;
+function snapshot(form: HTMLFormElement): FormSnapshot {
+  const out: FormSnapshot = new Map();
   for (const el of Array.from(form.elements) as HTMLInputElement[]) {
     if (!el.name || el.disabled || el.type === 'submit' || el.type === 'button') continue;
-    if (el.type === 'checkbox' || el.type === 'radio') out.push(`${el.name}=${el.checked ? el.value : ''}`);
-    else if (el instanceof HTMLSelectElement && el.multiple) out.push(`${el.name}=${Array.from(el.selectedOptions).map((o) => o.value).join(',')}`);
-    else out.push(`${el.name}=${el.value}`);
+    if (el.type === 'checkbox' || el.type === 'radio') out.set(el, el.checked);
+    else if (el instanceof HTMLSelectElement && el.multiple) out.set(el, Array.from(el.selectedOptions).map((o) => o.value));
+    else out.set(el, el.value);
   }
-  return out.join('&');
+  return out;
+}
+const signature = (snap: FormSnapshot): string => JSON.stringify(Array.from(snap, ([el, v]) => [(el as HTMLInputElement).name, v]));
+function restore(form: HTMLFormElement, snap: FormSnapshot): void {
+  for (const el of Array.from(form.elements) as HTMLInputElement[]) {
+    if (!snap.has(el)) continue;
+    const v = snap.get(el)!;
+    if (typeof v === 'boolean') el.checked = v;
+    else if (Array.isArray(v)) { if (el instanceof HTMLSelectElement) for (const o of Array.from(el.options)) o.selected = v.includes(o.value); }
+    else el.value = v;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
 }
 
 export function initSettings(root: HTMLElement): SettingsHandle {
@@ -36,9 +50,9 @@ export function initSettings(root: HTMLElement): SettingsHandle {
   const offSpy = links.length ? scrollSpy(links, () => top() + 24, undefined, true) : () => {};
   if (!form) return { isDirty: () => false, markSaved() {}, destroy: offSpy };
 
-  let saved = serialize(form);
+  let saved = snapshot(form);
   let saving = false;
-  const isDirty = () => serialize(form) !== saved;
+  const isDirty = () => signature(snapshot(form)) !== signature(saved);
   const sync = () => { if (savebar) savebar.hidden = !isDirty(); };
   const submitBtn = () => (savebar ?? form).querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])');
 
@@ -48,14 +62,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
     e.preventDefault();
     form.reset();
     // reset() вернёт значения из разметки; после markSaved() «сохранённые» могут отличаться — восстанавливаем их
-    const pairs = new Map(saved.split('&').map((p) => { const i = p.indexOf('='); return [p.slice(0, i), p.slice(i + 1)] as const; }));
-    for (const el of Array.from(form.elements) as HTMLInputElement[]) {
-      if (!el.name || !pairs.has(el.name)) continue;
-      const v = pairs.get(el.name)!;
-      if (el.type === 'checkbox' || el.type === 'radio') el.checked = v === el.value;
-      else if (!(el instanceof HTMLSelectElement && el.multiple)) el.value = v;
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    }
+    restore(form, saved);
     sync();
   };
   const onSubmit = (e: SubmitEvent) => {
@@ -67,7 +74,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
       settled = true;
       saving = false;
       btn?.classList.remove('b24-btn--loading');
-      if (ok) saved = serialize(form);
+      if (ok) saved = snapshot(form);
       sync();
     };
     const ev = new CustomEvent('b24:settings-save', {
@@ -78,7 +85,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
     if (ev.defaultPrevented) {
       e.preventDefault();
       if (!settled) { saving = true; btn?.classList.add('b24-btn--loading'); }
-    } else saved = serialize(form); // обычная отправка: уход со страницы не должен спрашивать подтверждение
+    } else saved = snapshot(form); // обычная отправка: уход со страницы не должен спрашивать подтверждение
   };
   const warn = root.dataset.warnUnsaved !== 'false';
   const onUnload = (e: BeforeUnloadEvent) => { if (warn && isDirty()) { e.preventDefault(); e.returnValue = ''; } };
@@ -92,7 +99,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
 
   return {
     isDirty,
-    markSaved() { saved = serialize(form); sync(); },
+    markSaved() { saved = snapshot(form); sync(); },
     destroy() {
       offSpy();
       form.removeEventListener('input', onInput);

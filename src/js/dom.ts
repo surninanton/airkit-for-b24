@@ -97,7 +97,8 @@ export function pushLayer(close: () => void): () => void {
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && layers.length) {
+    // Esc, который уже обработал компонент (e.preventDefault()), слой не закрывает
+    if (e.key === 'Escape' && !e.defaultPrevented && layers.length) {
       e.preventDefault();
       layers[layers.length - 1]();
     }
