@@ -30,6 +30,7 @@ export { createChatReadonlyBar, createChatChannelCatalog, type ChatReadonlyBarOp
 export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type SendTimeResult } from './send-time';
 export { pickImportant, importantColor, IMPORTANT_COLORS, type ChatImportant, type ChatImportantColor, type PickImportantOptions } from './chat-important';
 export { taskCard, fillTaskRow, taskListItems, taskGroup, taskStatusLabel, taskStatusTone, taskClosed, taskOverdue, taskWhoText, taskProgress, taskStatusBadge, formatTaskDeadline, formatTaskDeadlineShort, createTaskListBar, DEFAULT_TASK_FILTERS, TASK_GROUP_LABELS, type ChatTask, type ChatTaskStatus, type ChatTaskPerson, type ChatTaskGroup, type TaskFilterChip, type TaskListBarOptions, type TaskListBarHandle } from './chat-task';
+export { openTaskSlider, taskDoneBlockers, type TaskSliderOptions, type TaskSliderHandle, type TaskSliderTask, type TaskAction, type TaskChecklistItem, type TaskField, type TaskFieldType, type TaskPhoto, type TaskHistoryItem } from './task-slider';
 export { createChatScheduledList, type ChatScheduledItem, type ChatScheduledListOptions, type ChatScheduledListHandle } from './chat-schedule';
 export { createChatScheduledView, type ChatScheduledViewItem, type ChatScheduledViewOptions, type ChatScheduledViewHandle } from './chat-scheduled-view';
 export { createChatThread, type ChatThreadOptions, type ChatThreadHandle } from './chat-thread';

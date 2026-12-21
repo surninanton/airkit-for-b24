@@ -55,7 +55,8 @@ function collapseFooter(footer: HTMLElement, panel: HTMLElement, keep: number, m
     // один ряд всегда: оставшиеся кнопки при нехватке места сжимаются с многоточием
     footer.classList.add('is-collapsed');
   };
-  const oneRow = () => new Set([...footer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.hidden).map((el) => el.offsetTop)).size <= 1;
+  // [data-b24-footer-note] — подпись отдельной строкой под кнопками, в расчёт ряда не входит
+  const oneRow = () => new Set([...footer.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.hidden && !el.hasAttribute('data-b24-footer-note')).map((el) => el.offsetTop)).size <= 1;
   const mount = (extras: HTMLElement[]) => {
     restore();
     hiddenBtns = extras;

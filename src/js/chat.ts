@@ -169,7 +169,7 @@ export interface ChatListThread {
   muted?: boolean;
 }
 /** Раздел списка: «Чаты 2 | Треды 17» — вкладки-текст над списком с бейджем непрочитанного */
-export interface ChatListSection { id: string; label: string; /** непрочитанных; 0 — бейдж скрыт */ count?: number }
+export interface ChatListSection { id: string; label: string; /** непрочитанных; 0 — бейдж скрыт */ count?: number; /** текст пустого списка в этом разделе («Задач нет»); по умолчанию — emptyText списка */ emptyText?: string }
 export interface ChatListOptions {
   items: ChatListItem[];
   /** переключатель разделов над списком; содержимое раздела (items) подставляете вы в onSectionChange через setItems */
@@ -200,6 +200,8 @@ export interface ChatListHandle {
   getSection(): string | null;
   /** заменить набор разделов */
   setSections(sections: ChatListSection[]): void;
+  /** свой текст пустого списка (важнее emptyText раздела и списка); null — вернуть обычный */
+  setEmptyText(text: string | null): void;
   /** свернуть / развернуть группу (groups.collapsible) */
   setGroupCollapsed(group: string, collapsed: boolean): void;
   /** top — место между разделами и списком (фильтр-чипы задач, createTaskListBar) */
@@ -266,7 +268,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
       const n = x.count ?? 0;
       const b = h('button', { type: 'button', role: 'tab', class: `b24-chat-sections__tab${on ? ' is-active' : ''}`, 'data-section': x.id, 'aria-selected': String(on), tabindex: on ? '0' : '-1' },
         h('span', {}, x.label), ...(n > 0 ? [h('span', { class: 'b24-counter b24-chat-sections__count', 'aria-label': t('непрочитанных: {n}', { n }) }, n > 99 ? '99+' : String(n))] : []));
-      b.addEventListener('click', () => { if (x.id === section) return; section = x.id; paintSections(); options.onSectionChange?.(x.id); });
+      b.addEventListener('click', () => { if (x.id === section) return; section = x.id; paintSections(); options.onSectionChange?.(x.id); if (!items.length) render(); });
       return b;
     }));
   };
@@ -276,13 +278,14 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     const n = sections[(i + (e.key === 'ArrowRight' ? 1 : -1) + sections.length) % sections.length];
     if (!n) return;
     e.preventDefault();
-    section = n.id; paintSections(); options.onSectionChange?.(n.id);
+    section = n.id; paintSections(); options.onSectionChange?.(n.id); if (!items.length) render();
     secBar.querySelector<HTMLElement>('[aria-selected=true]')?.focus();
   });
   paintSections();
   const topSlot = h('div', { class: 'b24-chat-list__top-slot' });
   host.append(secBar, topSlot, root);
   const rows = new Map<string, HTMLElement>();
+  let emptyText: string | null = null;
   /* группы задач (строки с task) сворачиваются всегда, остальные — при groups.collapsible; «Выполненные» по умолчанию свёрнута */
   const collapsed = new Set(options.groups?.collapsed ?? [t('Выполненные')]);
   const canCollapse = (g: string, seq: ChatListItem[]) => !!options.groups?.collapsible || seq.some((x) => x.group === g && !!x.task);
@@ -353,7 +356,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   const render = () => {
     rows.clear();
     if (!items.length) {
-      root.replaceChildren(h('div', { class: 'b24-chat-list__empty' }, options.emptyText ?? t('Диалогов нет')));
+      root.replaceChildren(h('div', { class: 'b24-chat-list__empty' }, emptyText ?? sections.find((x) => x.id === section)?.emptyText ?? options.emptyText ?? t('Диалогов нет')));
       return;
     }
     const out: HTMLElement[] = [];
@@ -449,6 +452,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
       if (!canCollapse(g, items)) return;
       items.forEach((it) => { if (it.group === g) { const r = rows.get(it.id); if (r) r.hidden = shut; } });
     },
+    setEmptyText(text) { emptyText = text; if (!items.length) render(); },
     slots: { top: topSlot },
     destroy() { menu?.destroy(); secBar.remove(); topSlot.remove(); root.remove(); },
   };

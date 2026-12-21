@@ -122,6 +122,56 @@
     { id: 't5', title: 'Заменить картридж в принтере чеков', status: 'done', assignee: { name: 'Олег Вымыслов' }, deadline: Date.now() - 20 * H },
   ];
   window.__task_calls = [];
+  // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение
+  window.__openTask = (id) => {
+    const base = window.__tasks.find((x) => x.id === id) ?? window.__tasks[0];
+    const author = { name: 'Мария Образцова' };
+    const full = {
+      ...base, author, createdAt: Date.now() - 5 * H, needPhoto: true, needReview: true, pay: 300,
+      description: 'Пересчитайте наличные в кассе и сверьте с отчётом смены.\n**Расхождение больше 100 ₽** — сообщите управляющему.',
+      checklist: [
+        { id: 'c1', text: 'Снять X-отчёт', done: true, required: true, doneBy: 'Иван Примеров, 14:20' },
+        { id: 'c2', text: 'Пересчитать купюры', done: true },
+        { id: 'c3', text: 'Сфотографировать денежный ящик', required: true, needPhoto: true },
+        { id: 'c4', text: 'Положить выручку в сейф', required: true },
+        { id: 'c5', text: 'Закрыть кассовую смену' },
+      ],
+      fields: [
+        { code: 'cash', label: 'Наличные в кассе', type: 'money', required: true },
+        { code: 'diff', label: 'Расхождение', type: 'number', placeholder: '0' },
+        { code: 'note', label: 'Комментарий', type: 'text' },
+        { code: 'act', label: 'Фото акта', type: 'photo' },
+      ],
+      resultPhotos: [],
+      history: [
+        { type: 'created', at: Date.now() - 5 * H, by: author.name },
+        { type: 'taken', at: Date.now() - 4 * H, by: 'Иван Примеров' },
+        { type: 'returned', at: Date.now() - 2 * H, by: author.name, comment: 'Нет фото ящика' },
+      ],
+    };
+    const photo = (f) => new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 300));
+    window.__ts = B24UI.openTaskSlider({
+      task: full,
+      actions: ['done', 'return', 'decline', 'edit'],
+      canEditTitle: true,
+      onTitleChange: (v) => window.__task_calls.push(`title:${v}`),
+      onAction: (a) => { window.__task_calls.push(`action:${a}`); if (a === 'done') return new Promise((r) => setTimeout(r, 300)).then(() => window.__ts.setTask({ status: 'review', history: [...window.__ts.getTask().history, { type: 'review', at: Date.now(), by: 'Иван Примеров' }] })); },
+      onItemToggle: (cid, done) => window.__task_calls.push(`item:${cid}:${done}`),
+      onItemPhoto: (cid, f) => { window.__task_calls.push(`photo:${cid}`); return photo(f); },
+      onFieldChange: (code, v) => window.__task_calls.push(`field:${code}:${v instanceof File ? 'file' : v}`),
+      onResultPhoto: (f) => { window.__task_calls.push('result'); return photo(f); },
+      onResultPhotoRemove: (i) => window.__task_calls.push(`result-x:${i}`),
+      discussion: {
+        count: 2,
+        feed: { formatting: true, messages: [
+          { id: 'tm1', dir: 'in', author: 'Мария Образцова', time: new Date(Date.now() - 2 * H), text: 'Иван, не хватает фото ящика' },
+          { id: 'tm2', dir: 'out', author: 'Иван Примеров', time: new Date(Date.now() - H), text: 'Сейчас доснять', status: 'read' },
+        ] },
+        composer: { onSend: (text) => { window.__ts.feed.append([{ id: `tm${Date.now()}`, dir: 'out', author: 'Иван Примеров', time: new Date(), text, status: 'sent' }]); } },
+      },
+      onDiscussionOpen: () => window.__task_calls.push('discussion'),
+    });
+  };
   const feeds = {
     d1: [
       ...older(6),
@@ -172,7 +222,7 @@
   const list = B24UI.createChatList(document.getElementById('chat-list'), {
     items: dialogs, value: active,
     onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); },
-    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 3 }] : [])], onSectionChange: (id) => {
+    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 3, emptyText: 'Задач нет' }] : [])], onSectionChange: (id) => {
       taskBar.element.hidden = id !== 'tasks';
       list.setItems(id === 'threads' ? threadRows : id === 'tasks' ? taskRows() : dialogs);
     } } : {}),
@@ -200,7 +250,7 @@
       feed.setMessages(feeds[active]);
     },
     onReply: (m) => { composer.setValue(`> ${m.text ?? ''}\n`); composer.focus(); },
-    onTaskOpen: (id) => window.__task_calls.push(`open:${id}`),
+    onTaskOpen: (id) => { window.__task_calls.push(`open:${id}`); window.__openTask(id); },
     onImportantReaders: (id, anchor) => { window.__imp_calls.push(`readers:${id}`); B24UI.popover(anchor, { title: 'Подтвердили', text: 'Мария Образцова, Игорь Сафонов, Оператор Елена', placement: 'top' }); },
     // треды (?threads): сводка под сообщением и «Ответить в треде»
     ...(new URLSearchParams(location.search).has('threads') ? {
