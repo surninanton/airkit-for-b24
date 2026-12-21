@@ -10,6 +10,7 @@ import { confirm } from './modal';
 import { datepicker, type DatePickerHandle } from './calendar';
 import { escapeHtml, frameAnchorY, isInFrame } from './dom';
 import { intlLocale, t } from './i18n';
+import { initTableSelection, syncTableSelection } from './table';
 
 /**
  * Грид в стиле main.ui.grid поверх обычной HTML-таблицы (удобно для PHP):
@@ -447,14 +448,8 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   const selectedIds = () => Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:checked'))
     .map((cb) => cb.closest('tr')?.dataset.id).filter((x): x is string => !!x);
   const pageRows = () => table.tBodies[0]?.querySelectorAll('tr[data-id]').length ?? 0;
-  const syncCheckAll = () => {
-    const boxes = Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]'));
-    const n = boxes.filter((b) => b.checked).length;
-    const all = table.querySelector<HTMLInputElement>('thead input[data-b24-check-all]');
-    if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
-    boxes.forEach((b) => b.closest('tr')?.setAttribute('aria-selected', String(b.checked)));
-    table.dispatchEvent(new CustomEvent('b24:selection', { detail: { count: n }, bubbles: true }));
-  };
+  initTableSelection(table); // «выбрать все» и b24:selection — общие с initSortableTable
+  const syncCheckAll = () => { syncTableSelection(table); };
   const clearSelection = () => {
     table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:checked').forEach((cb) => { cb.checked = false; });
     syncCheckAll();
@@ -629,11 +624,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       panel.classList.toggle('has-selection', n > 0);
       placeInFrame();
     };
-    const onChange = (e: Event) => { if ((e.target as HTMLElement).matches('input[type="checkbox"]')) later(updatePanel); };
-    table.addEventListener('change', onChange);
     table.addEventListener('b24:selection', updatePanel);
     updatePanel();
-    cleanups.push(() => { table.removeEventListener('change', onChange); table.removeEventListener('b24:selection', updatePanel); panel.remove(); more.remove(); });
+    cleanups.push(() => { table.removeEventListener('b24:selection', updatePanel); panel.remove(); more.remove(); });
   }
 
   /* ── Редактирование в ячейке ── */

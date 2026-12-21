@@ -7,7 +7,7 @@
  */
 import { icon, type IconName } from '../icons';
 import { avatarHtml } from './avatar';
-import { openContextMenu } from './context-menu';
+import { openMenuUnder } from './context-menu';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { trackToastAvoid } from './toast';
@@ -329,12 +329,11 @@ const fitDocks = () => {
     if (!moreBtn) {
       moreBtn = h('button', { type: 'button', class: 'b24-chat-docks__more', 'aria-haspopup': 'menu' }) as HTMLButtonElement;
       moreBtn.addEventListener('click', () => {
-        const r = moreBtn!.getBoundingClientRect();
         const items = dockOrder.map((id) => docks.get(id)).filter((d): d is ChatDockHandle => !!d && d.element.classList.contains('is-overflow')).reverse();
-        openContextMenu(r.left, r.top - 4, items.map((d) => ({
+        openMenuUnder(moreBtn!, items.map((d) => ({
           label: d.element.getAttribute('aria-label') ?? d.id,
           onClick: () => { d.restore(); d.focus(); },
-        })));
+        })), { side: 'top' });
       });
       dockHost.append(moreBtn);
     }

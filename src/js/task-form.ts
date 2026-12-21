@@ -10,7 +10,7 @@ import { formatDate, parseDate, startOfDay, addDays, formatDayMonth } from './da
 import { popover } from './controls';
 import { avatarHtml } from './avatar';
 import { openSidePanel } from './sidepanel';
-import { openContextMenu } from './context-menu';
+import { openMenuUnder } from './context-menu';
 
 /* ── Форма задачи (taskForm) и редактор шаблона (templateEditor) ──
  * Окно: заголовок, описание, исполнитель (вкладки «Человек | Должность | Кто на смене»), срок (дата + время и быстрые кнопки),
@@ -309,8 +309,7 @@ function deadlineBox(o: TaskFormOptions, init: number | null) {
 }
 
 function templateMenu(btn: HTMLElement, list: TaskTemplateRef[], pick: (tpl: TaskTemplateRef) => void) {
-  const r = btn.getBoundingClientRect();
-  openContextMenu(r.left, r.bottom + 4, list.length ? list.map((x) => ({ label: x.name, icon: 'file' as const, onClick: () => pick(x) })) : [{ label: t('Шаблонов нет'), disabled: true }]);
+  openMenuUnder(btn, list.length ? list.map((x) => ({ label: x.name, icon: 'file' as const, onClick: () => pick(x) })) : [{ label: t('Шаблонов нет'), disabled: true }]);
 }
 
 /** Окно новой задачи (или правки: value). Результат — данные формы или null. */

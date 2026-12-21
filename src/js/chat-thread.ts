@@ -1,8 +1,8 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
-import { plural } from './controls';
-import { openContextMenu } from './context-menu';
+import { plural } from './i18n';
+import { openMenuUnder } from './context-menu';
 import { toPlain } from './chat-markup';
 import {
   createChatFeed, createChatComposer,
@@ -137,7 +137,7 @@ export function createChatThread(host: HTMLElement, options: ChatThreadOptions):
   };
   paintBell();
   bell.addEventListener('click', () => options.onMuteToggle?.(!muted));
-  more.addEventListener('click', () => { const r = more.getBoundingClientRect(); openContextMenu(r.right - 4, r.bottom + 4, [{ label: t('Выйти из треда'), danger: true, onClick: () => options.onLeave?.() }]); });
+  more.addEventListener('click', () => openMenuUnder(more, [{ label: t('Выйти из треда'), danger: true, onClick: () => options.onLeave?.() }], { align: 'end' }));
   close.addEventListener('click', () => options.onClose?.());
   back.addEventListener('click', () => options.onClose?.());
 

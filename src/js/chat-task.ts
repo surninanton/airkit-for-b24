@@ -3,8 +3,9 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { MONTHS_GENITIVE, addDays, isSameDay, formatDayMonth } from './date';
 import { formatClock } from './format';
-import { openContextMenu, type ContextMenuItem } from './context-menu';
+import { openMenuUnder, type ContextMenuItem } from './context-menu';
 import { formatCount99 } from './format';
+import { fitOverflow } from './overflow';
 
 /* ── Задачи: общие типы и отрисовка (плашка в ленте, строка списка, группы) ── */
 
@@ -194,7 +195,7 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
     const main = h('button', { type: 'button', class: 'b24-btn b24-btn--success b24-btn--sm b24-task-bar__create' }, html(icon('plus', { size: 16 })), h('span', {}, c.label ?? t('Новая задача')));
     main.addEventListener('click', () => { if (c.onClick) c.onClick(); else if (c.menu?.length) openMenu(); });
     const group = h('div', { class: 'b24-btn-group b24-task-bar__creategroup' }, main);
-    const openMenu = () => { const r = group.getBoundingClientRect(); openContextMenu(r.left, r.bottom + 4, (c.menu ?? []).map((m) => ({ label: m.label, icon: m.icon, onClick: m.onClick }))); };
+    const openMenu = () => openMenuUnder(group, (c.menu ?? []).map((m) => ({ label: m.label, icon: m.icon, onClick: m.onClick })));
     if (c.menu?.length && c.onClick) {
       const more = h('button', { type: 'button', class: 'b24-btn b24-btn--success b24-btn--sm b24-btn--icon b24-task-bar__createmore', 'aria-haspopup': 'menu', 'aria-label': t('Варианты создания') }, html(icon('chevronDown', { size: 14 })));
       more.addEventListener('click', openMenu);
@@ -223,22 +224,17 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
     more.setAttribute('aria-label', sel ? `${t('Ещё')}: ${sel.label}` : t('Ещё'));
     more.replaceChildren(h('span', {}, sel ? sel.label : t('Ещё')), html(icon('chevronDown', { size: 14 })));
   };
-  const fits = () => chips.scrollWidth <= chips.clientWidth + 1;
   const fit = () => {
     const els = Array.from(chips.querySelectorAll<HTMLElement>('[data-filter]'));
-    els.forEach((x) => { x.hidden = false; });
-    more.hidden = true;
-    if (!chips.clientWidth || fits()) return;
-    more.hidden = false;
-    for (let i = els.length - 1; i >= 0; i--) {
-      els[i].hidden = true;
-      paintMore();
-      if (fits()) break;
-    }
+    paintMore(); // «Ещё» без подписи — измеряем его базовую ширину
+    // выбранный чип здесь не вытаскиваем на виду: спрятанный выбранный показывается подписью на «Ещё»
+    fitOverflow({ container: chips, items: els, more });
+    paintMore();
+    // подпись на «Ещё» длиннее — при нехватке места прячем ещё по одному чипу
+    for (let i = els.length - 1; i > 0 && chips.scrollWidth > chips.clientWidth + 1; i--) { if (!els[i].hidden) { els[i].hidden = true; paintMore(); } }
   };
   more.addEventListener('click', () => {
-    const r = more.getBoundingClientRect();
-    openContextMenu(r.left, r.bottom + 4, hiddenIds().map((id) => {
+    openMenuUnder(more, hiddenIds().map((id) => {
       const f = filters.find((x) => x.id === id)!;
       return { label: f.count ? `${f.label} · ${formatCount99(f.count)}` : f.label, checked: f.id === value, onClick: () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); } };
     }));

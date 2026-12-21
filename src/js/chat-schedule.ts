@@ -1,7 +1,7 @@
 import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
-import { openContextMenu, contextMenu } from './context-menu';
+import { openMenuUnder, contextMenu } from './context-menu';
 import { renderMarkup } from './chat-markup';
 import { sendDayLabel, sendWhen } from './send-time';
 import { startOfDay } from './date';
@@ -62,7 +62,7 @@ export function createChatScheduledList(host: HTMLElement, options: ChatSchedule
       const dn = startOfDay(d).getTime();
       if (dn !== day) { day = dn; out.push(h('div', { class: 'b24-chat-scheduled__day', role: 'presentation' }, sendDayLabel(d, now))); }
       const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-scheduled__more', 'aria-haspopup': 'menu', 'aria-label': t('Действия'), title: t('Действия') }, html(icon('more', { size: 18 })));
-      more.addEventListener('click', () => { const r = more.getBoundingClientRect(); openContextMenu(r.right - 4, r.bottom + 4, menuFor(it)); });
+      more.addEventListener('click', () => openMenuUnder(more, menuFor(it), { align: 'end' }));
       const body = h('div', { class: 'b24-chat-scheduled__text' });
       if (it.text) body.append(options.formatting === false ? it.text : renderMarkup(it.text));
       const chips = it.attachments?.length ? h('div', { class: 'b24-chat-scheduled__atts' }, ...it.attachments.map((a) => h('span', { class: 'b24-chat-scheduled__att' }, html(icon(kindIcon(a.kind), { size: 14 })), h('span', {}, a.name)))) : null;

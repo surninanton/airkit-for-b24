@@ -1,4 +1,4 @@
-import { openContextMenu } from './context-menu';
+import { openMenuUnder } from './context-menu';
 import { icon } from '../icons';
 import { animateOut, append, runAutoInit, bringToFront, focusFirst, h, html, lockScroll, pushLayer, trapFocus, type Content } from './dom';
 import { t } from './i18n';
@@ -63,13 +63,12 @@ function collapseFooter(footer: HTMLElement, panel: HTMLElement, keep: number, m
     extras.forEach((b) => b.setAttribute('hidden', ''));
     const btn = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary', 'data-b24-more': '', 'aria-haspopup': 'menu' }, t('Ещё'), html(icon('chevronDown')));
     btn.addEventListener('click', () => {
-      const r = btn.getBoundingClientRect();
-      openContextMenu(r.right, r.top - 8, hiddenBtns.map((b) => ({
+      openMenuUnder(btn, hiddenBtns.map((b) => ({
         label: (b.textContent ?? '').replace(/\s+/g, ' ').trim() || b.getAttribute('aria-label') || '',
         danger: b.classList.contains('b24-btn--danger'),
         disabled: (b as HTMLButtonElement).disabled,
         onClick: () => b.click(),
-      })));
+      })), { side: 'top', offset: 8, align: 'end' });
     });
     footer.append(btn);
     more = btn;

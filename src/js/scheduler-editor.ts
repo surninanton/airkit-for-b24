@@ -1,11 +1,11 @@
-import { icon, type IconName } from '../icons';
-import { h, html } from './dom';
+import type { IconName } from '../icons';
+import { h } from './dom';
 import { t } from './i18n';
 import { modal, type ModalButton } from './modal';
 import { datepicker, type DatePickerHandle } from './calendar';
 import { timepicker, parseTime, formatTime, type TimePickerHandle } from './timepicker';
 import { formatDate, parseDate } from './date';
-import { dropdown, type DropdownHandle } from './dropdown';
+import { openContextMenu, type ContextMenuItem } from './context-menu';
 import type { SchedulerEvent, SchedulerEventType, SchedulerEditorField, SchedulerResource } from './scheduler';
 
 /* ── Окно редактирования встречи и контекстное меню планировщика ──
@@ -29,33 +29,17 @@ export interface SchedulerMenuItem {
   onClick?: () => void;
 }
 
-/** Меню у точки экрана (правая кнопка мыши) или у элемента (клавиша меню / Shift+F10). */
+/** Пункты планировщика → пункты общего контекстного меню (divider → separator, title → заголовок группы) */
+export const toContextMenuItems = (items: SchedulerMenuItem[]): ContextMenuItem[] => items.map((it) =>
+  it.divider ? { separator: true }
+    : it.title ? { title: it.label ?? '' }
+      : { label: it.label, icon: it.icon, hint: it.hint, danger: it.danger, checked: it.checked, radio: it.checked !== undefined, disabled: it.disabled, onClick: it.onClick });
+
+/** Меню у точки экрана (правая кнопка мыши) или у элемента (клавиша меню / Shift+F10) — общее контекстное меню кита. */
 export function openMenuAt(items: SchedulerMenuItem[], cx: number, cy: number): () => void {
-  const anchor = h('span', { 'aria-hidden': 'true', style: `position:fixed;left:${cx}px;top:${cy}px;width:1px;height:1px;pointer-events:none` });
-  document.body.append(anchor);
-  const popup = h('div', { class: 'b24-popup b24-scheduler-menu' });
-  const menu = h('div', { class: 'b24-menu', role: 'menu' });
-  popup.append(menu);
-  for (const it of items) {
-    if (it.divider) { menu.append(h('div', { class: 'b24-menu__divider', role: 'separator' })); continue; }
-    if (it.title) { menu.append(h('div', { class: 'b24-menu__title' }, it.label ?? '')); continue; }
-    const radio = it.checked !== undefined;
-    const b = h('button', {
-      type: 'button', class: `b24-menu__item${it.danger ? ' b24-menu__item--danger' : ''}`,
-      role: radio ? 'menuitemradio' : 'menuitem', 'aria-checked': radio ? String(it.checked) : undefined, disabled: it.disabled, 'data-id': it.id,
-    });
-    if (it.icon) b.append(html(icon(it.icon)));
-    b.append(h('span', {}, it.label ?? ''));
-    if (it.hint) b.append(h('span', { class: 'b24-menu__hint' }, it.hint));
-    b.addEventListener('click', () => it.onClick?.());
-    menu.append(b);
-  }
-  let dd: DropdownHandle | null = null;
-  const cleanup = () => { const d = dd; dd = null; setTimeout(() => { d?.destroy(); popup.remove(); anchor.remove(); }); };
-  dd = dropdown(anchor, popup, { placement: 'bottom-start', offset: 2, onClose: cleanup });
-  dd.open();
-  menu.querySelector<HTMLElement>('.b24-menu__item:not([disabled])')?.focus();
-  return () => dd?.close();
+  const close = openContextMenu(cx, cy + 2, toContextMenuItems(items), { className: 'b24-scheduler-menu' });
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('.b24-scheduler-menu .b24-menu__item:not(:disabled)')?.focus({ preventScroll: true }));
+  return close;
 }
 
 export interface EventEditorOptions {

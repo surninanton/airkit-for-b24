@@ -1,7 +1,7 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
 import { avatarHtml } from './avatar';
-import { plural } from './controls';
+import { plural } from './i18n';
 import { intlLocale, t } from './i18n';
 import { debounce } from './dom';
 

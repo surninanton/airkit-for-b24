@@ -1,7 +1,7 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
-import { openContextMenu, type ContextMenuItem } from './context-menu';
+import { openContextMenu, openMenuUnder, type ContextMenuItem } from './context-menu';
 import {
   createChatFeed, createChatComposer,
   type ChatMessage, type ChatAttachment, type ChatReplyRef, type ChatFeedOptions, type ChatFeedHandle, type ChatComposerOptions, type ChatComposerHandle, type ChatSendContext,
@@ -67,7 +67,7 @@ export function createChatScheduledView(host: HTMLElement, options: ChatSchedule
   host.classList.add('has-sched-main');
   host.append(el);
   back.addEventListener('click', () => options.onBack?.());
-  more.addEventListener('click', () => { const r = more.getBoundingClientRect(); openContextMenu(r.right - 4, r.bottom + 4, options.headerActions ?? []); });
+  more.addEventListener('click', () => openMenuUnder(more, options.headerActions ?? [], { align: 'end' }));
 
   const toMessages = (): ChatMessage[] => [...items].sort((a, b) => a.at - b.at).map((it) => ({
     id: it.id, dir: 'out' as const, time: new Date(it.at),

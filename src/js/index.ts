@@ -6,11 +6,11 @@ export { initTabs } from './tabs';
 export { initStages } from './stages';
 export { createSaveStatus, type SaveStatusOptions, type SaveStatusHandle, type SaveState } from './save-status';
 export { initEntityOpen } from './entity';
-export { initSortableTable, diffHtml, chipHtml, type DiffOptions } from './table';
+export { initSortableTable, initTableSelection, syncTableSelection, diffHtml, chipHtml, type DiffOptions } from './table';
 export { createCalendar, datepicker, type CalendarOptions, type CalendarHandle, type DatePickerOptions, type DatePickerHandle } from './calendar';
 export * from './date';
 export {
-  enableKanbanDnd, paintKanbanColumns, readableTextColor, openKanbanQuickAdd, enableKanbanQuickAdd, stagePicker, scrollIntoCenter,
+  enableKanbanDnd, paintKanbanColumns, openKanbanQuickAdd, enableKanbanQuickAdd, stagePicker, scrollIntoCenter,
   type KanbanMove, type KanbanDropZone, type KanbanDndOptions, type KanbanQuickField, type KanbanQuickAddOptions, type KanbanQuickAddHandle,
   type StagePickerStage, type StagePickerOptions, type StagePickerHandle,
 } from './kanban';
@@ -22,6 +22,8 @@ export { createRepeater, initRepeater, createKeyValue, valueField, type Repeater
 export { createFieldMapper, UPDATE_RULES, type FieldMapperOptions, type FieldMapperHandle, type FieldMapping, type FieldTransform, type TransformType, type UpdateRule, type MissingAction, type ValueMapTransform, type AmountWordsTransform, type InflectTransform, type InflectCase } from './field-mapper';
 export { createTagSelector, type TagSelectorOptions, type TagSelectorHandle } from './tag-selector';
 export { formatClock, formatDuration, formatCount99, pad2 } from './format';
+export { fitOverflow, type FitOverflowOptions } from './overflow';
+export { readableTextColor } from './color';
 export { createUploader, formatSize, type UploaderOptions, type UploaderHandle, type UploaderFile, type UploadContext, type UploadStatus } from './uploader';
 export { createEntityEditor, formatMoney, type EntityEditorOptions, type EntityEditorHandle, type EditorField, type EditorSection, type EditorValues, type EditorFieldType } from './editor';
 export { initComposer, initTimelinePin, setTimelinePinned, autoResize, formatTimelineTime, type ComposerHandle } from './timeline';
@@ -55,7 +57,7 @@ export {
 export { openEmojiPicker, attachEmojiPicker, searchEmoji, getRecentEmoji, rememberEmoji, EMOJI_CATEGORIES, type EmojiPickerOptions, type EmojiAttachHandle, type EmojiCategory, type StickerItem, type StickerPack, type StickersOptions } from './emoji';
 export { showFloat, type FloatOptions, type FloatHandle } from './float';
 export { createDialpad, createCallCard, createLineStatus, createMicMeter, normalizePhone, formatPhone, type NormalizePhoneOptions, formatCallTime, type DialpadOptions, type DialpadHandle, type CallState, type CallCardAction, type CallCardOptions, type CallCardHandle, type LineStatus, type LineStatusOptions, type LineStatusHandle, type MicMeterOptions, type MicMeterHandle } from './phone';
-export { contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuItems, type ContextMenuOptions, type ContextMenuHandle } from './context-menu';
+export { contextMenu, openContextMenu, openMenuUnder, type OpenContextMenuOptions, type ContextMenuItem, type ContextMenuItems, type ContextMenuOptions, type ContextMenuHandle } from './context-menu';
 export { createAudioPlayer, formatAudioTime, type AudioPlayerOptions, type AudioPlayerHandle } from './audio-player';
 export { createCallLog, formatCallDuration, type CallLogItem, type CallLogAction, type CallLogBrand, type CallLogOptions, type CallLogHandle } from './call-log';
 export { isEmbed, setEmbed, initEmbed, initShellSearch, setShellActive, watchShellActive, setSidebar, setTopNav, setNavCounter, type ShellSearchHandle, type ShellNavItem, type ShellNavGroup, type ShellActiveOptions } from './shell';

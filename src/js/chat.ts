@@ -22,11 +22,11 @@ import { showFloat } from './float';
 import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
 import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
-import { contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
+import { openMenuUnder, contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
 import { pickSendTime } from './send-time';
 import { taskCard, fillTaskRow, type ChatTask } from './chat-task';
 import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor } from './chat-important';
-import { plural } from './controls';
+import { plural } from './i18n';
 import { pad2, formatClock, formatCount99, formatSize, formatDuration } from './format';
 import { relativeDayKey, formatDayMonth } from './date';
 
@@ -3119,8 +3119,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
     const mo = new MutationObserver(() => { if (!busy) fitHead(); });
     more.addEventListener('click', () => {
       const items = actionsOf().filter((b) => b.dataset.b24Collapsed === '1').map((b) => ({ label: labelOf(b), disabled: b.disabled, onClick: () => b.click() }));
-      const r = more.getBoundingClientRect();
-      openContextMenu(r.left, r.bottom + 4, items);
+      openMenuUnder(more, items);
     });
     let raf = 0;
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fitHead); }) : null;

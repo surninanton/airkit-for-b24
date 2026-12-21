@@ -4,9 +4,9 @@ import { t } from './i18n';
 import { avatarHtml } from './avatar';
 import { renderMarkup } from './chat-markup';
 import { formatChatDay, type ChatDate } from './chat';
-import { openContextMenu, type ContextMenuItem } from './context-menu';
+import { openMenuUnder, type ContextMenuItem } from './context-menu';
 import { openSidePanel, type SidePanelHandle } from './sidepanel';
-import { plural } from './controls';
+import { plural } from './i18n';
 import { toast } from './toast';
 import { formatClock } from './format';
 
@@ -210,15 +210,14 @@ export function createNotifications(host: HTMLElement, options: NotificationsOpt
   });
   clearBtn?.addEventListener('click', () => { items = items.filter(pending); options.onClear!(); render(); });
   more.addEventListener('click', () => {
-    const r = more.getBoundingClientRect();
-    openContextMenu(r.right - 220, r.bottom + 4, [
+    openMenuUnder(more, [
       ...(options.onReadAll || items.some((x) => !x.read) ? [{ label: t('Прочитать все'), icon: 'checkDouble' as IconName, disabled: !unread(), onClick: () => { items.forEach((x) => { x.read = true; }); options.onReadAll?.(); render(); } }] : []),
       ...(options.onSoundChange ? [{ label: t('Звук уведомлений'), icon: 'bell' as IconName, checked: sound, onClick: () => { sound = !sound; options.onSoundChange!(sound); } }] : []),
       ...(options.onDndChange ? [{ label: t('Не беспокоить'), icon: 'bellOff' as IconName, checked: dnd, onClick: () => { dnd = !dnd; options.onDndChange!(dnd); render(); } }] : []),
       ...(options.menu?.length || options.onSettings ? [{ separator: true } as ContextMenuItem] : []),
       ...(options.onSettings ? [{ label: t('Настройки уведомлений'), icon: 'settings' as IconName, onClick: () => options.onSettings!() }] : []),
       ...(options.menu ?? []),
-    ]);
+    ], { align: 'end' });
   });
   list.addEventListener('scroll', async () => {
     if (!hasMore || loading || !options.onLoadMore) return;

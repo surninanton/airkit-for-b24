@@ -1,11 +1,12 @@
 import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
-import { openContextMenu } from './context-menu';
+import { openContextMenu, openMenuUnder } from './context-menu';
 import { createAudioPlayer } from './audio-player';
 import { openLightbox, type GalleryItem } from './site';
 import { formatChatDay, type ChatDate } from './chat';
 import { formatSize, formatDuration } from './format';
+import { fitOverflow } from './overflow';
 
 /* ── Содержимое правой панели диалога ─────────────────────────
  * createChatAside(host, { tabs, onLoad, onOpen }) внутри .b24-chat__aside: вкладки «Участники · Медиа · Файлы · Ссылки · Голосовые · Закреплённые».
@@ -139,37 +140,17 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
     // не поместившиеся фильтры прячутся в «Ещё ▾» (выбранный остаётся на виду); значок сортировки всегда справа
     const moreBtn = h('button', { type: 'button', class: 'b24-chat-aside__chip b24-chat-aside__chipmore', 'aria-haspopup': 'menu', hidden: '' }, h('span', {}, t('Ещё')), html(icon('chevronDown', { size: 12 })));
     let hiddenChips: Array<{ key: string | null; label: string; n: number }> = [];
-    moreBtn.addEventListener('click', () => {
-      const r = moreBtn.getBoundingClientRect();
-      openContextMenu(r.left, r.bottom + 4, hiddenChips.map((c) => ({ label: `${c.label} · ${c.n}`, checked: pinFilter === c.key, onClick: () => { pinFilter = c.key; paintPinned(); } })));
-    });
+    moreBtn.addEventListener('click', () => openMenuUnder(moreBtn, hiddenChips.map((c) => ({ label: `${c.label} · ${c.n}`, checked: pinFilter === c.key, onClick: () => { pinFilter = c.key; paintPinned(); } }))));
     chips.append(moreBtn);
     // сортировка — значок ⇅ в конце ряда фильтров; клик открывает выбор «По дате» / «По цвету»
     const sortLabel = pinSort === 'color' ? t('По цвету') : t('По дате');
     const sortBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-chat-aside__sortbtn', 'data-sort': pinSort, 'aria-haspopup': 'menu', 'aria-label': `${t('Сортировка')}: ${sortLabel}`, title: `${t('Сортировка')}: ${sortLabel}` }, html(icon('sort', { size: 18 })));
-    sortBtn.addEventListener('click', () => {
-      const r = sortBtn.getBoundingClientRect();
-      openContextMenu(r.right - 4, r.bottom + 4, (['date', 'color'] as const).map((id) => ({ label: id === 'date' ? t('По дате') : t('По цвету'), checked: pinSort === id, onClick: () => { pinSort = id; paintPinned(); } })));
-    });
+    sortBtn.addEventListener('click', () => openMenuUnder(sortBtn, (['date', 'color'] as const).map((id) => ({ label: id === 'date' ? t('По дате') : t('По цвету'), checked: pinSort === id, onClick: () => { pinSort = id; paintPinned(); } })), { align: 'end' }));
     chips.append(sortBtn);
     const fitChips = () => {
       const items = Array.from(chips.querySelectorAll<HTMLElement>(':scope > .b24-chat-aside__chip:not(.b24-chat-aside__chipmore)'));
-      items.forEach((x) => { x.hidden = false; });
-      moreBtn.hidden = true; hiddenChips = [];
-      const avail = chips.clientWidth;
-      if (!avail || items.length < 2) return;
-      const gap = parseFloat(getComputedStyle(chips).columnGap) || 0;
-      const total = items.reduce((a, x) => a + x.offsetWidth, 0) + sortBtn.offsetWidth + gap * items.length;
-      if (total <= avail) return;
-      moreBtn.hidden = false;
-      const room = avail - sortBtn.offsetWidth - moreBtn.offsetWidth - gap * 2;
-      const shown = new Set<number>([0]);
-      let used = items[0].offsetWidth;
-      for (let i = 1; i < items.length; i++) { const w = items[i].offsetWidth + gap; if (used + w > room) break; shown.add(i); used += w; }
-      const on = items.findIndex((x) => x.classList.contains('is-on'));
-      if (on > 0 && !shown.has(on)) { const need = items[on].offsetWidth + gap; const order = [...shown].filter((i) => i > 0).sort((a, b) => b - a); while (order.length && used + need > room) { const k = order.shift()!; shown.delete(k); used -= items[k].offsetWidth + gap; } shown.add(on); }
-      items.forEach((x, i) => { x.hidden = !shown.has(i); });
-      hiddenChips = items.map((x, i) => ({ x, i })).filter(({ i }) => !shown.has(i)).map(({ x }) => ({ key: x.dataset.key ?? '', label: x.querySelector('span:not(.b24-chat-aside__dot)')?.textContent ?? '', n: Number(x.querySelector('small')?.textContent ?? 0) }));
+      const hidden = fitOverflow({ container: chips, items, more: moreBtn, reserve: [sortBtn], keepFirst: true, isActive: (x) => x.classList.contains('is-on') });
+      hiddenChips = hidden.map((x) => ({ key: x.dataset.key ?? '', label: x.querySelector('span:not(.b24-chat-aside__dot)')?.textContent ?? '', n: Number(x.querySelector('small')?.textContent ?? 0) }));
     };
     chipsRo?.disconnect();
     chipsRo = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fitChips()) : null;

@@ -1,6 +1,6 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
-import { openContextMenu } from './context-menu';
+import { openMenuUnder } from './context-menu';
 import { t } from './i18n';
 
 /* ── Панель счётчиков ──────────────────────────────────────
@@ -79,8 +79,7 @@ export function createCounterPanel(host: HTMLElement, options: CounterPanelOptio
         'aria-haspopup': 'menu', 'data-more': '',
       }, badge({ id: '', label: '', count: total, color: 'primary' }), h('span', { class: 'b24-counter-panel__label' }, options.moreLabel ?? t('Ещё')), h('span', { class: 'b24-counter-panel__chev', 'aria-hidden': 'true' }, html(icon('chevronDown', { size: 14 })))) as HTMLButtonElement;
       more.addEventListener('click', () => {
-        const r = more.getBoundingClientRect();
-        closeMenu = openContextMenu(r.left, r.bottom + 4, rest.map((i) => ({
+        closeMenu = openMenuUnder(more, rest.map((i) => ({
           label: i.label, hint: String(i.count), disabled: isOff(i), checked: i.id === active,
           onClick: () => options.onClick?.(i.id),
         })));

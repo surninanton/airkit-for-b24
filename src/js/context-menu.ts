@@ -37,6 +37,8 @@ export interface ContextMenuItem {
   content?: Node | ((close: () => void) => Node);
   /** отметка ✓ справа (role=menuitemcheckbox): «Папка 1 ✓» */
   checked?: boolean;
+  /** пункт — один из взаимоисключающих (role=menuitemradio вместо menuitemcheckbox) */
+  radio?: boolean;
   /** вложенное меню: пункт открывает его справа (клик, → или наведение), ← и Esc закрывают только вложенное */
   children?: ContextMenuItem[];
   onClick?: () => void;
@@ -60,10 +62,27 @@ export interface ContextMenuHandle { open(x: number, y: number): void; close(): 
 
 let current: { close: () => void } | null = null;
 
+/** Меню у кнопки: под ней (side 'bottom') или над (side 'top'), по левому краю (align 'start') или правому ('end'). */
+export function openMenuUnder(anchor: HTMLElement, items: ContextMenuItem[], options: OpenContextMenuOptions & { side?: 'bottom' | 'top'; offset?: number } = {}): () => void {
+  const { side = 'bottom', offset = 4, ...rest } = options;
+  const r = anchor.getBoundingClientRect();
+  const x = rest.align === 'end' ? r.right : r.left;
+  const y = side === 'top' ? r.top - offset : r.bottom + offset;
+  return openContextMenu(x, y, items, { ...rest, above: side === 'top' });
+}
+
 /** Открыть меню в точке экрана. Возвращает функцию закрытия. */
-export function openContextMenu(x: number, y: number, items: ContextMenuItem[], options: Pick<ContextMenuOptions, 'ignoreOutsideMs' | 'onClose'> = {}): () => void {
+export interface OpenContextMenuOptions extends Pick<ContextMenuOptions, 'ignoreOutsideMs' | 'onClose'> {
+  /** 'end' — правый край меню в точке x (меню раскрывается влево) */
+  align?: 'start' | 'end';
+  /** меню над точкой y (нижний край в y) */
+  above?: boolean;
+  /** свой класс на корне меню (стили, тесты) */
+  className?: string;
+}
+export function openContextMenu(x: number, y: number, items: ContextMenuItem[], options: OpenContextMenuOptions = {}): () => void {
   current?.close();
-  const menu = h('div', { class: 'b24-popup b24-root b24-context-menu', role: 'menu' });
+  const menu = h('div', { class: `b24-popup b24-root b24-context-menu${options.className ? ` ${options.className}` : ''}`, role: 'menu' });
   const list = h('div', { class: 'b24-menu' });
   menu.append(list);
   const btns: HTMLButtonElement[] = [];
@@ -113,7 +132,7 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
       }
       if (it.title && !it.label) { list.append(h('div', { class: 'b24-menu__title' }, it.title)); continue; }
       const hasSub = !!it.children?.length;
-      const b = h('button', { type: 'button', role: it.checked !== undefined ? 'menuitemcheckbox' : 'menuitem', class: `b24-menu__item${it.danger ? ' b24-menu__item--danger' : ''}`, tabindex: '-1' }, it.swatch ? swatchEl(it.swatch) : it.icon ? html(icon(it.icon)) : '', h('span', {}, it.label ?? '')) as HTMLButtonElement;
+      const b = h('button', { type: 'button', role: it.checked !== undefined ? (it.radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem', class: `b24-menu__item${it.danger ? ' b24-menu__item--danger' : ''}`, tabindex: '-1' }, it.swatch ? swatchEl(it.swatch) : it.icon ? html(icon(it.icon)) : '', h('span', {}, it.label ?? '')) as HTMLButtonElement;
       if (it.checked !== undefined) b.setAttribute('aria-checked', String(!!it.checked));
       if (it.hint) b.append(h('span', { class: 'b24-menu__hint' }, it.hint));
       if (hasSub) { b.setAttribute('aria-haspopup', 'menu'); b.append(h('span', { class: 'b24-menu__sub', 'aria-hidden': 'true' }, html(icon('chevronRight', { size: 14 })))); }
@@ -138,8 +157,10 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
   const place = () => {
     const w = menu.offsetWidth, hh = menu.offsetHeight;
     const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    menu.style.left = `${Math.round(Math.max(8, Math.min(x, vw - w - 8)))}px`;
-    menu.style.top = `${Math.round(Math.max(8, Math.min(y + hh > vh - 8 ? y - hh : y, vh - hh - 8)))}px`;
+    const left = options.align === 'end' ? x - w : x;
+    const top = options.above ? (y - hh < 8 ? y : y - hh) : (y + hh > vh - 8 ? y - hh : y);
+    menu.style.left = `${Math.round(Math.max(8, Math.min(left, vw - w - 8)))}px`;
+    menu.style.top = `${Math.round(Math.max(8, Math.min(top, vh - hh - 8)))}px`;
     menu.style.visibility = '';
   };
   place();

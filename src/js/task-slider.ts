@@ -8,8 +8,8 @@ import { createChatFeed, createChatComposer, type ChatFeedOptions, type ChatFeed
 import { formatTaskDeadline, taskOverdue, taskStatusBadge, taskClosed, taskProgress, type ChatTask, type ChatTaskPerson } from './chat-task';
 import { formatMoney } from './editor';
 import { avatarHtml } from './avatar';
-import { openContextMenu } from './context-menu';
-import { plural } from './controls';
+import { openMenuUnder } from './context-menu';
+import { plural } from './i18n';
 import { formatClock } from './format';
 
 /* ── Слайдер задачи ───────────────────────────────────────────
@@ -547,10 +547,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     if (btns.length > 3) {
       const extra = btns.splice(2);
       const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-task__more', 'aria-haspopup': 'menu', 'aria-label': t('Ещё действия'), title: t('Ещё действия') }, html(icon('more', { size: 20 }))) as HTMLButtonElement;
-      more.addEventListener('click', () => {
-        const r = more.getBoundingClientRect();
-        openContextMenu(r.left, r.top - 4, extra.map((b) => ({ label: b.textContent ?? '', disabled: b.disabled, onClick: () => b.click() })));
-      });
+      more.addEventListener('click', () => openMenuUnder(more, extra.map((b) => ({ label: b.textContent ?? '', disabled: b.disabled, onClick: () => b.click() })), { side: 'top' }));
       btns.push(more);
     }
     foot.hidden = !btns.length;

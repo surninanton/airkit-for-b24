@@ -41,21 +41,28 @@ export function initSortableTable(table: HTMLTableElement): void {
     th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } });
   });
 
-  // «Выбрать все» — чекбокс в шапке с data-b24-check-all
+  initTableSelection(table);
+}
+
+const selectionReady = new WeakSet<HTMLTableElement>();
+/** Пересчитать «выбрать все» (thead input[data-b24-check-all]), aria-selected строк и послать b24:selection { count } */
+export function syncTableSelection(table: HTMLTableElement): number {
+  const boxes = Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]'));
+  const n = boxes.filter((b) => b.checked).length;
   const all = table.querySelector<HTMLInputElement>('thead input[data-b24-check-all]');
-  if (all) {
-    const boxes = () => Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]'));
-    const sync = () => {
-      const list = boxes();
-      const checked = list.filter((b) => b.checked).length;
-      all.checked = checked > 0 && checked === list.length;
-      all.indeterminate = checked > 0 && checked < list.length;
-      list.forEach((b) => b.closest('tr')?.setAttribute('aria-selected', String(b.checked)));
-      table.dispatchEvent(new CustomEvent('b24:selection', { detail: { count: checked }, bubbles: true }));
-    };
-    all.addEventListener('change', () => { boxes().forEach((b) => (b.checked = all.checked)); sync(); });
-    table.addEventListener('change', (e) => { if ((e.target as HTMLElement).closest('tbody')) sync(); });
-  }
+  if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+  boxes.forEach((b) => b.closest('tr')?.setAttribute('aria-selected', String(b.checked)));
+  table.dispatchEvent(new CustomEvent('b24:selection', { detail: { count: n }, bubbles: true }));
+  return n;
+}
+/** Выделение строк чекбоксами: «выбрать все» в шапке и событие b24:selection. Одна инициализация на таблицу
+ *  (вызывают initSortableTable и initGrid — грид больше не зависит от data-b24-sortable). */
+export function initTableSelection(table: HTMLTableElement): void {
+  if (selectionReady.has(table)) return;
+  selectionReady.add(table);
+  const all = table.querySelector<HTMLInputElement>('thead input[data-b24-check-all]');
+  all?.addEventListener('change', () => { table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]').forEach((b) => { b.checked = all.checked; }); syncTableSelection(table); });
+  table.addEventListener('change', (e) => { if ((e.target as HTMLElement).closest('tbody')) syncTableSelection(table); });
 }
 
 /* ── Богатые ячейки ─────────────────────────────────────── */

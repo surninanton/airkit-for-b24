@@ -1,9 +1,9 @@
 import { icon, type IconName } from '../icons';
 import { bringToFront, h, html, pushLayer } from './dom';
-import { intlLocale, t as tr } from './i18n';
+import { intlLocale, t as tr, plural } from './i18n';
 import { showFloat } from './float';
 import { openContextMenu, type ContextMenuItem } from './context-menu';
-import { readableTextColor } from './kanban';
+import { readableTextColor } from './color';
 
 /* ── Группа чекбоксов ──────────────────────────────────────
  * .b24-check-group[data-b24-check-group]: счётчик .b24-check-group__count («Выбрано 2 из 7»),
@@ -819,15 +819,7 @@ export function startTour(steps: TourStep[], options: { onFinish?: (completed: b
 }
 
 /* ── Мелочи ───────────────────────────────────────────────── */
-/** Русское множественное число: plural(5, ['запись', 'записи', 'записей']) → «записей» */
-export function plural(n: number, forms: [string, string, string]): string {
-  const a = Math.abs(n) % 100;
-  const b = a % 10;
-  if (a > 10 && a < 20) return forms[2];
-  if (b > 1 && b < 5) return forms[1];
-  if (b === 1) return forms[0];
-  return forms[2];
-}
+export { plural }; // живёт в i18n.ts, отсюда — для совместимости
 /** «5 записей», с разделителем тысяч */
 export const formatCount = (n: number, forms: [string, string, string]) => `${new Intl.NumberFormat(intlLocale()).format(n)} ${plural(n, forms)}`;
 

@@ -4,7 +4,7 @@ import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx } from './utils';
 import { t } from '../js/i18n';
-import { readableTextColor } from '../js/kanban';
+import { readableTextColor } from '../js/color';
 
 /* ── Аккордеон ── */
 export function Accordion({ flush, className, children }: { flush?: boolean; className?: string; children: ReactNode }) {

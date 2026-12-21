@@ -3,7 +3,8 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { modal, confirm } from './modal';
 import { showFloat } from './float';
-import { contextMenu, openContextMenu, type ContextMenuItem } from './context-menu';
+import { openMenuUnder, contextMenu, type ContextMenuItem } from './context-menu';
+import { fitOverflow } from './overflow';
 
 /* ── Шаблоны ответов коллекциями ─────────────────────────────
  * Данные отдаёт приложение целиком: collections[] и templates[{ id, title, text, collections: [id…] }].
@@ -96,7 +97,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
       ...(opts.onDeleteCollection ? [{ separator: true }, { label: t('Удалить коллекцию'), icon: 'trash' as const, danger: true, onClick: () => opts.onDeleteCollection!(id) }] : []),
     ];
   };
-  const openAt = (el: HTMLElement, items: ContextMenuItem[]) => { const r = el.getBoundingClientRect(); openContextMenu(r.left, r.bottom + 4, items); };
+  const openAt = (el: HTMLElement, items: ContextMenuItem[]) => openMenuUnder(el, items);
 
   /** вкладки, не влезшие по ширине, прячутся и уходят в «Ещё ▾»; активная всегда на виду */
   const fit = () => {
@@ -104,32 +105,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     const more = tabsEl.querySelector<HTMLElement>(':scope > .b24-tpl-lib__more');
     overflow = [];
     if (!more) return;
-    tabs.forEach((x) => { x.hidden = false; });
-    more.hidden = true;
-    const avail = tabsEl.clientWidth;
-    if (!avail) return;
-    const gap = parseFloat(getComputedStyle(tabsEl).columnGap) || 0;
-    const widths = tabs.map((x) => x.offsetWidth);
-    const total = widths.reduce((a, w) => a + w, 0) + gap * Math.max(0, tabs.length - 1);
-    if (total <= avail) return;
-    more.hidden = false;
-    const room = avail - more.offsetWidth - gap;
-    const shown = new Set<number>();
-    let used = 0;
-    for (let i = 0; i < tabs.length; i++) {
-      const w = widths[i] + (shown.size ? gap : 0);
-      if (used + w > room) break;
-      shown.add(i); used += w;
-    }
-    const ai = tabs.findIndex((x) => x.dataset.tab === activeId);
-    if (ai >= 0 && !shown.has(ai)) {
-      const need = widths[ai] + (shown.size ? gap : 0);
-      const order = [...shown].sort((a, b) => b - a);
-      while (order.length && used + need > room) { const k = order.shift()!; shown.delete(k); used -= widths[k] + gap; }
-      shown.add(ai);
-    }
-    tabs.forEach((x, i) => { x.hidden = !shown.has(i); });
-    overflow = tabs.filter((_, i) => !shown.has(i)).map((x) => ({ id: x.dataset.tab!, label: x.dataset.label ?? '' }));
+    overflow = fitOverflow({ container: tabsEl, items: tabs, more, isActive: (x) => x.dataset.tab === activeId }).map((x) => ({ id: x.dataset.tab!, label: x.dataset.label ?? '' }));
   };
 
   const paint = () => {
