@@ -741,8 +741,8 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
  * кнопки-блоки; внизу «Поставить задачу» (при правке — «Сохранить»), «Отмена», справа «Шаблоны ▾». Справа — заглушка «Здесь будет чат задачи» или свой side.
  */
 export interface OpenTaskFormOptions extends TaskFormOptions {
-  /** постановщик — строка «Постановщик» (обычно текущий пользователь) */
-  author?: TaskPersonOption | null;
+  /** постановщик — строка «Постановщик» (обычно текущий пользователь): { id, name, avatar } или просто имя */
+  author?: TaskPersonOption | string | null;
   /** своё содержимое правой колонки вместо заглушки «Здесь будет чат задачи» (при правке — например обсуждение) */
   side?: Node | null;
   /** ширина панели (по умолчанию 1280) */
@@ -760,7 +760,8 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
   listTool.addEventListener('click', () => d.toggleList(d.chips.querySelector<HTMLButtonElement>('[data-block="checklist"]')));
   descTools.append(listTool);
   const row = (label: string, value: Node) => h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, label), value);
-  const authorEl = options.author ? h('span', { class: 'b24-user b24-taskform__author' }, html(avatarHtml(options.author.name, options.author.avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, options.author.name)) : null;
+  const author = typeof options.author === 'string' ? (options.author.trim() ? { id: '', name: options.author.trim() } : null) : options.author ?? null;
+  const authorEl = author?.name ? h('span', { class: 'b24-user b24-taskform__author' }, html(avatarHtml(author.name, author.avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, author.name)) : null;
   const card = (cls: string, ...kids: Node[]) => h('section', { class: `b24-card b24-taskform__card ${cls}` }, h('div', { class: 'b24-card__body' }, ...kids));
   d.listBox.classList.add('b24-card', 'b24-taskform__card');
   const submitBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? (editing ? t('Сохранить') : t('Поставить задачу'))) as HTMLButtonElement;

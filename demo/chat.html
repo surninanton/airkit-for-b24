@@ -550,8 +550,44 @@
     onAll: () => document.getElementById('chat').scrollIntoView({ behavior: 'smooth' }),
     allCounter: 5,
     onSelect: (id) => openDock(id),
-    actions: [{ id: 'bell', icon: 'bell', label: 'Уведомления', counter: 3 }, { id: 'search', icon: 'search', label: 'Поиск' }],
+    actions: [{ id: 'bell', icon: 'bell', label: 'Уведомления', counter: 5, onClick: () => window.__openBell() }, { id: 'search', icon: 'search', label: 'Поиск' }],
   });
+  // центр уведомлений по колокольчику: «Нужна ваша реакция» с кнопками, ниже — обычные по дням
+  const nAgo = (m) => new Date(Date.now() - m * 60e3);
+  let notifyItems = [
+    { id: 'n1', author: { name: 'Мария Образцова' }, title: 'Смена', text: 'Просит **подменить её в субботу** с 10:00 до 22:00. Подтвердите выход на смену.', time: nAgo(4), actions: [{ id: 'yes', label: 'Подтвердить', primary: true }, { id: 'no', label: 'Отказаться' }] },
+    { id: 'n2', author: { name: 'Игорь Сафонов' }, text: 'Запрашивает доступ к разделу [Касса](https://example.com/cash).', time: nAgo(20), actions: [{ id: 'allow', label: 'Разрешить', primary: true }, { id: 'deny', label: 'Отклонить' }] },
+    { id: 'n3', author: { name: 'Администратор' }, title: 'Важное сообщение', text: 'С понедельника смена начинается в **9:00**.', time: nAgo(40), actions: [{ id: 'ack', label: 'Прочитал', primary: true }] },
+    { id: 'n4', icon: 'tasks', color: '#2fc6f6', title: 'Задачи', text: 'Иван Примеров выполнил задачу **«Пересчитать кассу»**', time: nAgo(65) },
+    { id: 'n5', icon: 'bell', title: 'Системное уведомление', text: 'Касса АТОЛ 30Ф: заканчивается бумага', time: nAgo(150), read: true },
+    { id: 'n6', author: { name: 'Пётр Тестов' }, text: 'Упомянул вас в чате **«Кухня»**: проверьте накладную', time: nAgo(26 * 60) },
+    { id: 'n7', icon: 'tasks', color: '#2fc6f6', title: 'Задачи', text: 'Новая задача: **«Принять поставку овощей»**', time: nAgo(27 * 60), read: true },
+  ];
+  window.__notify_calls = [];
+  const setBell = (n) => bar.setActions([{ id: 'bell', icon: 'bell', label: 'Уведомления', counter: n, onClick: () => window.__openBell() }, { id: 'search', icon: 'search', label: 'Поиск' }]);
+  window.__openBell = () => {
+    let page = 0;
+    window.__notify = B24UI.openNotifications({
+      items: notifyItems,
+      hasMore: true,
+      sound: true, dnd: false,
+      onAction: (id, a) => { window.__notify_calls.push(`action:${id}:${a}`); return new Promise((r) => setTimeout(r, 300)).then(() => window.__notify.update(id, { answered: a === 'yes' ? 'Вы подтвердили' : a === 'allow' ? 'Доступ разрешён' : a === 'ack' ? 'Прочитано' : 'Отклонено' })); },
+      onRead: (id) => window.__notify_calls.push(`read:${id}`),
+      onRemove: (id) => window.__notify_calls.push(`remove:${id}`),
+      onClear: () => window.__notify_calls.push('clear'),
+      onReadAll: () => window.__notify_calls.push('readAll'),
+      onSoundChange: (on) => window.__notify_calls.push(`sound:${on}`),
+      onDndChange: (on) => window.__notify_calls.push(`dnd:${on}`),
+      onLoadMore: () => new Promise((r) => setTimeout(() => {
+        page += 1;
+        window.__notify.append([{ id: `old${page}`, icon: 'bell', title: 'Системное уведомление', text: `Старое уведомление ${page}`, time: nAgo((3 + page) * 24 * 60), read: true }]);
+        window.__notify.setHasMore(page < 2);
+        r();
+      }, 200)),
+      onCountChange: (n) => setBell(n),
+      onClose: () => { notifyItems = window.__notify.getItems(); },
+    });
+  };
   const openDock = (id) => {
     const d = dialogs.find((x) => x.id === id);
     bar.update(id, { counter: 0 });

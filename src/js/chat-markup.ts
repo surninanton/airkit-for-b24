@@ -1,7 +1,7 @@
 /**
  * Простая разметка сообщений чата (совпадает с серверным конвертером Telegram HTML / plain):
  *   **жирный**  __курсив__  ~~зачёркнутый~~  `код`  ```блок кода``` (можно в несколько строк)
- *   строка, начинающаяся с «> » — цитата;  ссылки http(s) — как есть.
+ *   строка, начинающаяся с «> » — цитата;  ссылки http(s) — как есть;  [текст](https://…) — ссылка с текстом (toPlain → «текст (адрес)»).
  * Упоминание: @[Имя Фамилия](user:ID) — чип-ссылка; toPlain → «@Имя Фамилия», toHtml → «@Имя Фамилия» (обычный текст).
  * Внутри `кода`, блока кода и ссылок маркеры не разбираются. Одиночное _ не трогаем (snake_case, ссылки).
  * Только безопасные узлы: DOM строится через createElement / textContent, HTML для отправки — с экранированием.
@@ -16,7 +16,7 @@ export type InlineNode =
   | string
   | { t: 'b' | 'i' | 's'; c: InlineNode[] }
   | { t: 'code'; v: string }
-  | { t: 'a'; href: string }
+  | { t: 'a'; href: string; text?: string }
   | { t: 'mention'; name: string; id: string };
 export type BlockNode =
   | { t: 'p'; c: InlineNode[] }
@@ -66,6 +66,10 @@ export function parseInline(text: string): InlineNode[] {
       const m = /^@\[([^\]\n]{1,80})\]\(user:([^)\s]{1,64})\)/.exec(text.slice(i));
       if (m) { flush(); out.push({ t: 'mention', name: m[1], id: m[2] }); i += m[0].length; continue; }
     }
+    if (c === '[') {
+      const m = /^\[([^\]\n]{1,200})\]\((https?:\/\/[^\s<>"'`)]+)\)/.exec(text.slice(i));
+      if (m) { flush(); out.push({ t: 'a', href: m[2], text: m[1] }); i += m[0].length; continue; }
+    }
     if (c === 'h') {
       const u = urlAt(text, i);
       if (u) { flush(); out.push({ t: 'a', href: u }); i += u.length; continue; }
@@ -110,7 +114,7 @@ export function parseMarkup(text: string): BlockNode[] {
   return blocks;
 }
 
-const inlinePlain = (nodes: InlineNode[]): string => nodes.map((n) => (typeof n === 'string' ? n : n.t === 'code' ? n.v : n.t === 'a' ? n.href : n.t === 'mention' ? `@${n.name}` : inlinePlain(n.c))).join('');
+const inlinePlain = (nodes: InlineNode[]): string => nodes.map((n) => (typeof n === 'string' ? n : n.t === 'code' ? n.v : n.t === 'a' ? (n.text ? `${n.text} (${n.href})` : n.href) : n.t === 'mention' ? `@${n.name}` : inlinePlain(n.c))).join('');
 /** Текст без маркеров разметки. */
 export function toPlain(text: string): string {
   return parseMarkup(text).map((b) => (b.t === 'pre' ? b.v : inlinePlain(b.c))).join('\n');
@@ -120,7 +124,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const inlineHtml = (nodes: InlineNode[]): string => nodes.map((n) => {
   if (typeof n === 'string') return esc(n);
   if (n.t === 'code') return `<code>${esc(n.v)}</code>`;
-  if (n.t === 'a') return `<a href="${esc(n.href)}">${esc(n.href)}</a>`;
+  if (n.t === 'a') return `<a href="${esc(n.href)}">${esc(n.text ?? n.href)}</a>`;
   if (n.t === 'mention') return esc(`@${n.name}`);
   return `<${n.t}>${inlineHtml(n.c)}</${n.t}>`;
 }).join('');
@@ -132,7 +136,7 @@ export function toHtml(text: string): string {
 const inlineDom = (nodes: InlineNode[]): Array<string | HTMLElement> => nodes.map((n) => {
   if (typeof n === 'string') return n;
   if (n.t === 'code') return h('code', { class: 'b24-chat-code-inline' }, n.v);
-  if (n.t === 'a') return h('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, n.href);
+  if (n.t === 'a') return h('a', { href: n.href, target: '_blank', rel: 'noopener noreferrer' }, n.text ?? n.href);
   if (n.t === 'mention') return h('a', { class: 'b24-chat-mention', href: '#', role: 'link', 'data-user-id': n.id }, `@${n.name}`);
   return h(n.t === 'b' ? 'strong' : n.t === 'i' ? 'em' : 's', {}, ...inlineDom(n.c));
 });
