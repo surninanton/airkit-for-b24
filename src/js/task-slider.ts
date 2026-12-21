@@ -7,6 +7,9 @@ import { openLightbox } from './site';
 import { createChatFeed, createChatComposer, type ChatFeedOptions, type ChatFeedHandle, type ChatComposerOptions, type ChatComposerHandle } from './chat';
 import { formatTaskDeadline, taskOverdue, taskStatusBadge, taskClosed, taskProgress, type ChatTask, type ChatTaskPerson } from './chat-task';
 import { formatMoney } from './editor';
+import { avatarHtml } from './avatar';
+import { openContextMenu } from './context-menu';
+import { plural } from './controls';
 
 /* ── Слайдер задачи ───────────────────────────────────────────
  * openSidePanel({ air: true }) с .b24-entity: шапка (заголовок, «Срочно», статус, срок, исполнитель / должность, «Взял», автор),
@@ -93,7 +96,7 @@ export interface TaskSliderOptions {
   onDiscussionOpen?: () => void;
   /** какую вкладку справа открыть сразу */
   sideTab?: 'history' | 'discussion';
-  /** ширина панели (по умолчанию 980) */
+  /** ширина панели (по умолчанию 1280) */
   width?: number;
   title?: string;
   onClose?: () => void;
@@ -156,6 +159,20 @@ const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.get
 const dayLabel = (at: number) => formatTaskDeadline(at).replace(/\s\d\d:\d\d$/, '');
 const req = () => h('span', { class: 'b24-task__req', 'aria-hidden': 'true', title: t('Обязательно') }, '*');
 
+/** «2 часа», «3 дня», «1 месяц» — насколько просрочена */
+export function overdueFor(ms: number): string {
+  const m = Math.max(1, Math.floor(ms / 60000));
+  if (m < 60) return `${m} ${t(plural(m, ['минуту', 'минуты', 'минут']))}`;
+  const hh = Math.floor(m / 60);
+  if (hh < 24) return `${hh} ${t(plural(hh, ['час', 'часа', 'часов']))}`;
+  const d = Math.floor(hh / 24);
+  if (d < 30) return `${d} ${t(plural(d, ['день', 'дня', 'дней']))}`;
+  const mo = Math.floor(d / 30);
+  if (mo < 12) return `${mo} ${t(plural(mo, ['месяц', 'месяца', 'месяцев']))}`;
+  const y = Math.floor(mo / 12);
+  return `${y} ${t(plural(y, ['год', 'года', 'лет']))}`;
+}
+
 export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
   let task: TaskSliderTask = { ...options.task };
   let actions = [...(options.actions ?? [])];
@@ -166,57 +183,76 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
   const fieldTimers = new Map<string, number>();
   const fieldDraft = new Map<string, string>();
 
-  const head = h('div', { class: 'b24-entity__head b24-task__head' });
   const main = h('div', { class: 'b24-entity__main' });
-  const sideTabs = h('div', { class: 'b24-tabs b24-tabs--pills b24-tabs--glass b24-task__sidetabs', role: 'tablist' });
+  /* раскладка как у задачи в Б24: слева шапка, карточки и кнопки; справа обсуждение (чат) на всю высоту */
+  const sideTabs = h('div', { class: 'b24-tabs b24-tabs--pills b24-task__sidetabs', role: 'tablist' });
   const historyBox = h('div', { class: 'b24-task__history', role: 'tabpanel' });
-  const discBox = h('div', { class: 'b24-card b24-task__discussion', role: 'tabpanel', hidden: '' });
-  const side = h('div', { class: 'b24-entity__side' }, sideTabs, historyBox, discBox);
-  const root = h('div', { class: 'b24-entity b24-task', 'data-task-id': task.id }, head, h('div', { class: 'b24-entity__cols' }, main, side));
+  const discBox = h('div', { class: 'b24-task__discussion', role: 'tabpanel', hidden: '' });
+  const titleEl = h('h2', { class: 'b24-task__heading' });
+  const headEl = h('div', { class: 'b24-task__header' }, titleEl);
+  const foot = h('div', { class: 'b24-task__foot' });
+  const left = h('div', { class: 'b24-task__left' }, headEl, h('div', { class: 'b24-task__scroll' }, main), foot);
+  const side = h('div', { class: 'b24-task__side' }, h('div', { class: 'b24-task__sidehead' }, sideTabs), historyBox, discBox);
+  const root = h('div', { class: 'b24-task', 'data-task-id': task.id }, left, side);
 
-  /* ── шапка ── */
+  /* ── шапка панели: «Задача: Название» (правка по карандашу), «Срочно» ── */
   let editingTitle = false;
+  const prefix = () => options.title ?? t('Задача');
+  let headTools: HTMLElement | null = null;
   const renderHead = () => {
-    const overdue = taskOverdue(task);
-    const markCls = `b24-task__mark${task.urgent ? ' is-urgent' : ''}${taskClosed(task) ? ' is-closed' : ''}`;
-    const titleEl: HTMLElement = editingTitle
-      ? (() => {
-        const inp = h('input', { class: 'b24-input b24-task__title-input', value: task.title, 'aria-label': t('Заголовок задачи'), maxlength: '255' }) as HTMLInputElement;
-        let done = false;
-        const commit = (save: boolean) => {
-          if (done) return;
-          done = true;
-          const v = inp.value.trim();
-          editingTitle = false;
-          if (save && v && v !== task.title) { task = { ...task, title: v }; options.onTitleChange?.(v); }
-          renderHead();
-        };
-        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); commit(false); } });
-        inp.addEventListener('blur', () => commit(true));
-        queueMicrotask(() => { inp.focus(); inp.select(); });
-        return inp;
-      })()
-      : h('h3', { class: 'b24-entity__name b24-task__title' }, task.title);
-    const titleRow = h('div', { class: 'b24-task__titlerow' }, titleEl);
-    if (options.canEditTitle && !editingTitle) {
-      const pen = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-task__title-edit', 'aria-label': t('Изменить заголовок'), title: t('Изменить заголовок') }, html(icon('edit', { size: 16 })));
-      pen.addEventListener('click', () => { editingTitle = true; renderHead(); });
-      titleRow.append(pen);
+    const header = headEl;
+    headTools?.remove();
+    headTools = h('span', { class: 'b24-task__head-tools' });
+    if (editingTitle) {
+      const inp = h('input', { class: 'b24-input b24-task__title-input', value: task.title, 'aria-label': t('Название задачи'), maxlength: '255' }) as HTMLInputElement;
+      let done = false;
+      const commit = (save: boolean) => {
+        if (done) return;
+        done = true;
+        const v = inp.value.trim();
+        editingTitle = false;
+        if (save && v && v !== task.title) { task = { ...task, title: v }; options.onTitleChange?.(v); }
+        renderHead();
+      };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); commit(false); } });
+      inp.addEventListener('blur', () => commit(true));
+      titleEl.replaceChildren(h('span', { class: 'b24-task__prefix' }, `${prefix()}:`), inp);
+      queueMicrotask(() => { inp.focus(); inp.select(); });
+    } else {
+      titleEl.replaceChildren(h('span', { class: 'b24-task__prefix' }, `${prefix()}:`), ' ', h('span', { class: 'b24-task__title' }, task.title));
     }
-    const badges = h('div', { class: 'b24-entity__sub' },
-      ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger b24-badge--filled' }, t('Срочно'))] : []),
-      taskStatusBadge(task),
-      ...(task.needReview ? [h('span', { class: 'b24-badge b24-badge--gray' }, t('С проверкой'))] : []),
-      ...(task.deadline != null ? [h('span', { class: `b24-task__deadline${overdue ? ' is-overdue' : ''}` }, html(icon('clock', { size: 14 })), h('span', {}, `${t('Срок')}: ${formatTaskDeadline(task.deadline)}${overdue ? ` · ${t('просрочена')}` : ''}`))] : []));
-    const who = h('div', { class: 'b24-entity__sub b24-task__who' });
-    if (task.assignee) who.append(h('span', {}, `${t('Исполнитель')}: ${task.assignee.name}`));
-    else if (task.assigneeLabel) who.append(h('span', {}, `${t('Должность')}: ${task.assigneeLabel}`));
-    else who.append(h('span', {}, t('Исполнитель не назначен')));
-    if (!task.assignee && task.takenBy) who.append(h('span', {}, `${t('Взял')}: ${task.takenBy.name}`));
-    if (task.pay != null) who.append(h('span', {}, `${t('Оплата')}: ${formatMoney(task.pay)}`));
-    const by = task.author || task.createdAt ? h('div', { class: 'b24-entity__sub b24-task__author' }, h('span', {}, [task.author ? `${t('Поставил')}: ${task.author.name}` : '', task.createdAt ? formatTaskDeadline(task.createdAt) : ''].filter(Boolean).join(' · '))) : null;
-    head.replaceChildren(h('span', { class: markCls, 'aria-hidden': 'true' }, html(icon(taskClosed(task) ? 'checkCircle' : 'tasks', { size: 26 }))),
-      h('div', { class: 'b24-entity__ident' }, titleRow, badges, who, ...(by ? [by] : [])));
+    titleEl.title = `${prefix()}: ${task.title}`;
+    panel.element.setAttribute('aria-label', `${prefix()}: ${task.title}`);
+    if (options.canEditTitle && !editingTitle) {
+      const pen = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-task__title-edit', 'aria-label': t('Изменить название'), title: t('Изменить название') }, html(icon('edit', { size: 18 })));
+      pen.addEventListener('click', () => { editingTitle = true; renderHead(); });
+      headTools.append(pen);
+    }
+    header.append(headTools);
+  };
+
+  /* ── сведения о задаче: строки «название — значение», как в карточке задачи Б24 ── */
+  const person = (name: string, avatar?: string) => h('span', { class: 'b24-user b24-task__person' }, html(avatarHtml(name, avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, name));
+  const row = (label: string, ...value: Array<Node | string>) => h('div', { class: 'b24-prop' }, h('span', { class: 'b24-prop__label' }, label), h('span', { class: 'b24-prop__value' }, ...value));
+  const infoCard = (): HTMLElement => {
+    const overdue = taskOverdue(task);
+    const people = h('div', { class: 'b24-props b24-props--rows' });
+    if (task.author) people.append(row(t('Постановщик'), person(task.author.name, task.author.avatar)));
+    if (task.assignee) people.append(row(t('Исполнитель'), person(task.assignee.name, task.assignee.avatar)));
+    else if (task.assigneeLabel) {
+      people.append(row(t('Должность'), task.assigneeLabel));
+      people.append(row(t('Взял'), task.takenBy ? person(task.takenBy.name, task.takenBy.avatar) : h('span', { class: 'b24-task__muted' }, t('пока никто'))));
+    } else people.append(row(t('Исполнитель'), h('span', { class: 'b24-task__muted' }, t('не назначен'))));
+    const dl = task.deadline != null
+      ? h('span', { class: 'b24-task__dl' }, h('span', { class: `b24-task__deadline${overdue ? ' is-overdue' : ''}` }, html(icon('calendar', { size: 16 })), h('span', {}, formatTaskDeadline(task.deadline))),
+        ...(overdue ? [h('span', { class: 'b24-task__overdue' }, `${t('Просрочена на')} ${overdueFor(Date.now() - task.deadline)}`)] : []))
+      : h('span', { class: 'b24-task__muted' }, t('без срока'));
+    people.append(row(t('Крайний срок'), dl));
+    const state = h('div', { class: 'b24-props b24-props--rows' },
+      row(t('Статус'), h('span', { class: 'b24-task__badges' }, taskStatusBadge(task), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger' }, t('Срочно'))] : []), ...(task.needReview ? [h('span', { class: 'b24-badge b24-badge--gray' }, t('С проверкой'))] : []))));
+    if (task.pay != null) state.append(row(t('Оплата'), formatMoney(task.pay)));
+    if (task.createdAt || task.id) state.append(row(t('Дата создания'), h('span', { class: 'b24-task__created' }, ...(task.createdAt ? [formatTaskDeadline(task.createdAt)] : []), ...(task.createdAt && task.id ? [h('span', { class: 'b24-task__muted' }, ' / ')] : []), ...(task.id ? [h('span', { class: 'b24-task__muted' }, `ID: ${task.id}`)] : []))));
+    return h('section', { class: 'b24-card b24-task__info' }, h('div', { class: 'b24-card__body' }, people, h('hr', { class: 'b24-task__sep' }), state));
   };
 
   /* ── фото: миниатюра, лайтбокс, выбор файла (камера на телефоне) ── */
@@ -261,7 +297,8 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     const focusCode = act && main.contains(act) ? act.dataset.code ?? null : null;
     const sel = act instanceof HTMLInputElement ? [act.selectionStart, act.selectionEnd] : null;
     const out: HTMLElement[] = [];
-    if (task.description?.trim()) out.push(card(t('Описание'), h('div', { class: 'b24-task__desc' }, renderMarkup(task.description))));
+    if (task.description?.trim()) out.push(h('section', { class: 'b24-card b24-task__desccard' }, h('div', { class: 'b24-card__body' }, h('div', { class: 'b24-task__desc' }, renderMarkup(task.description)))));
+    out.push(infoCard());
     const items = task.checklist ?? [];
     if (items.length) {
       const done = items.filter((x) => x.done).length;
@@ -349,7 +386,6 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       }, t('Добавить фото')));
       out.push(card(h('span', {}, t('Фото результата'), ...(task.needPhoto ? [req()] : [])), box));
     }
-    if (!out.length) out.push(card(t('Описание'), h('div', { class: 'b24-task__muted' }, t('Без описания'))));
     main.replaceChildren(...out);
     if (focusCode) {
       const el = main.querySelector<HTMLInputElement>(`input[data-code="${CSS.escape(focusCode)}"]`);
@@ -380,7 +416,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
   /* ── вкладки справа ── */
   const disc = options.discussion;
   let discCount = disc?.count ?? disc?.feed?.messages?.length ?? 0;
-  let tab: 'history' | 'discussion' = options.sideTab === 'discussion' && disc ? 'discussion' : 'history';
+  let tab: 'history' | 'discussion' = disc && options.sideTab !== 'history' ? 'discussion' : 'history';
   let feed: ChatFeedHandle | null = null;
   let composer: ChatComposerHandle | null = null;
   let discOpened = false;
@@ -402,7 +438,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       b.addEventListener('click', () => { if (tab === id) return; tab = id; sync(); });
       return b;
     };
-    sideTabs.replaceChildren(mk('history', t('Хронология')), mk('discussion', t('Обсуждение'), discCount));
+    sideTabs.replaceChildren(mk('discussion', t('Обсуждение'), discCount), mk('history', t('Хронология')));
   };
   const sync = () => {
     renderTabs();
@@ -416,7 +452,6 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
 
   /* ── кнопки ── */
   const blockers = () => (canDoneOpt != null ? (canDoneOpt ? [] : [doneHintOpt ?? t('Выполните обязательные пункты')]) : taskDoneBlockers(task));
-  const footer = h('div', { class: 'b24-task__footer' });
   const renderFooter = () => {
     const bl = blockers();
     const hint = bl.length ? (doneHintOpt ?? `${t('Чтобы завершить, заполните')}: ${bl.join('; ')}`) : '';
@@ -436,14 +471,22 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       });
       return b;
     }).filter((x): x is HTMLButtonElement => !!x);
-    if (!btns.length) { panel.setFooter(null); return; }
+    // как в Б24: две основные кнопки, остальное — в «•••»
+    if (btns.length > 3) {
+      const extra = btns.splice(2);
+      const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-task__more', 'aria-haspopup': 'menu', 'aria-label': t('Ещё действия'), title: t('Ещё действия') }, html(icon('more', { size: 20 }))) as HTMLButtonElement;
+      more.addEventListener('click', () => {
+        const r = more.getBoundingClientRect();
+        openContextMenu(r.left, r.top - 4, extra.map((b) => ({ label: b.textContent ?? '', disabled: b.disabled, onClick: () => b.click() })));
+      });
+      btns.push(more);
+    }
+    foot.hidden = !btns.length;
     const showHint = bl.length > 0 && actions.some((a) => a === 'done' || a === 'review');
-    const frag = document.createDocumentFragment();
-    frag.append(...btns, ...(showHint ? [h('span', { class: 'b24-task__hint', id: `b24-task-hint-${task.id}`, 'data-b24-footer-note': '' }, html(icon('info', { size: 14 })), h('span', {}, hint))] : []));
-    panel.setFooter(frag);
+    foot.replaceChildren(h('div', { class: 'b24-task__buttons' }, ...btns), ...(showHint ? [h('div', { class: 'b24-task__hint', id: `b24-task-hint-${task.id}` }, html(icon('info', { size: 14 })), h('span', {}, hint))] : []));
   };
 
-  const panel = openSidePanel({ title: options.title ?? (task.urgent ? t('Срочная задача') : t('Задача')), air: true, width: options.width ?? 980, content: root, footerKeep: 2, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); options.onClose?.(); } });
+  const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); options.onClose?.(); } });
   panel.element.classList.add('b24-task-panel', 'b24-sidepanel--full-mobile');
 
   const handle: TaskSliderHandle = {
@@ -455,7 +498,6 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       task = { ...task, ...patch };
       if (patch.fields) for (const f of patch.fields) if (!fieldTimers.has(f.code)) fieldDraft.delete(f.code);
       renderHead(); renderMain(); renderHistory(); renderFooter();
-      panel.setTitle(options.title ?? (task.urgent ? t('Срочная задача') : t('Задача')));
     },
     getTask: () => task,
     updateItem(id, patch) {

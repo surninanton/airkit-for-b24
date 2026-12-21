@@ -64,6 +64,7 @@
 </div>
 <script type="module">
   import * as B24UI from '../src/js/global.ts';
+  import { installTaskDemo } from './tasks-demo.ts';
   window.B24UI = B24UI;
   document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
   B24UI.createPageHeader(document.getElementById('header'), {
@@ -111,84 +112,8 @@
   ];
   let msgId = 100;
   const older = (n) => Array.from({ length: n }, (_, i) => ({ id: `o${msgId++}`, dir: i % 2 ? 'out' : 'in', author: i % 2 ? 'Оператор Елена' : undefined, time: day(2, 12, i * 3), text: i % 2 ? 'Уточните, пожалуйста, номер заказа.' : `Раннее сообщение №${i + 1}`, status: i % 2 ? 'read' : undefined }));
-  // задачи (?tasks): раздел «Задачи» в списке, плашки задач в ленте
-  const H = 3600e3;
-  const today = (hh, mm = 0) => { const d = new Date(); d.setHours(hh, mm, 0, 0); return d.getTime(); };
-  window.__tasks = [
-    { id: 't1', title: 'Пересчитать кассу перед закрытием смены', urgent: true, status: 'progress', assignee: { name: 'Иван Примеров' }, deadline: Date.now() - 2 * H, progress: { done: 2, total: 5 } },
-    { id: 't2', title: 'Принять поставку овощей и проверить накладную', status: 'new', assigneeLabel: 'Повар', takenBy: { name: 'Пётр Тестов' }, deadline: today(23, 30), progress: { done: 3, total: 6 } },
-    { id: 't3', title: 'Протереть витрину холодильника', status: 'new', assigneeLabel: 'Оператор', deadline: Date.now() + 26 * H },
-    { id: 't4', title: 'Обновить ценники на напитки', status: 'review', assignee: { name: 'Анна Выдумкина' }, progress: { done: 4, total: 4 } },
-    { id: 't5', title: 'Заменить картридж в принтере чеков', status: 'done', assignee: { name: 'Олег Вымыслов' }, deadline: Date.now() - 20 * H },
-  ];
-  window.__task_calls = [];
-  // форма задачи и редактор шаблона
-  const taskStaff = [{ id: '1', name: 'Иван Примеров', caption: 'Оператор' }, { id: '2', name: 'Пётр Тестов', caption: 'Повар' }, { id: '3', name: 'Анна Выдумкина', caption: 'Кассир' }, { id: '4', name: 'Олег Вымыслов', caption: 'Курьер' }];
-  const taskPositions = [{ id: 'op', name: 'Оператор' }, { id: 'cook', name: 'Повар' }, { id: 'cash', name: 'Кассир' }];
-  const formCommon = {
-    people: async (q) => taskStaff.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())),
-    positions: taskPositions,
-    shift: () => new Promise((r) => setTimeout(() => r(taskStaff.slice(0, 2)), 150)),
-    showPay: true,
-  };
-  window.__taskForm = null;
-  window.__newTask = () => { window.__taskForm = B24UI.taskForm({
-    ...formCommon,
-    shiftEnd: today(23, 0),
-    templates: [{ id: 'close', name: 'Закрытие смены' }, { id: 'veg', name: 'Приёмка овощей', data: { title: 'Принять поставку овощей', checklist: [{ text: 'Проверить накладную', required: true }, { text: 'Взвесить', needPhoto: true }] } }],
-    loadTemplate: async (id) => ({ title: 'Закрыть смену', urgent: true, needPhoto: true, assignee: { type: 'position', id: 'op', name: 'Оператор' }, checklist: [{ text: 'Снять Z-отчёт', required: true }, { text: 'Вынести мусор' }] }),
-  }).then((d) => { window.__task_result = d; return d; }); };
-  window.__newTemplate = (value) => { window.__taskForm = B24UI.templateEditor({ ...formCommon, value, onDelete: () => true }).then((d) => { window.__task_result = d; return d; }); };
-  // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение
-  window.__openTask = (id) => {
-    const base = window.__tasks.find((x) => x.id === id) ?? window.__tasks[0];
-    const author = { name: 'Мария Образцова' };
-    const full = {
-      ...base, author, createdAt: Date.now() - 5 * H, needPhoto: true, needReview: true, pay: 300,
-      description: 'Пересчитайте наличные в кассе и сверьте с отчётом смены.\n**Расхождение больше 100 ₽** — сообщите управляющему.',
-      checklist: [
-        { id: 'c1', text: 'Снять X-отчёт', done: true, required: true, doneBy: 'Иван Примеров, 14:20' },
-        { id: 'c2', text: 'Пересчитать купюры', done: true },
-        { id: 'c3', text: 'Сфотографировать денежный ящик', required: true, needPhoto: true },
-        { id: 'c4', text: 'Положить выручку в сейф', required: true },
-        { id: 'c5', text: 'Закрыть кассовую смену' },
-      ],
-      fields: [
-        { code: 'cash', label: 'Наличные в кассе', type: 'money', required: true },
-        { code: 'diff', label: 'Расхождение', type: 'number', placeholder: '0' },
-        { code: 'note', label: 'Комментарий', type: 'text' },
-        { code: 'act', label: 'Фото акта', type: 'photo' },
-      ],
-      resultPhotos: [],
-      history: [
-        { type: 'created', at: Date.now() - 5 * H, by: author.name },
-        { type: 'taken', at: Date.now() - 4 * H, by: 'Иван Примеров' },
-        { type: 'returned', at: Date.now() - 2 * H, by: author.name, comment: 'Нет фото ящика' },
-      ],
-    };
-    const photo = (f) => new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 300));
-    window.__ts = B24UI.openTaskSlider({
-      task: full,
-      actions: ['done', 'return', 'decline', 'edit'],
-      canEditTitle: true,
-      onTitleChange: (v) => window.__task_calls.push(`title:${v}`),
-      onAction: (a) => { window.__task_calls.push(`action:${a}`); if (a === 'done') return new Promise((r) => setTimeout(r, 300)).then(() => window.__ts.setTask({ status: 'review', history: [...window.__ts.getTask().history, { type: 'review', at: Date.now(), by: 'Иван Примеров' }] })); },
-      onItemToggle: (cid, done) => window.__task_calls.push(`item:${cid}:${done}`),
-      onItemPhoto: (cid, f) => { window.__task_calls.push(`photo:${cid}`); return photo(f); },
-      onFieldChange: (code, v) => window.__task_calls.push(`field:${code}:${v instanceof File ? 'file' : v}`),
-      onResultPhoto: (f) => { window.__task_calls.push('result'); return photo(f); },
-      onResultPhotoRemove: (i) => window.__task_calls.push(`result-x:${i}`),
-      discussion: {
-        count: 2,
-        feed: { formatting: true, messages: [
-          { id: 'tm1', dir: 'in', author: 'Мария Образцова', time: new Date(Date.now() - 2 * H), text: 'Иван, не хватает фото ящика' },
-          { id: 'tm2', dir: 'out', author: 'Иван Примеров', time: new Date(Date.now() - H), text: 'Сейчас доснять', status: 'read' },
-        ] },
-        composer: { onSend: (text) => { window.__ts.feed.append([{ id: `tm${Date.now()}`, dir: 'out', author: 'Иван Примеров', time: new Date(), text, status: 'sent' }]); } },
-      },
-      onDiscussionOpen: () => window.__task_calls.push('discussion'),
-    });
-  };
+  // задачи (?tasks): чаты задач в разделе «Задачи», плашки в ленте; данные и окна — demo/tasks-demo.ts
+  installTaskDemo(B24UI);
   const feeds = {
     d1: [
       ...older(6),
@@ -230,7 +155,9 @@
   let active = 'd1';
   // разделы списка (?sections): «Чаты 2 | Треды 17»; содержимое раздела подставляет приложение
   const withSections = new URLSearchParams(location.search).has('sections') || new URLSearchParams(location.search).has('tasks');
-  const taskRows = () => B24UI.taskListItems(window.__tasks, { unread: (x) => (x.id === 't2' ? 1 : 0) });
+  // раздел «Задачи» в чатах — обсуждения задач: заголовок задачи, последнее сообщение, время, непрочитанные
+  const taskChatLast = { t1: ['Иван Примеров', 'Сейчас доснять', 2, 3], t2: ['Пётр Тестов', 'Накладную проверил, жду машину', 25, 1], t3: ['Вы', 'Кто сегодня на смене?', 180, 0], t5: ['Олег Вымыслов', 'Картридж заменил', 1300, 0] };
+  const taskRows = () => window.__tasks.filter((x) => taskChatLast[x.id]).map((x) => { const [who, text, min, unread] = taskChatLast[x.id]; return { id: x.id, name: x.title, task: x, time: new Date(Date.now() - min * 60e3), preview: who === 'Вы' ? text : `${who}: ${text}`, previewOut: who === 'Вы', unread }; });
   const threadRows = [
     { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
     { id: 'th2', name: 'Иван Примеров', thread: { root: 'Нужно согласовать график выходных', where: 'в личном с Иваном', last: 'Вы: давайте в среду', lastAt: new Date(Date.now() - 3600e3), participants: [{ name: 'Иван Примеров' }] } },
@@ -238,18 +165,11 @@
   ];
   const list = B24UI.createChatList(document.getElementById('chat-list'), {
     items: dialogs, value: active,
-    onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); },
-    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 3, emptyText: 'Задач нет' }] : [])], onSectionChange: (id) => {
-      taskBar.element.hidden = id !== 'tasks';
+    onSelect: (id) => { if (dialogs.some((x) => x.id === id)) open(id); else if (window.__tasks.some((x) => x.id === id)) window.__openTask(id); },
+    ...(withSections ? { sections: [{ id: 'chats', label: 'Чаты', count: 2 }, { id: 'threads', label: 'Треды', count: 17 }, ...(new URLSearchParams(location.search).has('tasks') ? [{ id: 'tasks', label: 'Задачи', count: 4, emptyText: 'Обсуждений задач нет' }] : [])], onSectionChange: (id) => {
       list.setItems(id === 'threads' ? threadRows : id === 'tasks' ? taskRows() : dialogs);
     } } : {}),
   });
-  const taskBar = B24UI.createTaskListBar(list.slots.top, {
-    filters: [{ id: 'my', label: 'Мои', count: 2 }, { id: 'positions', label: 'Должности' }, { id: 'created', label: 'Я поставил' }, { id: 'shift', label: 'Смена' }, { id: 'all', label: 'Все' }],
-    onChange: (id) => window.__task_calls.push(`filter:${id}`),
-    create: { onClick: () => { window.__task_calls.push('create'); window.__newTask(); }, menu: [{ label: 'Пустая задача', icon: 'plus', onClick: () => { window.__task_calls.push('create'); window.__newTask(); } }, { label: 'Новый шаблон…', icon: 'file', onClick: () => { window.__task_calls.push('template'); window.__newTemplate(); } }] },
-  });
-  taskBar.element.hidden = true;
   let loaded = 0;
   const feed = B24UI.createChatFeed(document.getElementById('chat-feed'), {
     messages: feeds.d1, hasMore: true,

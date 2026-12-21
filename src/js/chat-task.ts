@@ -29,6 +29,8 @@ export interface ChatTask {
   overdue?: boolean;
   /** прогресс чек-листа «3 из 6» */
   progress?: { done: number; total: number } | null;
+  /** постановщик — строка «Постановщик» в плашке */
+  author?: ChatTaskPerson | null;
 }
 
 const STATUS_LABELS: Record<string, string> = { new: 'Новая', progress: 'В работе', review: 'На проверке', done: 'Выполнена', declined: 'Отклонена', cancelled: 'Отменена' };
@@ -87,9 +89,17 @@ export function taskCard(task: ChatTask, onOpen?: (id: string) => void, now = ne
     class: `b24-chat-att b24-chat-att--task b24-task-card${task.urgent ? ' is-urgent' : ''}${taskClosed(task) ? ' is-closed' : ''}${overdue ? ' is-overdue' : ''}`,
     'data-task-id': task.id, ...(onOpen ? { type: 'button', 'aria-label': `${t('Задача')}: ${task.title}` } : {}),
   });
-  const head = h('span', { class: 'b24-task-card__head' }, html(icon('tasks', { size: 14 })), h('span', {}, task.urgent ? t('Срочная задача') : t('Задача')), taskStatusBadge(task));
-  const rows: Node[] = [head, h('span', { class: 'b24-task-card__title' }, task.title), h('span', { class: 'b24-task-card__who' }, taskWhoText(task))];
-  if (task.deadline != null) rows.push(h('span', { class: `b24-task-card__deadline${overdue ? ' is-overdue' : ''}` }, html(icon('clock', { size: 13 })), h('span', {}, `${t('Срок')}: ${formatTaskDeadline(task.deadline, now)}${overdue ? ` · ${t('просрочена')}` : ''}`)));
+  // как карточка задачи в чате Б24: заголовок-ссылка со значком, ниже строки «Статус / Постановщик / Исполнитель / Крайний срок»
+  const head = h('span', { class: 'b24-task-card__head' }, h('span', { class: 'b24-task-card__ico', 'aria-hidden': 'true' }, html(icon(overdue ? 'warning' : taskClosed(task) ? 'check' : 'tasks', { size: 14 }))),
+    h('span', { class: 'b24-task-card__title' }, task.title), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger b24-badge--sm b24-task-card__urgent' }, t('Срочно'))] : []));
+  const grid = h('span', { class: 'b24-task-card__props' });
+  const prop = (label: string, value: Node | string, cls = '') => { grid.append(h('span', { class: 'b24-task-card__label' }, `${label}:`), h('span', { class: `b24-task-card__value${cls}` }, value)); };
+  prop(t('Статус'), taskStatusLabel(task));
+  if (task.author) prop(t('Постановщик'), task.author.name);
+  if (task.assignee) prop(t('Исполнитель'), task.assignee.name);
+  else if (task.assigneeLabel) prop(t('Должность'), task.takenBy ? `${task.assigneeLabel} · ${t('взял')} ${task.takenBy.name}` : task.assigneeLabel);
+  if (task.deadline != null) prop(t('Крайний срок'), `${formatTaskDeadline(task.deadline, now)}${overdue ? ` · ${t('просрочена')}` : ''}`, overdue ? ' is-overdue' : '');
+  const rows: Node[] = [head, grid];
   if (task.progress && task.progress.total > 0) rows.push(taskProgress(task.progress));
   el.append(...rows);
   if (onOpen) el.addEventListener('click', (e) => { e.stopPropagation(); onOpen(task.id); });
@@ -97,13 +107,32 @@ export function taskCard(task: ChatTask, onOpen?: (id: string) => void, now = ne
 }
 
 /** Строка задачи в списке чатов (ChatListItem.task): метка, заголовок, исполнитель, срок, прогресс, статус */
-export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?: string }, opts: { active?: boolean; unread?: number; now?: Date } = {}): void {
+/** Чат задачи в списке чатов: последнее сообщение вместо исполнителя и прогресса */
+export interface TaskRowChat { time?: string; preview?: string; previewOut?: boolean; typing?: boolean | string; draft?: string; muted?: boolean }
+export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?: string }, opts: { active?: boolean; unread?: number; now?: Date; chat?: TaskRowChat | null } = {}): void {
   const now = opts.now ?? new Date();
   const overdue = taskOverdue(task, now.getTime());
-  row.className = `b24-chat-list__item is-task${task.urgent ? ' is-urgent' : ''}${taskClosed(task) ? ' is-closed' : ''}${overdue ? ' is-overdue' : ''}${opts.active ? ' is-active' : ''}${opts.unread ? ' is-unread' : ''}`;
+  const chat = opts.chat;
+  row.className = `b24-chat-list__item is-task${chat ? ' is-taskchat' : ''}${task.urgent ? ' is-urgent' : ''}${taskClosed(task) ? ' is-closed' : ''}${overdue ? ' is-overdue' : ''}${opts.active ? ' is-active' : ''}${opts.unread ? ' is-unread' : ''}${chat?.muted ? ' is-muted' : ''}`;
   row.setAttribute('aria-selected', String(!!opts.active));
   row.removeAttribute('title');
-  const mark = h('span', { class: 'b24-chat-list__taskmark', 'aria-hidden': 'true' }, html(icon(taskClosed(task) ? 'checkCircle' : 'tasks', { size: 18 })));
+  const mark = h('span', { class: 'b24-chat-list__taskmark', 'aria-hidden': 'true' }, html(icon(chat && overdue ? 'warning' : taskClosed(task) ? 'checkCircle' : 'tasks', { size: chat ? 20 : 18 })));
+  if (chat) {
+    // чат задачи: заголовок задачи, время последнего сообщения; ниже — последнее сообщение и счётчик
+    const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...(chat.time ? [h('span', { class: 'b24-chat-list__time' }, chat.time)] : []));
+    const preview = chat.typing
+      ? h('span', { class: 'b24-chat-list__preview b24-chat-list__typing' }, typeof chat.typing === 'string' ? chat.typing : t('печатает…'))
+      : chat.draft
+      ? h('span', { class: 'b24-chat-list__preview b24-chat-list__draftline' }, h('span', { class: 'b24-chat-list__draft' }, `${t('Черновик')}: `), chat.draft.replace(/\s+/g, ' '))
+      : h('span', { class: 'b24-chat-list__preview' }, chat.previewOut ? h('span', { class: 'b24-chat-list__you' }, `${t('Вы')}: `) : '', chat.preview ?? '');
+    const bottom = h('span', { class: 'b24-chat-list__bottom' }, preview);
+    if (overdue) bottom.append(h('span', { class: 'b24-chat-list__taskflag is-overdue', title: `${t('Срок')}: ${formatTaskDeadline(task.deadline!, now)}` }, t('просрочена')));
+    else if (taskClosed(task)) bottom.append(h('span', { class: 'b24-chat-list__taskstatus' }, taskStatusLabel(task)));
+    if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, opts.unread > 99 ? '99+' : String(opts.unread)));
+    row.replaceChildren(mark, h('span', { class: 'b24-chat-list__body' }, top, bottom));
+    row.setAttribute('aria-label', [t('Чат задачи'), task.title, chat.preview ?? '', overdue ? t('просрочена') : '', opts.unread ? t('непрочитанных: {n}', { n: opts.unread }) : ''].filter(Boolean).join('. '));
+    return;
+  }
   const right: Node[] = [];
   if (task.deadline != null) right.push(h('span', { class: `b24-chat-list__time b24-chat-list__deadline${overdue ? ' is-overdue' : ''}`, title: formatTaskDeadline(task.deadline, now) }, formatTaskDeadlineShort(task.deadline, now)));
   const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...right);

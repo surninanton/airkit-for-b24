@@ -1091,24 +1091,63 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task-bar__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
 .b24-task-bar__count { font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-semibold); opacity: 0.8; }
 
-/* ── Слайдер задачи (openTaskSlider) ──
- * .b24-task-panel > .b24-entity.b24-task > __head (__mark, __titlerow, бейджи, __who, __author) + cols: карточки | __sidetabs, __history, __discussion
+/* ── Слайдер задачи (openTaskSlider) — раскладка задачи Б24 ──
+ * .b24-task-panel > __body > .b24-task: __left (__header «Задача: Название» · __scroll с карточками · __foot кнопки) | __side (__sidehead вкладки · __discussion чат · __history)
  */
-.b24-task__mark { display: grid; flex: 0 0 auto; place-items: center; width: 52px; height: 52px; color: #fff; background: var(--b24-color-primary); border-radius: 14px; }
-.b24-task__mark.is-urgent { background: var(--b24-color-danger); }
-.b24-task__mark.is-closed { background: var(--b24-text-disabled); }
-.b24-task__titlerow { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
-.b24-task__title { overflow-wrap: anywhere; }
-.b24-task__title-input { flex: 1 1 auto; font-size: var(--b24-font-size-xl); }
-.b24-task__title-edit { flex: 0 0 auto; margin-top: 4px; color: inherit; opacity: 0.75; }
-.b24-task__title-edit:hover { opacity: 1; }
-.b24-task__deadline { display: inline-flex; align-items: center; gap: 4px; }
-.b24-task__deadline.is-overdue { padding: 1px 8px; color: #fff; background: var(--b24-color-danger); border-radius: var(--b24-radius-pill); }
-.b24-task__head { align-items: flex-start; }
-.b24-task__who { column-gap: 14px; }
+.b24-task-panel .b24-sidepanel__body { display: flex; padding: 0; overflow: hidden; }
+.b24-task { display: grid; grid-template-columns: minmax(340px, 0.66fr) minmax(0, 1fr); flex: 1 1 auto; width: 100%; min-height: 0; height: 100%; }
+.b24-task__left { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--b24-bg-page); }
+.b24-task__header { display: flex; align-items: center; gap: 8px; padding: 20px 24px 12px; }
+.b24-task__heading { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--b24-font-size-2xl); font-weight: var(--b24-font-weight-medium); line-height: 1.3; color: var(--b24-text-primary); overflow-wrap: anywhere; }
+.b24-task__prefix { color: var(--b24-text-secondary); font-weight: var(--b24-font-weight-normal); }
+.b24-task__title-input { width: auto; min-width: 0; margin-left: 6px; font-size: var(--b24-font-size-lg); }
+.b24-task__head-tools { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.b24-task__head-tools .b24-task__title-edit { color: var(--b24-text-secondary); }
+.b24-task__scroll { flex: 1 1 auto; min-height: 0; padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.b24-task__scroll > .b24-entity__main { gap: 12px; }
+.b24-task__foot { display: flex; flex-direction: column; gap: 6px; padding: 14px 24px; background: var(--b24-bg-surface); box-shadow: 0 -1px 0 var(--b24-divider); }
+.b24-task__foot[hidden] { display: none; }
+.b24-task__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.b24-task__hint { display: flex; align-items: flex-start; gap: 4px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-task__hint > svg { flex: 0 0 auto; margin-top: 1px; }
+.b24-task__side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--b24-bg-surface); border-left: 1px solid var(--b24-divider); }
+.b24-task__sidehead { display: flex; flex: 0 0 auto; align-items: center; min-height: 64px; padding: 0 20px; border-bottom: 1px solid var(--b24-divider); }
+.b24-task__sidetitle { margin: 0; font-weight: var(--b24-font-weight-semibold); }
+.b24-task__tabcount { margin-left: 6px; font-size: var(--b24-font-size-xs); opacity: 0.75; }
+.b24-task__discussion { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.b24-task__discussion[hidden], .b24-task__history[hidden] { display: none; }
+.b24-task__feed { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; background: color-mix(in srgb, var(--b24-color-primary) 6%, var(--b24-bg-page)); }
+.b24-task__more { color: var(--b24-text-secondary); }
+.b24-task__composer { flex: 0 0 auto; padding: 10px 16px 14px; border-top: 1px solid var(--b24-divider); }
+.b24-task__composer:empty { display: none; }
+.b24-task__history { flex: 1 1 auto; min-height: 0; padding: 16px 20px; overflow-y: auto; background: var(--b24-bg-page); }
+.b24-task__empty { padding: 16px; }
+@media (max-width: 860px) {
+  /* одна колонка: шапка, карточки, обсуждение; кнопки прижаты к низу экрана */
+  .b24-task-panel .b24-sidepanel__body { overflow-y: auto; }
+  .b24-task { display: flex; flex-direction: column; height: auto; min-height: 100%; background: var(--b24-bg-page); }
+  .b24-task__left { display: contents; }
+  .b24-task__header { order: 0; padding: 18px 64px 10px 16px; }
+  .b24-task__scroll { order: 1; flex: 0 0 auto; padding: 4px 16px 16px; overflow: visible; }
+  .b24-task__side { order: 2; flex: 0 0 auto; height: min(600px, 85vh); border-left: 0; border-top: 1px solid var(--b24-divider); }
+  .b24-task__foot { order: 3; position: sticky; bottom: 0; z-index: 2; padding: 12px 16px; }
+}
+
+/* содержимое: описание, сведения, чек-лист, поля, фото */
 .b24-task__req { margin-left: 2px; color: var(--b24-color-danger); font-weight: var(--b24-font-weight-semibold); }
 .b24-task__muted { font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
 .b24-task__desc { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.b24-task__info .b24-props--rows .b24-prop { align-items: center; min-height: 28px; }
+.b24-task__info .b24-props--rows .b24-prop__label { color: var(--b24-text-secondary); }
+@media (max-width: 480px) { .b24-task__info .b24-props--rows .b24-prop { align-items: flex-start; } }
+.b24-task__sep { margin: 12px 0; border: 0; border-top: 1px solid var(--b24-divider); }
+.b24-task__person > .b24-avatar { --_s: 22px; }
+.b24-task__dl { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.b24-task__deadline { display: inline-flex; align-items: center; gap: 6px; }
+.b24-task__deadline > svg { flex: 0 0 auto; }
+.b24-task__deadline.is-overdue { color: var(--b24-color-danger); font-weight: var(--b24-font-weight-medium); }
+.b24-task__overdue { padding: 1px 10px; font-size: var(--b24-font-size-xs); color: var(--b24-color-danger); border: 1px solid currentColor; border-radius: var(--b24-radius-pill); }
+.b24-task__badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .b24-task__checkbody { display: flex; flex-direction: column; gap: 10px; }
 .b24-task__checklist { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .b24-task__item { display: flex; flex-direction: column; gap: 6px; padding: 8px 4px; border-bottom: 1px solid var(--b24-divider); }
@@ -1129,18 +1168,6 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task__money { position: relative; }
 .b24-task__money > .b24-input { padding-right: 28px; }
 .b24-task__suffix { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); color: var(--b24-text-subtle); pointer-events: none; }
-.b24-task__sidetabs { align-self: flex-start; }
-.b24-task__sidetitle { margin: 0; }
-.b24-task__tabcount { margin-left: 6px; font-size: var(--b24-font-size-xs); opacity: 0.75; }
-.b24-task__empty { padding: 16px; }
-.b24-task__discussion { display: flex; flex-direction: column; height: min(560px, calc(100vh - 260px)); min-height: 320px; padding: 0; overflow: hidden; }
-.b24-task__discussion[hidden] { display: none; }
-.b24-task__feed { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.b24-task__composer { flex: 0 0 auto; padding: 8px; border-top: 1px solid var(--b24-divider); }
-.b24-task__composer:empty { display: none; }
-.b24-task__foot { display: contents; }
-.b24-task__hint { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
-.b24-task__hint > svg { flex: 0 0 auto; }
 
 /* ── Форма задачи и редактор шаблона (taskForm, templateEditor) ── */
 .b24-task-form { display: flex; flex-direction: column; gap: 14px; }
@@ -1189,3 +1216,32 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task-form .b24-sortable { gap: 6px; }
 .b24-task-form-modal .b24-modal__footer { flex-wrap: wrap; }
 .b24-task-form-modal .b24-modal__footer > .b24-btn:nth-child(3) { margin-left: auto; color: var(--b24-color-danger); }
+
+/* плашка задачи в виде карточки чата задачи Б24 */
+.b24-task-card { gap: 8px; padding: 10px 12px 10px 14px; }
+.b24-task-card__head { gap: 8px; font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-semibold); color: var(--b24-color-link); }
+.b24-task-card.is-urgent .b24-task-card__head { color: var(--b24-color-link); }
+.b24-task-card__ico { display: grid; flex: 0 0 auto; place-items: center; width: 24px; height: 24px; color: #fff; background: var(--_c); border-radius: 50%; }
+.b24-task-card.is-overdue { --_c: var(--b24-color-danger); }
+.b24-task-card__head > .b24-task-card__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-width: 0; white-space: normal; font-size: var(--b24-font-size-md); color: inherit; }
+.b24-task-card.is-closed .b24-task-card__head > .b24-task-card__title { color: var(--b24-text-secondary); }
+.b24-task-card__urgent { flex: 0 0 auto; margin-left: auto; }
+.b24-task-card__props { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; font-size: var(--b24-font-size-sm); line-height: 1.45; }
+.b24-task-card__label { font-weight: var(--b24-font-weight-semibold); color: var(--b24-text-primary); }
+.b24-task-card__value { color: var(--b24-text-primary); overflow-wrap: anywhere; }
+.b24-task-card__value.is-overdue { color: var(--b24-color-danger); }
+/* чат задачи в списке: круглый значок, просроченная — красный «!» */
+.b24-chat-list__item.is-taskchat .b24-chat-list__taskmark { color: #fff; background: var(--b24-color-primary); }
+.b24-chat-list__item.is-taskchat.is-overdue .b24-chat-list__taskmark { background: var(--b24-color-danger); }
+.b24-chat-list__item.is-taskchat.is-closed .b24-chat-list__taskmark { background: var(--b24-text-disabled); }
+.b24-chat-list__item.is-taskchat { align-items: center; }
+.b24-chat-list__item.is-taskchat .b24-chat-list__taskmark { width: 40px; height: 40px; margin-top: 0; border-radius: 50%; box-shadow: none; }
+.b24-chat-list__taskflag { flex: 0 0 auto; font-size: var(--b24-font-size-xs); white-space: nowrap; }
+.b24-chat-list__taskflag.is-overdue { color: var(--b24-color-danger); }
+/* узкая лента: строки плашки задачи — подпись над значением */
+.b24-task-card { container-type: inline-size; }
+@container (max-width: 300px) {
+  .b24-task-card__props { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .b24-task-card__label { margin-top: 4px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-normal); color: var(--b24-text-secondary); }
+  .b24-task-card__urgent { display: none; }
+}

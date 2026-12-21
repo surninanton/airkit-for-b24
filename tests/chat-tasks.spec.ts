@@ -1,66 +1,78 @@
 import { test, expect } from '@playwright/test';
 import { open, isMobile } from './helpers';
 
-test('задачи в ленте: плашка (срочная / обычная), исполнитель, должность и «Взял», срок, прогресс, onTaskOpen, feed.update', async ({ page }) => {
+test('задачи в ленте: карточка задачи (как в чате задачи Б24) — заголовок, Статус / Постановщик / Исполнитель / Крайний срок, onTaskOpen, feed.update', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
   if (isMobile(page)) await page.locator('.b24-chat-list__item').first().click();
   const urgent = page.locator('.b24-chat-msg[data-id="task-m1"] .b24-task-card');
   await expect(urgent).toHaveClass(/is-urgent/);
   await expect(urgent).toHaveClass(/is-overdue/);
-  await expect(urgent).toContainText('Срочная задача');
-  await expect(urgent).toContainText('Исполнитель: Иван Примеров');
-  await expect(urgent.locator('.b24-task-card__deadline')).toContainText('сегодня');
-  await expect(urgent.locator('.b24-task-card__deadline')).toContainText('просрочена');
-  await expect(urgent.locator('.b24-task-status')).toHaveText('В работе');
+  await expect(urgent.locator('.b24-task-card__title')).toHaveText('Пересчитать кассу перед закрытием смены');
+  const props = urgent.locator('.b24-task-card__props');
+  await expect(props).toContainText('Статус:В работе');
+  await expect(props).toContainText('Постановщик:Мария Образцова');
+  await expect(props).toContainText('Исполнитель:Иван Примеров');
+  await expect(urgent.locator('.b24-task-card__value.is-overdue')).toContainText('просрочена');
   await expect(urgent.locator('.b24-task-progress')).toContainText('2 из 5');
-  // под плашкой — сводка треда
+  // под карточкой — сводка треда
   await expect(page.locator('.b24-chat-msg[data-id="task-m1"] .b24-chat-thread')).toBeVisible();
   const normal = page.locator('.b24-chat-msg[data-id="task-m2"] .b24-task-card');
   await expect(normal).not.toHaveClass(/is-urgent/);
-  await expect(normal).toContainText('Должность: Повар · Взял: Пётр Тестов');
+  await expect(normal.locator('.b24-task-card__props')).toContainText('Должность:Повар · взял Пётр Тестов');
   await urgent.click();
-  expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['open:t1']);
+  expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['open:t1', 'discussion']);
+  await page.keyboard.press('Escape');
   // обновление: взяли и выполнили пункт
   await page.evaluate(() => (window as any).__feed.update('task-m2', { attachments: [{ type: 'task', ...(window as any).__tasks[1], status: 'progress', progress: { done: 4, total: 6 } }] }));
-  await expect(normal.locator('.b24-task-status')).toHaveText('В работе');
+  await expect(normal.locator('.b24-task-card__props')).toContainText('Статус:В работе');
   await expect(page.locator('.b24-chat-msg[data-id="task-m2"] .b24-task-progress')).toContainText('4 из 6');
   expect(errors()).toEqual([]);
 });
 
-test('раздел «Задачи» в списке: группы, свёрнутые «Выполненные», строки, фильтр-чипы, «Новая задача ▾»', async ({ page }) => {
+test('раздел «Задачи» в чатах — чаты задач: заголовок задачи, последнее сообщение, время, счётчик, просроченная красная; клик открывает задачу', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
   const list = page.locator('#chat-list');
   await list.getByRole('tab', { name: /Задачи/ }).click();
+  await expect(list.locator('.b24-chat-list__group')).toHaveCount(0);
+  await expect(list.locator('.b24-task-bar')).toHaveCount(0);
+  const rows = list.locator('.b24-chat-list__item.is-taskchat');
+  await expect(rows).toHaveCount(4);
+  const t1 = list.locator('.b24-chat-list__item[data-id="t1"]');
+  await expect(t1).toHaveClass(/is-overdue/);
+  await expect(t1.locator('.b24-chat-list__name')).toHaveText('Пересчитать кассу перед закрытием смены');
+  await expect(t1.locator('.b24-chat-list__preview')).toHaveText('Иван Примеров: Сейчас доснять');
+  await expect(t1.locator('.b24-counter')).toHaveText('3');
+  await expect(t1.locator('.b24-chat-list__taskflag')).toHaveText('просрочена');
+  await expect(list.locator('.b24-chat-list__item[data-id="t3"] .b24-chat-list__preview')).toHaveText('Вы: Кто сегодня на смене?');
+  await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toHaveClass(/is-closed/);
+  await t1.click();
+  await expect(page.locator('.b24-task-panel')).toBeVisible();
+  expect(errors()).toEqual([]);
+});
+
+test('страница «Задачи» (отдельный пункт меню): шапка с «Новая задача ▾» и ролью, группы, свёрнутые «Выполненные», строки задач', async ({ page }) => {
+  const { errors } = await open(page, '/tasks.html');
+  const header = page.locator('.b24-page-header');
+  await expect(header.locator('.b24-page-header__title')).toHaveText('Мои задачи');
+  const list = page.locator('#task-list');
   const groups = list.locator('.b24-chat-list__group');
   await expect(groups).toHaveText([/Просрочено\s*1/, /Сегодня\s*1/, /Позже\s*1/, /Без срока\s*1/, /Выполненные\s*1/]);
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toBeHidden();
   await groups.last().click();
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toBeVisible();
-  await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toHaveClass(/is-closed/);
   const t1 = list.locator('.b24-chat-list__item[data-id="t1"]');
   await expect(t1).toHaveClass(/is-urgent/);
   await expect(t1.locator('.b24-chat-list__deadline')).toHaveClass(/is-overdue/);
   await expect(t1).toContainText('2/5');
   await expect(t1).toContainText('В работе');
   await expect(list.locator('.b24-chat-list__item[data-id="t2"]')).toContainText('Повар · Взял: Пётр Тестов');
-  await expect(list.locator('.b24-chat-list__item[data-id="t3"] .b24-chat-list__deadline')).toHaveText('завтра');
-  // чипы и создание
-  // узкая колонка: «Смена» и «Все» — в «Ещё ▾»
-  await list.locator('.b24-task-bar__more').click();
-  await page.getByRole('menuitemcheckbox', { name: 'Смена' }).click();
-  await expect(list.locator('.b24-task-bar__more')).toHaveText('Смена');
-  await list.getByRole('button', { name: 'Новая задача' }).click();
+  await header.getByRole('button', { name: 'Новая задача' }).click();
   await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeHidden();
-  await list.getByRole('button', { name: 'Варианты создания' }).click();
-  await page.getByRole('menuitem', { name: 'Новый шаблон…' }).click();
-  await expect(page.getByRole('dialog', { name: 'Новый шаблон задачи' })).toBeVisible();
-  await page.keyboard.press('Escape');
-  expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['filter:shift', 'create', 'template']);
-  // в «Чатах» панели задач нет
-  await list.getByRole('tab', { name: /Чаты/ }).click();
-  await expect(list.locator('.b24-task-bar')).toBeHidden();
+  await header.getByRole('combobox', { name: 'Роль' }).selectOption('shift');
+  await t1.click();
+  await expect(page.locator('.b24-task-panel')).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['create', 'role:shift', 'discussion']);
   expect(errors()).toEqual([]);
 });
 
@@ -84,17 +96,28 @@ test('taskListItems: порядок групп, срочные первыми; f
   expect(r.dl).toEqual(['сегодня 18:00', 'завтра 09:00', '24 декабря 10:00']);
 });
 
-test('слайдер задачи: шапка, чек-лист, поля, фото, «Выполнено» неактивна до обязательного, действия, хронология, обсуждение', async ({ page }) => {
+test('слайдер задачи (раскладка Б24): «Задача: Название», сведения, чек-лист, поля, фото, «Выполнено» неактивна до обязательного, действия, хронология, обсуждение', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
   await page.evaluate(() => (window as any).__openTask('t1'));
   const panel = page.locator('.b24-task-panel');
   await expect(panel).toBeVisible();
   const task = panel.locator('.b24-task');
-  await expect(task.locator('.b24-task__title')).toHaveText('Пересчитать кассу перед закрытием смены');
-  await expect(task.locator('.b24-task__head')).toContainText('Срочно');
-  await expect(task.locator('.b24-task__head')).toContainText('Исполнитель: Иван Примеров');
-  await expect(task.locator('.b24-task__head')).toContainText('Поставил: Мария Образцова');
-  const done = panel.locator('.b24-sidepanel__footer [data-task-action="done"]');
+  await expect(task.locator('.b24-task__heading')).toHaveText('Задача: Пересчитать кассу перед закрытием смены');
+  await expect(task.locator('.b24-task__mark')).toHaveCount(0);
+  const info = task.locator('.b24-task__info');
+  await expect(info).toContainText(/Постановщик.*Мария Образцова/);
+  await expect(info).toContainText(/Исполнитель.*Иван Примеров/);
+  await expect(info.locator('.b24-task__overdue')).toContainText('Просрочена на 2 часа');
+  await expect(info).toContainText('Срочно');
+  await expect(info).toContainText('ID: t1');
+  // обсуждение — первая вкладка и открыта сразу
+  await expect(task.getByRole('tab').first()).toHaveText(/Обсуждение/);
+  await expect(task.getByRole('tab', { name: /Обсуждение/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(task.locator('.b24-task__discussion .b24-chat-msg')).toHaveCount(2);
+  // кнопки: две основные, остальное в «•••»
+  await expect(task.locator('.b24-task__buttons > .b24-btn')).toHaveCount(3);
+  await expect(task.locator('.b24-task__more')).toBeVisible();
+  const done = task.locator('.b24-task__foot [data-task-action="done"]');
   await expect(done).toBeDisabled();
   await expect(panel.locator('.b24-task__hint')).toContainText('обязательные пункты: 2');
   // чек-лист
@@ -121,22 +144,22 @@ test('слайдер задачи: шапка, чек-лист, поля, фот
   await task.locator('.b24-task__title-edit').click();
   await task.locator('.b24-task__title-input').fill('Пересчитать кассу');
   await task.locator('.b24-task__title-input').press('Enter');
-  await expect(task.locator('.b24-task__title')).toHaveText('Пересчитать кассу');
+  await expect(task.locator('.b24-task__heading')).toHaveText('Задача: Пересчитать кассу');
   // хронология
+  await task.getByRole('tab', { name: 'Хронология' }).click();
   await expect(task.locator('.b24-task__history .b24-timeline__item')).toHaveCount(3);
   await expect(task.locator('.b24-task__history .b24-timeline__item').first()).toContainText('Вернул в работу');
   // действие с Promise: кнопка занята, затем статус обновлён
   await done.click();
-  await expect(task.locator('.b24-task-status')).toHaveText('На проверке');
+  await expect(info.locator('.b24-task-status')).toHaveText('На проверке');
   await expect(task.locator('.b24-task__history .b24-timeline__item').first()).toContainText('Отправил на проверку');
   // обсуждение
   await task.getByRole('tab', { name: /Обсуждение/ }).click();
-  await expect(task.locator('.b24-task__discussion .b24-chat-msg')).toHaveCount(2);
   await task.locator('.b24-task__discussion textarea').fill('Готово');
   await task.locator('.b24-task__discussion textarea').press('Enter');
   await expect(task.locator('.b24-task__discussion .b24-chat-msg')).toHaveCount(3);
   const calls = await page.evaluate(() => (window as any).__task_calls);
-  expect(calls).toEqual(['item:c4:true', 'item:c3:true', 'photo:c3', 'field:cash:12500.5', 'result', 'title:Пересчитать кассу', 'action:done', 'discussion']);
+  expect(calls).toEqual(['discussion', 'item:c4:true', 'item:c3:true', 'photo:c3', 'field:cash:12500.5', 'result', 'title:Пересчитать кассу', 'action:done']);
   expect(errors()).toEqual([]);
 });
 
@@ -145,7 +168,7 @@ test('раздел списка: свой emptyText; setEmptyText', async ({ pag
   const list = page.locator('#chat-list');
   await page.evaluate(() => { (window as any).__tasks.length = 0; });
   await list.getByRole('tab', { name: /Задачи/ }).click();
-  await expect(list.locator('.b24-chat-list__empty')).toHaveText('Задач нет');
+  await expect(list.locator('.b24-chat-list__empty')).toHaveText('Обсуждений задач нет');
   await page.evaluate(() => (window as any).__list.setEmptyText('Ничего не найдено'));
   await expect(list.locator('.b24-chat-list__empty')).toHaveText('Ничего не найдено');
 });

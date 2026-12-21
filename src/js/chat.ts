@@ -148,7 +148,7 @@ export interface ChatListItem {
   kind?: 'chat' | 'channel';
   /** строка треда (раздел «Треды»): name — чат-родитель, аватар — его аватар (нет — значок треда) */
   thread?: ChatListThread;
-  /** строка задачи (раздел «Задачи»): цветная метка (срочная / обычная), заголовок, исполнитель или «Должность · Взял: Имя», справа срок (просрочено — красным), прогресс «3/6», статус. Строки и группы — taskListItems(tasks) */
+  /** задача: с preview / time — строка чата задачи (раздел «Задачи» в чатах: заголовок задачи, последнее сообщение, время, счётчик, «просрочена»); без них — строка списка задач: цветная метка (срочная / обычная), заголовок, исполнитель или «Должность · Взял: Имя», справа срок (просрочено — красным), прогресс «3/6», статус. Строки и группы — taskListItems(tasks) */
   task?: Omit<ChatTask, 'id'> & { id?: string };
 }
 /** Тред в списке: исходное сообщение жирным, где он, последний ответ, участники, @ и счётчик */
@@ -314,7 +314,10 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   };
   const fill = (row: HTMLElement, it: ChatListItem) => {
     if (it.thread) { fillThread(row, it, it.thread); return; }
-    if (it.task) { fillTaskRow(row, it.task, { active: it.id === active, unread: it.unread }); row.hidden = !!it.group && collapsed.has(it.group); return; }
+    if (it.task) {
+      const asChat = it.preview != null || it.time != null || !!it.typing || !!it.draft;
+      fillTaskRow(row, it.task, { active: it.id === active, unread: it.unread, chat: asChat ? { time: it.time != null ? formatChatListTime(it.time) : undefined, preview: it.preview, previewOut: it.previewOut, typing: it.typing, draft: it.draft, muted: it.muted } : null });
+      row.hidden = !!it.group && collapsed.has(it.group); return; }
     row.hidden = !!it.group && collapsed.has(it.group) && !!options.groups?.collapsible;
     row.className = `b24-chat-list__item${it.kind === 'channel' ? ' is-channel' : ''}${it.saved ? ' is-saved' : ''}${it.id === active ? ' is-active' : ''}${it.unread ? ' is-unread' : ''}${it.muted ? ' is-muted' : ''}${it.highlight && it.preview ? ' is-found' : ''}${it.pinned ? ' is-pinned' : ''}`;
     row.setAttribute('aria-selected', String(it.id === active));

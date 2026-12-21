@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Задачи — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1200px">
+    <div id="header"></div>
+    <section class="b24-card" style="padding:0;overflow:hidden">
+      <div id="task-list"></div>
+    </section>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  import { installTaskDemo } from './tasks-demo.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  installTaskDemo(B24UI);
+
+  /* Раздел «Задачи» — отдельный пункт левого меню: список задач, «Новая задача ▾», роли.
+     Обсуждения задач живут в чатах (раздел «Задачи» в списке чатов, chat.html?tasks). */
+  let role = 'my';
+  const roleSelect = document.createElement('select');
+  roleSelect.className = 'b24-select b24-select--glass';
+  roleSelect.setAttribute('aria-label', 'Роль');
+  roleSelect.style.width = 'auto';
+  for (const [v, l] of [['my', 'Мои'], ['positions', 'Должности'], ['created', 'Я поставил'], ['shift', 'Смена'], ['all', 'Все']]) roleSelect.append(new Option(l, v));
+  roleSelect.addEventListener('change', () => { role = roleSelect.value; window.__task_calls.push(`role:${role}`); });
+
+  const overdue = () => window.__tasks.filter((x) => B24UI.taskOverdue(x)).length;
+  const header = B24UI.createPageHeader(document.getElementById('header'), {
+    menu: [{ label: 'Задачи', href: '#', active: true }, { label: 'Шаблоны', href: '#' }],
+    title: 'Мои задачи',
+    create: {
+      label: 'Новая задача',
+      onClick: () => { window.__task_calls.push('create'); window.__newTask(); },
+      menu: [{ label: 'Из шаблона…', onClick: () => { window.__task_calls.push('create'); window.__newTask(); } }, { label: 'Новый шаблон…', onClick: () => { window.__task_calls.push('template'); window.__newTemplate(); } }],
+    },
+    selectors: [roleSelect],
+    counters: [{ label: 'Просрочены', value: 'overdue', count: overdue(), tone: 'danger' }],
+  });
+
+  const list = B24UI.createChatList(document.getElementById('task-list'), {
+    items: B24UI.taskListItems(window.__tasks),
+    label: 'Задачи',
+    emptyText: 'Задач нет',
+    onSelect: (id) => window.__openTask(id),
+  });
+  window.__list = list;
+  window.__header = header;
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>
