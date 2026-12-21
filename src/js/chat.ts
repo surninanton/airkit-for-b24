@@ -1536,11 +1536,11 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     if (loading || !hasMore || !options.onLoadMore) return;
     loading = true;
     more.disabled = true;
-    more.classList.add('b24-btn--loading');
+    more.classList.add('is-loading');
     try { await options.onLoadMore(); } finally {
       loading = false;
       more.disabled = false;
-      more.classList.remove('b24-btn--loading');
+      more.classList.remove('is-loading');
     }
   };
   more.addEventListener('click', () => void loadMore());
@@ -1548,11 +1548,11 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     if (loadingNewer || !hasNewer || !options.onLoadNewer) return;
     loadingNewer = true;
     newer.disabled = true;
-    newer.classList.add('b24-btn--loading');
+    newer.classList.add('is-loading');
     try { await options.onLoadNewer(); } finally {
       loadingNewer = false;
       newer.disabled = false;
-      newer.classList.remove('b24-btn--loading');
+      newer.classList.remove('is-loading');
     }
   };
   newer.addEventListener('click', () => void loadNewer());

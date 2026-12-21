@@ -82,7 +82,7 @@ test.describe('настройки', () => {
 
     await page.fill('#st-name', 'Новое имя');
     await bar.locator('button[type="submit"]').click();
-    await expect(bar.locator('button[type="submit"]')).toHaveClass(/b24-btn--loading/);
+    await expect(bar.locator('button[type="submit"]')).toHaveClass(/is-loading/);
     await expect(bar).toBeHidden();
     await expect(page.locator('#st-name')).toHaveValue('Новое имя');
   });
@@ -111,7 +111,7 @@ test.describe('мастер', () => {
     await page.fill('#wz-url', 'https://fail.example.com');
     await page.fill('#wz-key', 'key');
     await next.click();
-    await expect(next).toHaveClass(/b24-btn--loading/);
+    await expect(next).toHaveClass(/is-loading/);
     await expect(marks.nth(0)).toHaveClass(/is-error/);
     await expect(page.locator('.b24-wizard__counter')).toHaveText('Шаг 1 из 3');
 

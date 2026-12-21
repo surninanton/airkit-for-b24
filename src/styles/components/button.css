@@ -1,6 +1,6 @@
 /* ── Button ──────────────────────────────────────────────
  * .b24-btn [--primary|--success|--danger|--secondary|--tinted|--plain|--link|--copilot|--glass]
- *          [--xs|--sm|--lg] [--wide] [--round] [--icon] [--loading]
+ *          [--xs|--sm|--lg] [--wide] [--round] [--icon]; состояние загрузки — .is-loading (b24-btn--loading — алиас)
  */
 .b24-btn {
   --_h: var(--b24-size-md);
@@ -127,12 +127,12 @@
   cursor: default;
   pointer-events: none;
 }
-.b24-btn--loading {
+.b24-btn.is-loading, .b24-btn--loading {
   color: transparent !important;
   pointer-events: none;
 }
-.b24-btn--loading > * { visibility: hidden; }
-.b24-btn--loading::after {
+.b24-btn.is-loading > *, .b24-btn--loading > * { visibility: hidden; }
+.b24-btn.is-loading::after, .b24-btn--loading::after {
   content: "";
   position: absolute;
   inset: 0;

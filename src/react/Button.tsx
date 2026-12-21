@@ -28,7 +28,7 @@ export const buttonClass = ({ variant = 'default', size = 'md', loading, wide, r
     'b24-btn',
     variant !== 'default' && `b24-btn--${variant}`,
     size !== 'md' && `b24-btn--${size}`,
-    loading && 'b24-btn--loading',
+    loading && 'is-loading',
     wide && 'b24-btn--wide',
     round && 'b24-btn--round',
     iconOnly && 'b24-btn--icon',

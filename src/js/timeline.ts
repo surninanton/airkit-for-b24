@@ -40,7 +40,7 @@ export function initComposer(root: HTMLElement, onSubmit?: (text: string, tab: s
     const text = input.value.trim();
     if (!text) return;
     const ev = new CustomEvent('b24:composer-submit', { detail: { text, tab }, bubbles: true, cancelable: true });
-    submitBtn?.classList.add('b24-btn--loading');
+    submitBtn?.classList.add('is-loading');
     try {
       await onSubmit?.(text, tab);
       if (root.dispatchEvent(ev)) { input.value = ''; input.dispatchEvent(new Event('input')); sync(); root.classList.remove('is-expanded'); }
@@ -48,7 +48,7 @@ export function initComposer(root: HTMLElement, onSubmit?: (text: string, tab: s
       // текст остаётся в поле; приложение показывает ошибку по событию
       root.dispatchEvent(new CustomEvent('b24:composer-error', { detail: { text, tab, error: err }, bubbles: true }));
     } finally {
-      submitBtn?.classList.remove('b24-btn--loading');
+      submitBtn?.classList.remove('is-loading');
     }
   };
 

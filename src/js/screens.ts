@@ -73,7 +73,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
       if (settled) return;
       settled = true;
       saving = false;
-      btn?.classList.remove('b24-btn--loading');
+      btn?.classList.remove('is-loading');
       if (ok) saved = snapshot(form);
       sync();
     };
@@ -84,7 +84,7 @@ export function initSettings(root: HTMLElement): SettingsHandle {
     root.dispatchEvent(ev);
     if (ev.defaultPrevented) {
       e.preventDefault();
-      if (!settled) { saving = true; btn?.classList.add('b24-btn--loading'); }
+      if (!settled) { saving = true; btn?.classList.add('is-loading'); }
     } else saved = snapshot(form); // обычная отправка: уход со страницы не должен спрашивать подтверждение
   };
   const warn = root.dataset.warnUnsaved !== 'false';
@@ -174,10 +174,10 @@ export function initWizard(root: HTMLElement): WizardHandle {
     root.dispatchEvent(ev);
     if (!waits.length) return { ok: true, prevented: ev.defaultPrevented };
     busy = true;
-    btn?.classList.add('b24-btn--loading');
+    btn?.classList.add('is-loading');
     try { await Promise.all(waits); return { ok: true, prevented: ev.defaultPrevented }; } catch { marks[index]?.classList.add('is-error'); return { ok: false, prevented: true }; } finally {
       busy = false;
-      btn?.classList.remove('b24-btn--loading');
+      btn?.classList.remove('is-loading');
     }
   };
 

@@ -302,7 +302,7 @@ export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions
     const btns = actions.map((a) => {
       const d = ACTIONS[a];
       if (!d) return null;
-      const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${d.cls}${pending.has(a) ? ' b24-btn--loading' : ''}`, 'data-task-action': a, disabled: pending.has(a) }, t(d.label)) as HTMLButtonElement;
+      const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${d.cls}${pending.has(a) ? ' is-loading' : ''}`, 'data-task-action': a, disabled: pending.has(a) }, t(d.label)) as HTMLButtonElement;
       b.addEventListener('click', async () => {
         const r = options.onAction?.(a, task);
         if (r && typeof (r as Promise<unknown>).then === 'function') { pending.add(a); render(); try { await r; } finally { pending.delete(a); render(); } }
@@ -555,7 +555,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       const d = ACTIONS[a];
       if (!d) return null;
       const gated = (a === 'done' || a === 'review') && bl.length > 0;
-      const b = h('button', { type: 'button', class: `b24-btn ${d.cls}${pending.has(a) ? ' b24-btn--loading' : ''}`, 'data-task-action': a, disabled: gated || pending.has(a), ...(gated ? { title: hint, 'aria-describedby': `b24-task-hint-${task.id}` } : {}), ...(a === 'done' || a === 'take' || a === 'accept' ? { 'data-b24-keep': '' } : {}) },
+      const b = h('button', { type: 'button', class: `b24-btn ${d.cls}${pending.has(a) ? ' is-loading' : ''}`, 'data-task-action': a, disabled: gated || pending.has(a), ...(gated ? { title: hint, 'aria-describedby': `b24-task-hint-${task.id}` } : {}), ...(a === 'done' || a === 'take' || a === 'accept' ? { 'data-b24-keep': '' } : {}) },
         ...(d.icon ? [html(icon(d.icon, { size: 16 }))] : []), t(d.label)) as HTMLButtonElement;
       b.addEventListener('click', async () => {
         if (b.disabled || !options.onAction) return;

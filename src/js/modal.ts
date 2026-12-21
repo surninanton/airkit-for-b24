@@ -102,14 +102,14 @@ export function modal(options: ModalOptions): ModalHandle {
         if (b.onClick) {
           // пока промис не завершён: у нажатой кнопки — загрузка, остальные кнопки окна заблокированы
           const all = [...footer.querySelectorAll<HTMLButtonElement>('button')];
-          btn.classList.add('b24-btn--loading');
+          btn.classList.add('is-loading');
           all.forEach((x) => { x.disabled = true; });
           dialog.setAttribute('aria-busy', 'true');
           try {
             const r = await b.onClick(handle);
             if (r === false) return;
           } finally {
-            btn.classList.remove('b24-btn--loading');
+            btn.classList.remove('is-loading');
             all.forEach((x) => { x.disabled = false; });
             dialog.removeAttribute('aria-busy');
           }

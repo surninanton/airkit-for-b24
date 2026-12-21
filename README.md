@@ -560,7 +560,7 @@ const mapper = B24UI.createFieldMapper(el, {
 | `avatarHtml(name, src, size, { status: 'online' \| 'away', title })`, `.b24-avatar > .b24-avatar__status` (`.is-away`) | аватар с точкой «в сети» в углу; React — `<Avatar status="online" />` |
 | `.b24-badge > .b24-spinner`, `.b24-dot--pulse` | бейдж со спиннером и пульсирующая точка «идёт» |
 | `toast(…)` | одинаковые тосты склеиваются со счётчиком «×3», видимых не больше четырёх |
-| `[data-b24-rating]`, `createRating(host, { name, value, max, readonly })` | оценка звёздами: скрытое поле `data-name`, `data-value`, `data-max` (5), `data-readonly` — только показ, `data-disabled`, `data-size="sm\|lg"`; наведение, клик (повторный — сброс, `data-clearable="false"` — без сброса), стрелки, Home/End, цифры. Событие `b24:rating-change { value }`, `getRating(el).setValue(n)` |
+| `[data-b24-rating]`, `createRating(host, { name, value, max, readonly })` | оценка звёздами: скрытое поле `data-name`, `data-value`, `data-max` (5), `data-readonly` — только показ, `data-disabled`, `data-size="sm\|lg"`; наведение, клик (повторный — сброс, `data-clearable="false"` — без сброса), стрелки, Home/End, цифры. Событие `b24:rating-change { value }` — только от действий пользователя; `getRating(el).setValue(n)` тихий, `setValue(n, { emit: true })` — с событием |
 
 React: `Accordion`, `AccordionItem`, `RadioCards`, `CheckGroup`, `Segmented`, `Range`, `RangePair`, `ColorPicker`, `SecretInput`, `Tree`, `Rating` (`<Rating value onChange readOnly max name />`).
 
@@ -975,7 +975,7 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 - **Состояние — `is-*`:** `is-active` (текущий пункт: вкладка, раздел, диалог), `is-selected` (выбран в списке/календаре), `is-on` (переключатель-чип включён, рядом с ним всегда `aria-pressed`/`aria-checked`), `is-open`, `is-loading`, `is-error`, `is-done`, `is-disabled` (там, где нет атрибута `disabled`). Где есть семантический атрибут (`aria-selected`, `aria-current`, `:disabled`, `[hidden]`), стили опираются на него, класс — дубль для разметки без JS.
 - **Вид и размер — БЭМ-модификатор `--*`:** `--xs/--sm/--lg/--xl`, `--glass` (на подложке Air), `--light` (на светлом), `--primary/--success/--warning/--danger`. Размерная шкала: `.b24-btn` xs/sm/lg, `.b24-input`/`.b24-select`/`.b24-textarea` sm/lg, `.b24-switch--sm`, `.b24-tabs--sm` (и с `--pills`), `.b24-segmented--sm`, `.b24-counter--sm/--lg`, `.b24-badge--sm/--lg`, `.b24-avatar` xs/sm/lg/xl. Стекло: `.b24-input/.b24-select/.b24-textarea/.b24-combobox/.b24-segmented/.b24-tabs/.b24-filter --glass`.
 - **Модификаторы для приложения** (кит их не ставит, но поддерживает): `.b24-blockeditor--readonly` — редактор блоков только для чтения; `.b24-card--bordered/--flat`; `.b24-input--lg/.b24-select--lg`.
-- **Исключение:** `.b24-btn--loading` — состояние загрузки кнопки исторически задано модификатором; `b24-btn--loading` остаётся рабочим.
+- **Кнопка в загрузке:** `.b24-btn.is-loading` (кит ставит его сам: сохранение в окнах, действия слайдера задачи, «Показать ещё»); `b24-btn--loading` — алиас, остаётся рабочим. Стили скоупные (`.b24-btn.is-loading`), голого `.is-loading` в ките нет — свои контейнеры можно помечать так же.
 - **Handle:** `create*`/`init*`/`enable*` возвращают объект с `destroy()`; функции-отписки (`enableKanbanDnd`, `enableColumnReorder`, `initRepeater`, `initTopnavMore`…) можно и вызвать, и `.destroy()`.
 
 ## Токены и кастомизация

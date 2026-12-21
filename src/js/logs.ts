@@ -172,7 +172,7 @@ export function createLogViewer<C = unknown>(host: HTMLElement, options: LogView
     abort = new AbortController();
     const signal = abort.signal;
     if (reset) { cursor = null; count = 0; list.replaceChildren(h('div', { class: 'b24-logs__empty' }, h('span', { class: 'b24-spinner b24-spinner--sm' }), tr('Загрузка…'))); more.hidden = true; }
-    more.classList.add('b24-btn--loading');
+    more.classList.add('is-loading');
     try {
       const page = await o.load({ cursor, levels: [...active], signal });
       if (signal.aborted) return;
@@ -185,7 +185,7 @@ export function createLogViewer<C = unknown>(host: HTMLElement, options: LogView
       if (signal.aborted) return;
       list.append(h('div', { class: 'b24-logs__empty is-error' }, tr('Не удалось загрузить: {error}', { error: String((err as Error)?.message ?? err) })));
     } finally {
-      if (!signal.aborted) { more.classList.remove('b24-btn--loading'); sync(); }
+      if (!signal.aborted) { more.classList.remove('is-loading'); sync(); }
     }
   };
   const reload = () => void fetchPage(true);

@@ -236,7 +236,7 @@ export function createEntityEditor(container: HTMLElement, options: EntityEditor
     sectionsEl.textContent = '';
     for (const s of sections) sectionsEl.append(renderSection(s));
     bar.hidden = !editing.size;
-    saveBtn.classList.toggle('b24-btn--loading', saving);
+    saveBtn.classList.toggle('is-loading', saving);
   };
 
   const collect = (): EditorValues => {

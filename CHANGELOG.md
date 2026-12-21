@@ -2,6 +2,14 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.115.0
+
+Ревью кита, волна 3 (завершение): структура и два соглашения. `dist`, классы и экспорты из `airkit-for-b24` прежние.
+
+- **Файлы разрезаны** чистыми переносами: `chat.css` → `chat.css` (ядро) + `chat-templates.css`, `chat-aside.css`, `chat-thread.css`, `chat-channels.css`, `tasks.css`, `notify.css`; `controls.ts` → `tree.ts`, `popover.ts` (с туром), `crm-url.ts`, `server-errors.ts`; `kanban.ts` → `stage-picker.ts`; `scheduler.ts` → `scheduler-types.ts`; `chat.ts` → `chat-layout.ts` (`createChatRail`, `initChatLayout`). Старые модули реэкспортируют то, что из них уехало; при прямом импорте из `src/js/chat` рейла и каркаса — берите из `src/js/chat-layout`.
+- **Кнопка в загрузке — `is-loading`.** Кит ставит `.b24-btn.is-loading` вместо `b24-btn--loading` (окна, слайдер задачи, уведомления, грид, журнал, таймлайн, редактор); `b24-btn--loading` остаётся алиасом в CSS. Стили скоупные, голого `.is-loading` нет.
+- ⚠ **`createRating().setValue(v)` тихий**, как у остальных компонентов (`timepicker`, `multi-value`, `filter`…): `onChange` и `b24:rating-change` — только от действий пользователя или `setValue(v, { emit: true })`. Прежний второй аргумент `silent: boolean` убран.
+
 ## 0.114.0
 
 Лента и окно закрепа (заказ pizzairoll).

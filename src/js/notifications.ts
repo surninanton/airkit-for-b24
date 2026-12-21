@@ -145,7 +145,7 @@ export function createNotifications(host: HTMLElement, options: NotificationsOpt
     const foot = h('div', { class: 'b24-notify__foot' });
     if (pending(n)) {
       const acts = h('div', { class: 'b24-notify__actions' }, ...n.actions!.map((a) => {
-        const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${a.primary ? 'b24-btn--primary' : 'b24-btn--secondary'}${busy.has(n.id) ? ' b24-btn--loading' : ''}`, 'data-action': a.id, disabled: busy.has(n.id) }, a.label) as HTMLButtonElement;
+        const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${a.primary ? 'b24-btn--primary' : 'b24-btn--secondary'}${busy.has(n.id) ? ' is-loading' : ''}`, 'data-action': a.id, disabled: busy.has(n.id) }, a.label) as HTMLButtonElement;
         b.addEventListener('click', async (e) => {
           e.stopPropagation();
           const r = options.onAction?.(n.id, a.id, n);

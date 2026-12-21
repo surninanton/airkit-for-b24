@@ -123,7 +123,7 @@ export function SaveBar({ open, saving, onSave, onCancel, text = t('Есть н�
     <div className="b24-savebar" role="region" aria-label={t('Несохранённые изменения')}>
       <span className="b24-savebar__text">{text}</span>
       {onCancel && <button className="b24-btn b24-btn--secondary" type="button" onClick={onCancel} disabled={saving}>{cancelText}</button>}
-      <button className={cx('b24-btn b24-btn--success', saving && 'b24-btn--loading')} type={onSave ? 'button' : 'submit'} onClick={onSave}>{saveText}</button>
+      <button className={cx('b24-btn b24-btn--success', saving && 'is-loading')} type={onSave ? 'button' : 'submit'} onClick={onSave}>{saveText}</button>
     </div>
   );
 }

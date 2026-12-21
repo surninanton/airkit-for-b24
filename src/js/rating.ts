@@ -26,7 +26,8 @@ export interface RatingOptions {
 export interface RatingHandle {
   element: HTMLElement;
   getValue(): number;
-  setValue(value: number, silent?: boolean): void;
+  /** программно: тихо, как у остальных компонентов; { emit: true } — с onChange и событием b24:rating-change */
+  setValue(value: number, options?: { emit?: boolean }): void;
   setReadonly(readonly: boolean): void;
   destroy(): void;
 }
@@ -125,7 +126,7 @@ export function createRating(host: HTMLElement, options: RatingOptions = {}): Ra
   const handle: RatingHandle = {
     element: root,
     getValue: () => value,
-    setValue: (v, silent = false) => set(v, silent),
+    setValue: (v, o) => set(v, !o?.emit),
     setReadonly(next) { readonly = next; paint(value); sync(); },
     destroy() { form?.removeEventListener('reset', onReset); root.remove(); registry.delete(host); registry.delete(root); },
   };

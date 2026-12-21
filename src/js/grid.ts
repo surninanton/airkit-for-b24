@@ -514,8 +514,8 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       else if (options.onCountRequest) {
         const link = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, t('Показать количество')) as HTMLButtonElement;
         link.addEventListener('click', async () => {
-          link.classList.add('b24-btn--loading');
-          try { total = await options.onCountRequest!(); } catch { link.classList.remove('b24-btn--loading'); return; }
+          link.classList.add('is-loading');
+          try { total = await options.onCountRequest!(); } catch { link.classList.remove('is-loading'); return; }
           updatePanel();
         });
         totalEl.append(t('Всего:') + ' ', link);
@@ -582,13 +582,13 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       });
     };
     more.addEventListener('click', async () => {
-      more.classList.add('b24-btn--loading');
+      more.classList.add('is-loading');
       try {
         const res = await loadMore();
         const payload = typeof res === 'object' && !Array.isArray(res) && 'rows' in res ? res : { rows: res as string | HTMLTableRowElement[] };
         await putRows(payload.rows, false, 'hasMore' in payload ? { hasMore: payload.hasMore } : {});
       } finally {
-        more.classList.remove('b24-btn--loading');
+        more.classList.remove('is-loading');
         updatePanel();
       }
     });

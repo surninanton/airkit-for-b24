@@ -665,8 +665,8 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     const r = options.onSubmit?.(data);
     let res: void | boolean | string = r as void | boolean | string;
     if (r && typeof (r as Promise<unknown>).then === 'function') {
-      btn.classList.add('b24-btn--loading'); btn.disabled = true;
-      try { res = await (r as Promise<void | boolean | string>); } catch { res = t('Не удалось сохранить'); } finally { btn.classList.remove('b24-btn--loading'); btn.disabled = false; }
+      btn.classList.add('is-loading'); btn.disabled = true;
+      try { res = await (r as Promise<void | boolean | string>); } catch { res = t('Не удалось сохранить'); } finally { btn.classList.remove('is-loading'); btn.disabled = false; }
     }
     if (typeof res === 'string') { fail(res); return null; }
     if (res === false) return null;

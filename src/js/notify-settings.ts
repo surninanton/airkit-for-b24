@@ -201,13 +201,13 @@ export function openNotifySettings(options: NotifySettingsOptions & { title?: st
     const cancel = h('button', { type: 'button', class: 'b24-btn b24-btn--link', 'data-nset': 'cancel' }, t('Отмена'));
     save.addEventListener('click', async () => {
       save.disabled = true;
-      save.classList.add('b24-btn--loading');
+      save.classList.add('is-loading');
       try {
         const r = await options.onSave!(handle.getState());
         if (r !== false) void panel.close();
       } catch (err) {
         toast(err instanceof Error && err.message ? err.message : t('Не удалось сохранить'), { type: 'danger' });
-      } finally { save.disabled = false; save.classList.remove('b24-btn--loading'); }
+      } finally { save.disabled = false; save.classList.remove('is-loading'); }
     });
     cancel.addEventListener('click', () => void panel.close());
     footer.append(save, cancel);

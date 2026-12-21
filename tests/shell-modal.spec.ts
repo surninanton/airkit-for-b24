@@ -48,10 +48,10 @@ test('модалка: асинхронный onClick — загрузка у к�
     const [save, cancel] = [...m.element.querySelectorAll<HTMLButtonElement>('.b24-modal__footer button')];
     save.click();
     await new Promise((r) => setTimeout(r, 0));
-    const during = { loading: save.classList.contains('b24-btn--loading'), saveDisabled: save.disabled, cancelDisabled: cancel.disabled, busy: m.element.closest('[aria-busy="true"]') !== null || m.element.querySelector('[aria-busy="true"]') !== null };
+    const during = { loading: save.classList.contains('is-loading'), saveDisabled: save.disabled, cancelDisabled: cancel.disabled, busy: m.element.closest('[aria-busy="true"]') !== null || m.element.querySelector('[aria-busy="true"]') !== null };
     release();
     await new Promise((r) => setTimeout(r, 0));
-    const after = { loading: save.classList.contains('b24-btn--loading'), cancelDisabled: cancel.disabled, open: document.body.contains(m.element) };
+    const after = { loading: save.classList.contains('is-loading'), cancelDisabled: cancel.disabled, open: document.body.contains(m.element) };
     await m.close();
     return { during, after };
   });
