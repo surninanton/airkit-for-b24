@@ -19,7 +19,8 @@ export interface TaskPersonOption { id: string; name: string; avatar?: string; c
 export type TaskAssignee =
   | { type: 'user'; id: string; name: string; avatar?: string; fromShift?: boolean }
   | { type: 'position'; id: string; name: string }
-  | { type: 'shift'; id?: null; name?: string };
+  /** «Любой на смене»; с shiftPositions — смена должности: id и name должности */
+  | { type: 'shift'; id?: string | null; name?: string };
 export interface TaskFormItem { id?: string; text: string; required?: boolean; needPhoto?: boolean }
 export interface TaskFormData {
   title: string;
@@ -44,6 +45,8 @@ interface CommonFormOptions {
   positions?: Array<{ id: string; name: string }>;
   /** кто сейчас на смене (вкладка «Кто на смене»; без него вкладки нет): массив или загрузка */
   shift?: TaskPersonOption[] | (() => Promise<TaskPersonOption[]>);
+  /** должности для «Любой на смене»: во вкладке «Кто на смене» по пункту на должность («Любой на смене · Оператор») → { type: 'shift', id, name } */
+  shiftPositions?: Array<{ id: string; name: string }>;
   /** поле «Оплата, ₽» */
   showPay?: boolean;
   /** исполнитель обязателен (по умолчанию да) */
@@ -81,8 +84,9 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
   type Tab = 'user' | 'position' | 'shift';
   const tabs: Array<[Tab, string]> = [['user', t('Человек')]];
   if (o.positions?.length) tabs.push(['position', t('Должность')]);
-  if (o.shift) tabs.push(['shift', t('Кто на смене')]);
-  let tab: Tab = value?.type === 'position' && o.positions?.length ? 'position' : (value?.type === 'shift' || (value?.type === 'user' && value.fromShift)) && o.shift ? 'shift' : 'user';
+  const hasShift = !!o.shift || !!o.shiftPositions?.length;
+  if (hasShift) tabs.push(['shift', t('Кто на смене')]);
+  let tab: Tab = value?.type === 'position' && o.positions?.length ? 'position' : (value?.type === 'shift' || (value?.type === 'user' && value.fromShift)) && hasShift ? 'shift' : 'user';
   let cur: TaskAssignee | null = value ?? null;
   const bar = h('div', { class: 'b24-tabs b24-tabs--pills b24-task-form__tabs', role: 'tablist', 'aria-label': t('Кому') });
   const box = h('div', { class: 'b24-task-form__assignee' });
@@ -91,7 +95,7 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
   const known = new Map<string, TaskPersonOption>();
   if (value?.type === 'user') known.set(value.id, { id: value.id, name: value.name, avatar: value.avatar });
   const toItem = (p: TaskPersonOption): ComboItem => ({ value: p.id, label: p.name, avatar: p.avatar, subtitle: p.caption });
-  let shiftList: TaskPersonOption[] | null = Array.isArray(o.shift) ? o.shift : null;
+  let shiftList: TaskPersonOption[] | null = Array.isArray(o.shift) ? o.shift : o.shift ? null : [];
   const renderBox = () => {
     combo?.destroy(); combo = null;
     box.replaceChildren();
@@ -114,14 +118,21 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
     } else {
       const list = h('div', { class: 'b24-task-form__shift', role: 'radiogroup', 'aria-label': t('Кто на смене') });
       box.append(list);
+      const anyOpts: Array<{ id: string; name: string } | null> = o.shiftPositions?.length ? o.shiftPositions : [null];
       const paint = (people: TaskPersonOption[]) => {
-        const opts: Array<TaskPersonOption | null> = [null, ...people];
-        list.replaceChildren(...opts.map((p) => {
-          const on = p ? cur?.type === 'user' && cur.id === p.id : cur?.type === 'shift';
-          const b = h('button', { type: 'button', role: 'radio', class: `b24-task-form__chip${on ? ' is-active' : ''}`, 'aria-checked': String(!!on), 'data-person': p?.id ?? '' }, p ? p.name : t('Любой на смене'), ...(p?.caption ? [h('span', { class: 'b24-task-form__chipsub' }, p.caption)] : []));
-          b.addEventListener('click', () => { cur = p ? { type: 'user', id: p.id, name: p.name, avatar: p.avatar, fromShift: true } : { type: 'shift' }; paint(people); });
+        const anyBtns = anyOpts.map((pos) => {
+          const on = cur?.type === 'shift' && (cur.id ?? null) === (pos?.id ?? null);
+          const b = h('button', { type: 'button', role: 'radio', class: `b24-task-form__chip is-any${on ? ' is-active' : ''}`, 'aria-checked': String(on), 'data-person': '', 'data-shift-position': pos?.id ?? '' }, pos ? `${t('Любой на смене')} · ${pos.name}` : t('Любой на смене'));
+          b.addEventListener('click', () => { cur = pos ? { type: 'shift', id: pos.id, name: pos.name } : { type: 'shift' }; paint(people); });
           return b;
-        }));
+        });
+        const peopleBtns = people.map((p) => {
+          const on = cur?.type === 'user' && cur.id === p.id;
+          const b = h('button', { type: 'button', role: 'radio', class: `b24-task-form__chip${on ? ' is-active' : ''}`, 'aria-checked': String(on), 'data-person': p.id }, p.name, ...(p.caption ? [h('span', { class: 'b24-task-form__chipsub' }, p.caption)] : []));
+          b.addEventListener('click', () => { cur = { type: 'user', id: p.id, name: p.name, avatar: p.avatar, fromShift: true }; paint(people); });
+          return b;
+        });
+        list.replaceChildren(...anyBtns, ...peopleBtns);
       };
       if (shiftList) paint(shiftList);
       else { list.append(h('span', { class: 'b24-task__muted' }, t('Загрузка…'))); void (o.shift as () => Promise<TaskPersonOption[]>)().then((r) => { shiftList = r; if (tab === 'shift') paint(r); }).catch(() => list.replaceChildren(h('span', { class: 'b24-task__muted' }, t('Не удалось загрузить')))); }
@@ -140,7 +151,7 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null) {
     set(v: TaskAssignee | null) {
       cur = v;
       if (v?.type === 'user') known.set(v.id, { id: v.id, name: v.name, avatar: v.avatar });
-      tab = v?.type === 'position' && o.positions?.length ? 'position' : (v?.type === 'shift' || (v?.type === 'user' && v.fromShift)) && o.shift ? 'shift' : 'user';
+      tab = v?.type === 'position' && o.positions?.length ? 'position' : (v?.type === 'shift' || (v?.type === 'user' && v.fromShift)) && hasShift ? 'shift' : 'user';
       paintTabs(); renderBox();
     },
     destroy() { combo?.destroy(); },

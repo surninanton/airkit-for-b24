@@ -241,3 +241,25 @@ test('templateEditor: пункты и поля одним списком, пов
   expect(await page.evaluate(() => (window as any).__task_result)).toBe('deleted');
   expect(errors()).toEqual([]);
 });
+
+test('taskForm: shiftPositions — «Любой на смене · Должность» → { type: shift, id, name }; value при правке', async ({ page }) => {
+  await open(page, '/chat.html?tasks');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    (window as any).__sp = B.taskForm({ shift: [{ id: '1', name: 'Иван Примеров' }], shiftPositions: [{ id: 'op', name: 'Оператор' }, { id: 'cur', name: 'Курьер' }], value: { title: 'Отвезти документы', assignee: { type: 'shift', id: 'cur', name: 'Курьер' } } });
+  });
+  const dlg = page.getByRole('dialog', { name: 'Задача' });
+  await expect(dlg.getByRole('tab', { name: 'Кто на смене' })).toHaveAttribute('aria-selected', 'true');
+  await expect(dlg.getByRole('radio', { name: 'Любой на смене · Курьер' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dlg.getByRole('radio', { name: 'Любой на смене', exact: true })).toHaveCount(0);
+  await dlg.getByRole('radio', { name: 'Любой на смене · Оператор' }).click();
+  await dlg.getByRole('button', { name: 'Сохранить' }).click();
+  const r = await page.evaluate(() => (window as any).__sp);
+  expect(r.assignee).toEqual({ type: 'shift', id: 'op', name: 'Оператор' });
+  // без shiftPositions — один пункт, как раньше
+  await page.evaluate(() => { (window as any).__sp2 = (window as any).B24UI.taskForm({ shift: [], value: { title: 'x', assignee: { type: 'shift' } } }); });
+  const dlg2 = page.getByRole('dialog', { name: 'Задача' });
+  await expect(dlg2.getByRole('radio', { name: 'Любой на смене', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await dlg2.getByRole('button', { name: 'Сохранить' }).click();
+  expect((await page.evaluate(() => (window as any).__sp2)).assignee).toEqual({ type: 'shift' });
+});
