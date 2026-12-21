@@ -139,12 +139,12 @@ test('звонок: аватар и бренд в строке журнала, �
   const row = page.locator('#calllog .b24-calllog__item').nth(1);
   await expect(row.locator('.b24-calllog__avatar .b24-avatar')).toBeVisible();
   await expect(row.locator('.b24-calllog__dir')).toBeVisible();
-  await expect(row.locator('.b24-calllog__brand')).toHaveText('Пицца Ролл · Доставка');
+  await expect(row.locator('.b24-calllog__brand')).toHaveText('Пицца Пример · Доставка');
   await expect(row.locator('.b24-calllog__brand')).toHaveCSS('color', 'rgb(226, 121, 58)');
   const card = page.locator('#callcard .b24-callcard');
   await expect(card).toHaveClass(/has-accent/);
   await expect(card).toHaveCSS('border-top-color', 'rgb(226, 121, 58)');
-  await expect(card.locator('.b24-callcard__brand')).toHaveText('Пицца Ролл');
+  await expect(card.locator('.b24-callcard__brand')).toHaveText('Пицца Пример');
   await page.evaluate(() => { /* смена бренда на лету */ });
 });
 

@@ -9,27 +9,7 @@
 <body class="b24-root">
 <div class="b24-app b24-app--air">
   <div class="b24-page" style="--b24-page-max: 1200px" data-b24-tabs-scope>
-    <div class="b24-toolbar">
-      <div class="b24-toolbar__row">
-        <h1 class="b24-toolbar__title">Экраны приложения</h1>
-        <div class="b24-toolbar__right">
-          <div class="b24-tabs b24-tabs--pills b24-tabs--glass" id="theme-tabs">
-            <button class="b24-tabs__item is-active" data-theme="light">Светлая</button>
-            <button class="b24-tabs__item" data-theme="dark">Тёмная</button>
-          </div>
-        </div>
-      </div>
-      <div class="b24-toolbar__row">
-        <div class="b24-tabs b24-tabs--pills b24-tabs--glass" data-b24-tabs>
-          <button class="b24-tabs__item" data-b24-tab="dashboard">Дашборд</button>
-          <button class="b24-tabs__item" data-b24-tab="settings">Настройки</button>
-          <button class="b24-tabs__item" data-b24-tab="wizard">Мастер настройки</button>
-          <button class="b24-tabs__item" data-b24-tab="empty">Пустые состояния</button>
-          <button class="b24-tabs__item" data-b24-tab="lock">Экран блокировки</button>
-        </div>
-        <div class="b24-toolbar__right"></div>
-      </div>
-    </div>
+    <div id="header"></div>
 
     <!-- ── Дашборд ── -->
     <section data-b24-tab-panel="dashboard" aria-label="Дашборд">
@@ -245,6 +225,12 @@ B24UI.idleLock({ minutes: 15, onIdle: () =&gt; B24UI.createLockScreen({ … }) }
 <script type="module">
   import * as B24UI from '../src/js/global.ts';
   document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  B24UI.createPageHeader(document.getElementById('header'), { menu: [{ label: 'Дашборд', tab: 'dashboard' }, { label: 'Настройки', tab: 'settings' }, { label: 'Мастер настройки', tab: 'wizard' }, { label: 'Пустые состояния', tab: 'empty' }, { label: 'Экран блокировки', tab: 'lock' }], title: 'Экраны приложения', extra: [themeTabs] });
   // Вкладка из адреса: screens.html#settings
   // якоря разделов (#s-access) вкладку не переключают
   const tabFromHash = () => document.querySelector(`[data-b24-tab="${CSS.escape(location.hash.slice(1))}"]`);

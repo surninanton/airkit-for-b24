@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, isMobile } from './helpers';
+import { open, isMobile, openAt } from './helpers';
 
 test('задачи в ленте: карточка задачи (как в чате задачи Б24) — заголовок, Статус / Постановщик / Исполнитель / Крайний срок, onTaskOpen, feed.update', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
@@ -75,7 +75,7 @@ test('раздел «Задачи» в чатах — чаты задач: ст�
 });
 
 test('страница «Задачи» (отдельный пункт меню): шапка с «Новая задача ▾» и ролью, группы, свёрнутые «Выполненные», строки задач', async ({ page }) => {
-  const { errors } = await open(page, '/tasks.html');
+  const { errors } = await openAt(page, '/tasks.html');
   const header = page.locator('.b24-page-header');
   await expect(header.locator('.b24-page-header__title')).toHaveText('Мои задачи');
   const list = page.locator('#task-list');

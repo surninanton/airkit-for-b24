@@ -299,11 +299,11 @@ test('планировщик: 24:00, событие без времени, вы�
   await page.mouse.down();
   await page.mouse.move(x0 + dayPx * 0.5, tb.y + tb.height / 2, { steps: 8 });
   await page.mouse.up();
-  const created = await page.evaluate(() => (window as unknown as { created: Array<{ start: string; end: string }> }).created);
+  // части даты считаем в странице: её часовой пояс задан в playwright.config, а не машиной
+  const created = await page.evaluate(() => (window as unknown as { created: Array<{ start: string; end: string }> }).created.map((c) => { const s = new Date(c.start), e = new Date(c.end); return { startDay: s.getDate(), end: [e.getDate(), e.getHours(), e.getMinutes()] }; }));
   expect(created).toHaveLength(1);
-  const end = new Date(created[0].end);
-  expect([end.getDate(), end.getHours(), end.getMinutes()]).toEqual([8, 0, 0]);
-  expect(new Date(created[0].start).getDate()).toBe(7);
+  expect(created[0].end).toEqual([8, 0, 0]);
+  expect(created[0].startDay).toBe(7);
   expect(errors()).toEqual([]);
 });
 

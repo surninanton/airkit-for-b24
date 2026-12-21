@@ -124,9 +124,9 @@
         ${card('Frontpad', `<div class="b24-props b24-props--rows">${prop('Заказ', '<span class="b24-badge b24-badge--success b24-badge--sm">ФП №62</span>')}${prop('Состояние', 'Отменён')}</div>`)}
         ${card('История клиента', `<p style="margin:0 0 8px">Ещё заказов: <b>3</b> на 2 156 ₽</p>
           <div class="b24-table-wrap"><table class="b24-table b24-table--compact"><tbody>
-          <tr><td><a href="#" data-b24-entity-open="order:7264">№7264</a></td><td>16.11.2026</td><td>688 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
-          <tr><td><a href="#" data-b24-entity-open="order:7220">№7220</a></td><td>03.11.2026</td><td>599 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
-          <tr><td><a href="#" data-b24-entity-open="order:7191">№7191</a></td><td>27.10.2026</td><td>649 ₽</td><td><span class="b24-badge b24-badge--danger b24-badge--sm">Отменён</span></td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7264">№7264</a></td><td>16.11.2026</td><td>688 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7220">№7220</a></td><td>03.11.2026</td><td>599 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7191">№7191</a></td><td>27.10.2026</td><td>649 ₽</td><td><span class="b24-badge b24-badge--danger b24-badge--sm">Отменён</span></td></tr>
           </tbody></table></div>`)}
       </div>
       <div class="b24-entity__side">
@@ -171,10 +171,10 @@
           `<span style="margin-left:auto"><button class="b24-btn b24-btn--plain b24-btn--sm">${I('edit')}Изменить</button></span>`)}
         ${card('Адреса доставки', `<div class="b24-props b24-props--rows">${prop('Основной', 'ул. Образцовая, 12, кв. 34')}${prop('Дополнительный', 'пр. Примерный, 5, офис 210')}</div>`)}
         ${card('Заказы', `<div class="b24-table-wrap"><table class="b24-table b24-table--compact"><tbody>
-          <tr><td><a href="#" data-b24-entity-open="order:7275">№7275</a></td><td>20.11.2026</td><td>1 399 ₽</td><td><span class="b24-badge b24-badge--danger b24-badge--sm">Отменён</span></td></tr>
-          <tr><td><a href="#" data-b24-entity-open="order:7264">№7264</a></td><td>16.11.2026</td><td>688 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
-          <tr><td><a href="#" data-b24-entity-open="order:7220">№7220</a></td><td>03.11.2026</td><td>599 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
-          <tr><td><a href="#" data-b24-entity-open="order:7191">№7191</a></td><td>27.10.2026</td><td>649 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7275">№7275</a></td><td>20.11.2026</td><td>1 399 ₽</td><td><span class="b24-badge b24-badge--danger b24-badge--sm">Отменён</span></td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7264">№7264</a></td><td>16.11.2026</td><td>688 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7220">№7220</a></td><td>03.11.2026</td><td>599 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
+          <tr><td><a href="#" class="b24-entity-link" data-b24-entity-open="order:7191">№7191</a></td><td>27.10.2026</td><td>649 ₽</td><td>${badgeOk('Выполнен')}</td></tr>
           </tbody></table></div>`)}
         ${card('Скидки и бонусы', `<div class="b24-props b24-props--rows">${prop('Бонусов', '120')}${prop('Промокоды', 'TEST10 (использован)')}</div>`)}
       </div>
@@ -286,7 +286,7 @@
           ${propHtml('Контакты', `<span class="b24-prop__value"><div class="b24-contact-list"><span class="b24-contact">${round('b24-btn--success', 'Позвонить', 'phone')}<span class="b24-contact__value">+7 900 000-00-00</span></span></div></span>`)}
           ${prop('Заказов', '4 на 3 555 ₽')}${prop('Последний заказ', '20.11.2026 · 1 399 ₽')}
           ${propHtml('Карточка', `<span class="b24-prop__value">${clientLink('Карточка клиента', false)}</span>`)}</div>`)}
-        ${card('Активный заказ', `<div class="b24-row" style="justify-content:space-between;gap:8px"><a href="#" data-b24-entity-open="order:7275"><b>№7275</b></a><span class="b24-badge b24-badge--warning">Готовится</span><span>1 399 ₽</span></div>
+        ${card('Активный заказ', `<div class="b24-row" style="justify-content:space-between;gap:8px"><a href="#" class="b24-entity-link" data-b24-entity-open="order:7275"><b>№7275</b></a><span class="b24-badge b24-badge--warning">Готовится</span><span>1 399 ₽</span></div>
           <div style="margin-top:10px"><button type="button" class="b24-btn b24-btn--primary b24-btn--sm">${I('plus')}Создать заказ</button></div>`)}
       </div>
       <div class="b24-entity__side">

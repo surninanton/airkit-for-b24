@@ -9,18 +9,7 @@
 <body class="b24-root">
 <div class="b24-app b24-app--air">
   <div class="b24-page" style="--b24-page-max: 1100px">
-    <div class="b24-toolbar">
-      <div class="b24-toolbar__row">
-        <h1 class="b24-toolbar__title">Элементы управления</h1>
-        <div class="b24-toolbar__right">
-          <div class="b24-tabs b24-tabs--pills b24-tabs--glass" id="theme-tabs">
-            <button class="b24-tabs__item is-active" data-theme="light">Светлая</button>
-            <button class="b24-tabs__item" data-theme="dark">Тёмная</button>
-          </div>
-          <button class="b24-btn b24-btn--glass b24-btn--sm" id="tour-btn">Обучение</button>
-        </div>
-      </div>
-    </div>
+    <div id="header"></div>
 
     <section class="b24-card" id="sec-cards">
       <div class="b24-card__header"><h2 class="b24-card__title">Карточки-радио</h2></div>
@@ -173,6 +162,14 @@
   import * as B24UI from '../src/js/global.ts';
   document.getElementById('demo-rating').addEventListener('b24:rating-change', (e) => { document.getElementById('rating-out').textContent = e.detail.value ? `Оценка: ${e.detail.value}` : 'Не оценено'; });
   document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  const tourBtn = document.createElement('button');
+  tourBtn.type = 'button'; tourBtn.className = 'b24-btn b24-btn--glass b24-btn--sm'; tourBtn.id = 'tour-btn'; tourBtn.textContent = 'Обучение';
+  B24UI.createPageHeader(document.getElementById('header'), { title: 'Элементы управления', extra: [tourBtn, themeTabs] });
   B24UI.createFilter(document.getElementById('fake-filter'), { fields: [{ id: 'status', label: 'Статус', type: 'select', options: [{ value: 'new', label: 'Новый' }, { value: 'done', label: 'Готов' }] }], placeholder: 'Фильтр и поиск', glass: true });
   // контекстное меню
   const ctxOut = document.getElementById('ctx-out');

@@ -12,17 +12,7 @@
 <body class="b24-root">
 <div class="b24-app b24-app--air">
   <div class="b24-page" style="--b24-page-max: 1100px">
-    <div class="b24-toolbar">
-      <div class="b24-toolbar__row">
-        <h1 class="b24-toolbar__title">Редакторы полей</h1>
-        <div class="b24-toolbar__right">
-          <div class="b24-tabs b24-tabs--pills b24-tabs--glass" id="theme-tabs">
-            <button class="b24-tabs__item is-active" data-theme="light">Светлая</button>
-            <button class="b24-tabs__item" data-theme="dark">Тёмная</button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <div id="header"></div>
 
     <section class="b24-card">
       <div class="b24-card__header"><div><h2 class="b24-card__title">Сопоставление полей</h2><div class="b24-card__subtitle">Колонки Metabase → поля сделки. Кнопка { } — шаблон из нескольких колонок, ⚙ — преобразование значения</div></div>
@@ -144,6 +134,12 @@
 <script type="module">
   import * as B24UI from '../src/js/global.ts';
   document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  B24UI.createPageHeader(document.getElementById('header'), { title: 'Редакторы полей', extra: [themeTabs] });
   document.getElementById('theme-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-theme]'); if (!b) return;
     B24UI.setTheme(b.dataset.theme);

@@ -698,8 +698,8 @@ test('журнал звонков: оранжевая трубка, трубка
       records: 'icon',
       onSelect: () => {},
       items: [
-        { id: 'm', direction: 'in', missed: true, title: '79871037626', subtitle: '79871037626 · Элина', time: now, actions: [{ id: 'cb', label: 'Перезвонить', icon: 'phone', tone: 'warning' }] },
-        { id: 'o', direction: 'out', title: '+79961050661', subtitle: '+79961050661', time: now, duration: 22, record: { src: 'x.mp3' }, actions: [{ id: 'cb', label: 'Позвонить', icon: 'phone', reveal: 'hover' }] },
+        { id: 'm', direction: 'in', missed: true, title: '79000000026', subtitle: '79000000026 · Элина', time: now, actions: [{ id: 'cb', label: 'Перезвонить', icon: 'phone', tone: 'warning' }] },
+        { id: 'o', direction: 'out', title: '+79000000061', subtitle: '+79000000061', time: now, duration: 22, record: { src: 'x.mp3' }, actions: [{ id: 'cb', label: 'Позвонить', icon: 'phone', reveal: 'hover' }] },
       ],
     });
   });

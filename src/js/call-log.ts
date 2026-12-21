@@ -30,7 +30,7 @@ export interface CallLogItem {
   icon?: IconName;
   /** аватар абонента вместо значка направления: URL картинки или true — инициалы по title (направление остаётся маленьким значком на углу) */
   avatar?: string | boolean;
-  /** бренд / линия: «Пицца Ролл · Доставка» с логотипом или значком, цвет бренда */
+  /** бренд / линия: «Пицца Пример · Доставка» с логотипом или значком, цвет бренда */
   brand?: CallLogBrand;
   /** метка под названием или рядом со временем: «Ответил коллега», «Перезвонили» */
   badge?: string | { text: string; tone?: 'default' | 'success' | 'warning' | 'danger' };
@@ -99,7 +99,7 @@ export const formatCallDuration = (s: number | string | undefined): string => {
   return formatDuration(Math.round(s));
 };
 const digits = (v: string) => v.replace(/\D/g, '');
-/** Вторая строка без повторов названия: «79871037626 · Элина» при названии «79871037626» → «Элина». */
+/** Вторая строка без повторов названия: «79000000026 · Элина» при названии «79000000026» → «Элина». */
 function dedupeSubtitle(title: string, subtitle: string | undefined): string {
   if (!subtitle) return '';
   const td = digits(title);
