@@ -17,7 +17,7 @@
   background: var(--b24-bg-surface); border: 0; border-left: 6px solid var(--b24-color-success, #9dcf00); border-radius: var(--b24-radius-lg); box-shadow: var(--b24-shadow-2xs); cursor: pointer; min-height: 64px;
 }
 .b24-pickup__order.is-warn { border-left-color: var(--b24-color-warning, #ffa900); }
-.b24-pickup__order.is-late { border-left-color: var(--b24-color-danger, #ff5752); }
+.b24-pickup__order.is-late { border-left-color: var(--b24-color-danger); }
 .b24-pickup__order.is-soon { border-left-color: var(--b24-text-disabled); opacity: 0.88; }
 .b24-pickup__order.is-selected { outline: 3px solid var(--b24-color-primary-light, #2fc6f6); outline-offset: 0; }
 .b24-pickup__no { font-size: 18px; font-weight: var(--b24-font-weight-semibold); }

@@ -40,10 +40,10 @@
 .b24-callcard__number, .b24-callcard__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
 .b24-callcard__status { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
 .b24-callcard__status.is-timer { font-size: 20px; font-variant-numeric: tabular-nums; font-weight: var(--b24-font-weight-medium); color: var(--b24-text-primary); }
-.b24-callcard.is-incoming .b24-callcard__status { color: var(--b24-color-success, #1bce7b); }
+.b24-callcard.is-incoming .b24-callcard__status { color: var(--b24-color-success); }
 .b24-callcard.is-incoming .b24-callcard__who .b24-avatar { animation: b24-call-ring 1.4s ease-in-out infinite; }
-@keyframes b24-call-ring { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--b24-color-success, #1bce7b) 55%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
-.b24-callcard.is-held .b24-callcard__status { color: var(--b24-color-warning, #faa72c); }
+@keyframes b24-call-ring { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--b24-color-success) 55%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+.b24-callcard.is-held .b24-callcard__status { color: var(--b24-color-warning); }
 .b24-callcard__actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .b24-callcard__actions[hidden] { display: none; }
 .b24-callcard__action { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; margin: 0; font: inherit; color: var(--b24-text-secondary); background: none; border: 0; border-radius: var(--b24-radius-md); cursor: pointer; }
@@ -71,11 +71,11 @@ button.b24-linestatus { cursor: pointer; padding-right: 6px; }
 button.b24-linestatus:hover:not(:disabled) { background: var(--b24-bg-hover); }
 button.b24-linestatus:focus-visible { outline: 2px solid var(--b24-focus-color); }
 button.b24-linestatus:disabled { cursor: default; }
-.b24-linestatus__dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #9aa3ad; }
-.b24-linestatus.is-online .b24-linestatus__dot, .b24-linestatus__option.is-online .b24-linestatus__dot { background: #1bce7b; }
-.b24-linestatus.is-away .b24-linestatus__dot, .b24-linestatus__option.is-away .b24-linestatus__dot { background: #faa72c; }
-.b24-linestatus.is-offline .b24-linestatus__dot { background: #9aa3ad; }
-.b24-linestatus.is-disconnected .b24-linestatus__dot { background: #ff5752; }
+.b24-linestatus__dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--b24-color-offline); }
+.b24-linestatus.is-online .b24-linestatus__dot, .b24-linestatus__option.is-online .b24-linestatus__dot { background: var(--b24-color-success); }
+.b24-linestatus.is-away .b24-linestatus__dot, .b24-linestatus__option.is-away .b24-linestatus__dot { background: var(--b24-color-warning); }
+.b24-linestatus.is-offline .b24-linestatus__dot { background: var(--b24-color-offline); }
+.b24-linestatus.is-disconnected .b24-linestatus__dot { background: var(--b24-color-danger); }
 .b24-linestatus.is-disconnected { color: var(--b24-color-danger); }
 .b24-linestatus__option[aria-checked="true"] { font-weight: var(--b24-font-weight-medium); background: var(--b24-bg-hover); }
 
@@ -83,8 +83,8 @@ button.b24-linestatus:disabled { cursor: default; }
 .b24-micmeter__icon { display: grid; place-items: center; }
 .b24-micmeter__bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
 .b24-micmeter__bars > i { display: block; width: 4px; border-radius: 2px; background: var(--b24-divider); transition: background-color 60ms; }
-.b24-micmeter__bars > i.is-on { background: var(--b24-color-success, #1bce7b); }
-.b24-micmeter__bars > i.is-on:nth-last-child(-n + 2) { background: var(--b24-color-warning, #faa72c); }
+.b24-micmeter__bars > i.is-on { background: var(--b24-color-success); }
+.b24-micmeter__bars > i.is-on:nth-last-child(-n + 2) { background: var(--b24-color-warning); }
 .b24-micmeter.is-muted .b24-micmeter__bars > i.is-on { background: var(--b24-divider); }
 .b24-micmeter.is-muted { opacity: 0.6; }
 
@@ -129,8 +129,8 @@ html.b24-has-im-bar .b24-callcard--floating.is-minimized.is-top-right { right: a
 .b24-callcard__mini-time { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: var(--b24-text-secondary); }
 .b24-callcard__mini-btn { display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; padding: 0; margin: 0; color: var(--b24-text-secondary); background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .b24-callcard__mini-btn:hover { background: var(--b24-bg-hover); }
-.b24-callcard__mini-end { color: #fff; background: var(--b24-color-danger, #ff5752); }
-.b24-callcard__mini-end:hover { background: var(--b24-color-danger, #ff5752); filter: brightness(1.08); }
+.b24-callcard__mini-end { color: #fff; background: var(--b24-color-danger); }
+.b24-callcard__mini-end:hover { background: var(--b24-color-danger); filter: brightness(1.08); }
 .b24-callcard__mini-end svg { transform: rotate(135deg); }
 .b24-callcard__mini-btn:focus-visible, .b24-callcard__min:focus-visible { outline: 2px solid var(--b24-focus-color); }
 @media (max-width: 768px) {
@@ -150,23 +150,23 @@ html.b24-has-im-bar .b24-callcard--floating.is-minimized.is-top-right { right: a
 button.b24-calllog__item { cursor: pointer; transition: background-color var(--b24-duration-fast); }
 button.b24-calllog__item:hover { background: var(--b24-bg-hover); }
 button.b24-calllog__item:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
-.b24-calllog__icon { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; color: var(--b24-color-success, #1bce7b); background: color-mix(in srgb, var(--b24-color-success, #1bce7b) 12%, transparent); border-radius: 50%; }
+.b24-calllog__icon { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; color: var(--b24-color-success); background: color-mix(in srgb, var(--b24-color-success) 12%, transparent); border-radius: 50%; }
 .b24-calllog__item.is-out .b24-calllog__icon { color: var(--b24-color-primary); background: color-mix(in srgb, var(--b24-color-primary) 12%, transparent); }
-.b24-calllog__item.is-missed .b24-calllog__icon { color: var(--b24-color-danger, #ff5752); background: color-mix(in srgb, var(--b24-color-danger, #ff5752) 12%, transparent); }
+.b24-calllog__item.is-missed .b24-calllog__icon { color: var(--b24-color-danger); background: color-mix(in srgb, var(--b24-color-danger) 12%, transparent); }
 .b24-calllog__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .b24-calllog__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--b24-font-weight-medium); }
-.b24-calllog__item.is-missed .b24-calllog__title { color: var(--b24-color-danger, #ff5752); }
+.b24-calllog__item.is-missed .b24-calllog__title { color: var(--b24-color-danger); }
 .b24-calllog__item.is-unseen .b24-calllog__title { font-weight: var(--b24-font-weight-semibold); }
 .b24-calllog__subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
 .b24-calllog__meta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-variant-numeric: tabular-nums; }
 .b24-calllog__time { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
-.b24-calllog__item.is-missed .b24-calllog__time { color: var(--b24-color-danger, #ff5752); }
+.b24-calllog__item.is-missed .b24-calllog__time { color: var(--b24-color-danger); }
 .b24-calllog__duration { font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
 .b24-calllog__empty { padding: 24px 12px; text-align: center; color: var(--b24-text-subtle); }
 
 /* карточка: полоска для входящего и завершённого, «Закрыть» */
-.b24-callcard__mini-answer { color: #fff; background: var(--b24-color-success, #1bce7b); }
-.b24-callcard__mini-answer:hover { background: var(--b24-color-success, #1bce7b); filter: brightness(1.08); }
+.b24-callcard__mini-answer { color: #fff; background: var(--b24-color-success); }
+.b24-callcard__mini-answer:hover { background: var(--b24-color-success); filter: brightness(1.08); }
 .b24-callcard__mini-answer[hidden], .b24-callcard__mini-end[hidden] { display: none; }
 .b24-callcard__mini-end.is-close { color: var(--b24-text-secondary); background: none; }
 .b24-callcard__mini-end.is-close:hover { background: var(--b24-bg-hover); filter: none; }
@@ -179,15 +179,15 @@ button.b24-calllog__item:focus-visible { outline: 2px solid var(--b24-focus-colo
 .b24-calllog__item.is-selected, .b24-calllog__rowwrap:has(> .is-selected) { background: var(--b24-color-soft-blue-3, #e5f4ff); border-radius: var(--b24-radius-sm); }
 .b24-calllog__item.is-selected { box-shadow: inset 3px 0 0 var(--b24-color-primary); }
 .b24-calllog__badge { align-self: flex-start; margin-top: 2px; padding: 1px 8px; font-size: var(--b24-font-size-xs); line-height: 1.5; color: var(--b24-text-secondary); background: var(--b24-bg-surface-2, #eef1f4); border-radius: 10px; }
-.b24-calllog__badge.is-success { color: #137a4a; background: color-mix(in srgb, var(--b24-color-success, #1bce7b) 16%, transparent); }
+.b24-calllog__badge.is-success { color: #137a4a; background: color-mix(in srgb, var(--b24-color-success) 16%, transparent); }
 .b24-calllog__badge.is-warning { color: #8a6500; background: #fff3c4; }
-.b24-calllog__badge.is-danger { color: var(--b24-color-danger, #ff5752); background: color-mix(in srgb, var(--b24-color-danger, #ff5752) 12%, transparent); }
+.b24-calllog__badge.is-danger { color: var(--b24-color-danger); background: color-mix(in srgb, var(--b24-color-danger) 12%, transparent); }
 .b24-calllog__actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding-right: 6px; }
 .b24-calllog__item:not(button) > .b24-calllog__actions { margin-left: 4px; padding-right: 0; }
 .b24-calllog__action { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 8px; margin: 0; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); background: none; border: 0; border-radius: 17px; cursor: pointer; }
 .b24-calllog__action:hover:not(:disabled) { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
-.b24-calllog__action.is-primary { color: #fff; background: var(--b24-color-success, #1bce7b); width: 34px; padding: 0; border-radius: 50%; }
-.b24-calllog__action.is-primary:hover:not(:disabled) { color: #fff; background: var(--b24-color-success, #1bce7b); filter: brightness(1.08); }
+.b24-calllog__action.is-primary { color: #fff; background: var(--b24-color-success); width: 34px; padding: 0; border-radius: 50%; }
+.b24-calllog__action.is-primary:hover:not(:disabled) { color: #fff; background: var(--b24-color-success); filter: brightness(1.08); }
 .b24-calllog__action:focus-visible { outline: 2px solid var(--b24-focus-color); }
 /* оранжевая «трубка» — перезвонить пропущенному */
 .b24-calllog__action.is-primary.is-warning, .b24-calllog__action.is-primary.is-warning:hover:not(:disabled) { background: var(--b24-color-warning, #ff9f1a); }
@@ -208,7 +208,7 @@ button.b24-calllog__item:focus-visible { outline: 2px solid var(--b24-focus-colo
 
 /* круглые кнопки вызова, как в Битрикс24 */
 .b24-dialpad__call.is-round {
-  align-self: center; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; margin: 4px auto 0; color: #fff; background: var(--b24-color-success, #1bce7b);
+  align-self: center; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; margin: 4px auto 0; color: #fff; background: var(--b24-color-success);
   border: 0; border-radius: 50%; cursor: pointer; transition: filter var(--b24-duration-fast), transform 80ms;
 }
 .b24-dialpad__call.is-round:hover:not(:disabled) { filter: brightness(1.08); }
@@ -220,21 +220,21 @@ button.b24-calllog__item:focus-visible { outline: 2px solid var(--b24-focus-colo
 .b24-callcard__cta { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 64px; }
 .b24-callcard__cta-label { font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); }
 .b24-callcard__round { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; margin: 0; color: #fff; border: 0; border-radius: 50%; cursor: pointer; transition: filter var(--b24-duration-fast), transform 80ms; }
-.b24-callcard__round.is-answer { background: var(--b24-color-success, #1bce7b); }
-.b24-callcard__round.is-end { background: var(--b24-color-danger, #ff5752); }
+.b24-callcard__round.is-answer { background: var(--b24-color-success); }
+.b24-callcard__round.is-end { background: var(--b24-color-danger); }
 .b24-callcard__round:hover { filter: brightness(1.08); }
 .b24-callcard__round:active { transform: scale(0.95); }
 .b24-callcard__round:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 3px; }
 .b24-callcard__round.is-end svg { transform: rotate(135deg); }
 .b24-callcard__foot .b24-btn.b24-callcard__close { flex: 1 1 auto; max-width: 240px; }
-.b24-calllog__action.is-round, .b24-calllog__action.is-round:hover:not(:disabled) { color: #fff; background: var(--b24-color-success, #1bce7b); width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+.b24-calllog__action.is-round, .b24-calllog__action.is-round:hover:not(:disabled) { color: #fff; background: var(--b24-color-success); width: 36px; min-width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 
 /* звонок: аватар и бренд в строке журнала; акцент и бренд карточки */
 .b24-calllog__avatar { position: relative; flex: 0 0 auto; display: inline-flex; }
 .b24-calllog__avatar .b24-avatar { --_s: 36px; }
-.b24-calllog__dir { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; color: #fff; background: var(--b24-color-success, #1bce7b); border: 2px solid var(--b24-bg-surface); border-radius: 50%; }
+.b24-calllog__dir { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 18px; height: 18px; box-sizing: border-box; color: #fff; background: var(--b24-color-success); border: 2px solid var(--b24-bg-surface); border-radius: 50%; }
 .b24-calllog__item.is-out .b24-calllog__dir { background: var(--b24-color-primary); }
-.b24-calllog__item.is-missed .b24-calllog__dir { background: var(--b24-color-danger, #ff5752); }
+.b24-calllog__item.is-missed .b24-calllog__dir { background: var(--b24-color-danger); }
 .b24-calllog__brand { --_brand: var(--b24-text-secondary); align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; margin-top: 2px; font-size: var(--b24-font-size-xs); color: var(--_brand); }
 .b24-calllog__brand > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b24-calllog__brand-logo { width: 14px; height: 14px; border-radius: 3px; object-fit: cover; }

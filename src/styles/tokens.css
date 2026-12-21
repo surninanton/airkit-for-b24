@@ -79,6 +79,7 @@
   --b24-color-warning: #faa72c;
   --b24-color-warning-strong: #e88c02;
   --b24-color-danger: #ff5752;
+  --b24-color-offline: #9aa3ad; /* «не в сети»: точки присутствия в чате, панели мессенджера, статусе линии */
   --b24-color-danger-hover: #ff6d69;
   --b24-color-danger-active: #e84a45;
   --b24-color-copilot: #853af5;

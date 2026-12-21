@@ -38,7 +38,7 @@
 /* ── Карточки-радио ──
  * <div class="b24-radio-cards"><label class="b24-radio-card"><input type="radio" name="kind">
  *   <span class="b24-radio-card__icon">…</span><span class="b24-radio-card__title">…</span><span class="b24-radio-card__desc">…</span></label></div>
- * Цвет рамки — style="--b24-radio-card-color: #1bce7b". С checkbox работает так же.
+ * Цвет рамки — style="--b24-radio-card-color: var(--b24-color-success)". С checkbox работает так же.
  */
 .b24-radio-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--b24-radio-card-min, 200px), 100%), 1fr)); gap: 10px; }
 .b24-radio-card {
@@ -163,7 +163,7 @@
   border: solid var(--_ck, #fff); border-width: 0 0 2px 2px; transform: rotate(-45deg);
 }
 .b24-colors__swatch:has(> input:focus-visible) { outline: 2px solid var(--b24-focus-color); outline-offset: 4px; }
-.b24-colors__custom { background: conic-gradient(#ff5752, #faa72c, #1bce7b, #2fc6f6, #0075ff, #a77bde, #ff5752); }
+.b24-colors__custom { background: conic-gradient(var(--b24-color-danger), var(--b24-color-warning), var(--b24-color-success), #2fc6f6, var(--b24-color-primary), #a77bde, var(--b24-color-danger)); }
 .b24-colors__custom > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .b24-colors__custom.is-active { box-shadow: 0 0 0 2px var(--b24-bg-surface), 0 0 0 4px var(--c, var(--b24-text-subtle)); }
 
@@ -219,7 +219,7 @@
 .b24-popover__close svg { width: 14px; height: 14px; }
 .b24-popover__close:hover { background: var(--b24-bg-hover); color: var(--b24-text-primary); }
 .b24-popover__arrow { position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); }
-.b24-popover--dark { color: #fff; background: #1f2329; }
+.b24-popover--dark { color: #fff; background: var(--b24-bg-tooltip); }
 .b24-popover--dark .b24-popover__text { color: rgba(255, 255, 255, 0.78); }
 /* подсветка элемента в обучении: «дырка» в затемнении */
 .b24-spotlight {

@@ -48,7 +48,7 @@
 .b24-audio__range:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 2px; border-radius: 4px; }
 
 /* ошибка: текст и «Повторить» вместо пустого плеера */
-.b24-audio__error { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--b24-font-size-sm); color: var(--b24-color-danger, #ff5752); }
+.b24-audio__error { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--b24-font-size-sm); color: var(--b24-color-danger); }
 .b24-audio__error[hidden] { display: none; }
 .b24-audio.is-error { flex-wrap: wrap; }
 .b24-audio.is-error .b24-audio__main, .b24-audio.is-error .b24-audio__bar, .b24-audio.is-error .b24-audio__cur, .b24-audio.is-error .b24-audio__total, .b24-audio.is-error .b24-audio__speed { display: none; }

@@ -551,6 +551,12 @@ const mapper = B24UI.createFieldMapper(el, {
 | `applyServerErrors(form, errors)` / `clearServerErrors(form)` | ответ Laravel 422 (`{ errors: { 'notify.chat_id': [...] } }`) — в ошибки полей по `name="notify[chat_id]"`; возвращает ошибки без поля |
 | `crmEntityUrl(type, id, typeId?, base?)` | ссылка на карточку CRM: `deal`, `contact`, … или `entityTypeId`; смарт-процессы — `/crm/type/{typeId}/details/{id}/` |
 | `plural(n, ['запись', 'записи', 'записей'])`, `formatCount` | русское множественное число |
+| `formatClock(date)`, `pad2(n)`, `formatDuration(sec)`, `formatSize(bytes)`, `formatCount99(n)` | «09:05», «07», «2:05» / «1:02:05», «1,5 КБ», «99+» — общие форматтеры (`format.ts`) |
+| `formatDayMonth(date, now)`, `relativeDayKey(date, now)`, `shiftDays(date, n)` | «12 ноября» / «12 ноября 2025» (по локали), `'today' \| 'yesterday' \| 'tomorrow' \| null`, сдвиг дня с сохранением времени |
+| `fitOverflow({ container, items, more, reserve, keepFirst, isActive })` | не поместившиеся элементы прячутся, показывается кнопка «Ещё» (`more`), активный остаётся на виду; возвращает спрятанные — положите их в `openMenuUnder(more, …)` |
+| `debounce(fn, ms)` | отложенный вызов с `.cancel()` |
+| `readableTextColor('#hex')` | контрастный цвет текста для подложки |
+| `getAuto(el)`, `destroyAuto(root)` | handle компонента, созданного через `data-b24-*` (например, `getAuto(filterEl).setState(…)`), и уничтожение всех авто-компонентов внутри `root`; `modal` и `openSidePanel` делают `destroyAuto` сами при закрытии |
 | `avatarHtml(name, src, size, { status: 'online' \| 'away', title })`, `.b24-avatar > .b24-avatar__status` (`.is-away`) | аватар с точкой «в сети» в углу; React — `<Avatar status="online" />` |
 | `.b24-badge > .b24-spinner`, `.b24-dot--pulse` | бейдж со спиннером и пульсирующая точка «идёт» |
 | `toast(…)` | одинаковые тосты склеиваются со счётчиком «×3», видимых не больше четырёх |
@@ -814,7 +820,7 @@ React: `<CounterPanel items onClick active maxVisible />` или `<PageHeader co
 
 Пример — `demo/controls.html`, нижний раздел.
 
-- **Контекстное меню** `contextMenu(target, items, options)` / `openContextMenu(x, y, items)`: правая кнопка, долгое нажатие пальцем (≈600 мс, `longPress`), клавиша меню / Shift+F10. Пункты: `{ label, icon, hint, danger, disabled, onClick }`, `{ separator: true }`, `{ title }` (заголовок группы). Одно меню на много строк — `selector` и функция `items(event, target)`. После долгого нажатия отпускание пальца не закрывает меню (`ignoreOutsideMs`, по умолчанию 400) и не кликает по элементу под ним (`suppressClickMs`, 500). Стрелки, Home/End, Esc, клик мимо и прокрутка закрывают; меню не выходит за экран; в полях ввода остаётся меню браузера (`keepNativeOnInputs: false` — убрать). `openContextMenu` — от невидимого якоря в любой точке.  Пункт со своим содержимым: `{ content: node | (close) => node }` — палитра, поле, мини-форма; позиция пересчитывается, когда меню выросло. Меню и поповеры лежат выше правой панели мессенджера и окон чата (z-index от 1200).
+- **Контекстное меню** `contextMenu(target, items, options)` / `openContextMenu(x, y, items)`: правая кнопка, долгое нажатие пальцем (≈600 мс, `longPress`), клавиша меню / Shift+F10. Пункты: `{ label, icon, hint, danger, disabled, onClick }`, `{ separator: true }`, `{ title }` (заголовок группы). Одно меню на много строк — `selector` и функция `items(event, target)`. После долгого нажатия отпускание пальца не закрывает меню (`ignoreOutsideMs`, по умолчанию 400) и не кликает по элементу под ним (`suppressClickMs`, 500). Стрелки, Home/End, Esc, клик мимо и прокрутка закрывают; меню не выходит за экран; в полях ввода остаётся меню браузера (`keepNativeOnInputs: false` — убрать). `openContextMenu(x, y, items, { align: 'end', above, className })` — в любой точке; `openMenuUnder(button, items, { side: 'bottom' | 'top', align: 'start' | 'end', offset })` — у кнопки (так открываются все «Ещё ▾» и «•••» кита). Меню ставит фокус на первый пункт и возвращает его на кнопку после закрытия; `{ radio: true }` у отмечаемого пункта — `menuitemradio`.  Пункт со своим содержимым: `{ content: node | (close) => node }` — палитра, поле, мини-форма; позиция пересчитывается, когда меню выросло. Меню и поповеры лежат выше правой панели мессенджера и окон чата (z-index от 1200).
 - **Палитра из массива** `createColors(el, { colors, value, custom, onChange })`: разметку `.b24-colors` собирает кит. Галочка на светлых цветах (жёлтый, белый) тёмная, на тёмных белая — и у готовой разметки, и в React `<ColorPicker>`. Подписи цветов: `colors: [{ value: '#2fc6f6', name: 'Голубой' }]` — `name` попадает в подсказку и `aria-label` вместо hex.
 - **Таблетка с цветом акцента** `createSegmented(el, { items: [{ value, label, icon, color }], value, onChange })` / `<Segmented options={[{ …, color }]} />`: выбранный пункт заливается цветом бренда, текст подбирается по яркости. Логотип вместо значка: `{ src: '/img/brand.svg' }` — картинка 20 px.
 - **Опрос в ленте**: `attachments: [{ type: 'poll', question, options: [{ text, count, mine?, voters? }], multi, anon, voted, votersCount, membersCount, closed, closesAt, canUnvote, canClose, canRemind, notVoted }]`; колбэки `createChatFeed({ onPollVote(id, idx[]), onPollUnvote, onPollClose, onPollRemind, onPollVoters(id, idx) })`, обновление — `feed.update(id, { attachments })`. Создание — `await pollDialog()` → `{ question, options, multi, anon, closesIn (секунд | null), closesAt }`; кнопка в поле ответа — `createChatComposer({ onPoll })`.
@@ -961,6 +967,8 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 ```
 
 Внутри портала язык пользователя можно взять из `BX24.getLang()`. Числа и даты форматируются по выбранному языку (`intlLocale()`). `plural()` — только для русского.
+
+**Таблицы:** `initTableSelection(table)` — «выбрать все» (`thead input[data-b24-check-all]`), `aria-selected` строк и событие `b24:selection { count }`; её вызывают и `initSortableTable`, и `initGrid`, так что грид не зависит от `data-b24-sortable`. `syncTableSelection(table)` — пересчитать вручную после замены строк.
 
 ## Токены и кастомизация
 

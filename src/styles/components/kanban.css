@@ -18,7 +18,7 @@
 }
 .b24-kanban__column {
   --column-color: var(--b24-color-primary-light);
-  --column-text: #1f2329;
+  --column-text: var(--b24-bg-tooltip);
   display: flex;
   flex-direction: column;
   flex: 0 0 var(--b24-kanban-column-width, 248px);
@@ -216,7 +216,7 @@ a.b24-kanban-card__title:hover { color: var(--b24-color-link); }
 }
 .b24-kanban-dropzone {
   --zone-color: var(--b24-color-primary-light);
-  --zone-text: #1f2329;
+  --zone-text: var(--b24-bg-tooltip);
   flex: 1 1 120px;
   display: grid;
   place-items: center;
