@@ -192,7 +192,8 @@ function fillItem(el: HTMLElement, it: ShellNavItem, cls: string, label: string 
   const c = counterEl(it.counter);
   if (c) kids.push(c);
   el.replaceChildren(...kids);
-  if (it.onClick) el.addEventListener('click', (e) => { e.preventDefault(); it.onClick!(e as MouseEvent); });
+  // с href ссылка остаётся ссылкой (Ctrl+клик, средняя кнопка): preventDefault только без адреса
+  if (it.onClick) el.addEventListener('click', (e) => { if (!it.href) e.preventDefault(); it.onClick!(e as MouseEvent); });
 }
 
 /** Пересобрать сайдбар (nav.b24-sidebar): логотип остаётся, группы и пункты — заново. Активный — по `active` или по текущему адресу. */

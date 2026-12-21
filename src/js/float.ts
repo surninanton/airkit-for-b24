@@ -49,12 +49,13 @@ export function showFloat(anchor: HTMLElement, panel: HTMLElement, options: Floa
   };
   const onResize = () => reposition();
   const releaseLayer = pushLayer(() => { close(); anchor.focus?.({ preventScroll: true }); });
-  setTimeout(() => document.addEventListener('pointerdown', onDown, true), 0);
+  const subscribe = setTimeout(() => { if (!closed) document.addEventListener('pointerdown', onDown, true); }, 0);
   window.addEventListener('resize', onResize);
 
   function close() {
     if (closed) return;
     closed = true;
+    clearTimeout(subscribe);
     releaseLayer();
     document.removeEventListener('pointerdown', onDown, true);
     window.removeEventListener('resize', onResize);

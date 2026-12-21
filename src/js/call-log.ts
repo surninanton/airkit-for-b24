@@ -91,6 +91,7 @@ export interface CallLogHandle {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDate = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
+const isoOf = (d: ChatDate) => { const x = toDate(d); return Number.isNaN(x.getTime()) ? undefined : x.toISOString(); };
 const fmtTime = (d: ChatDate) => { const x = toDate(d); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
 export const formatCallDuration = (s: number | string | undefined): string => {
   if (s == null || s === '') return '';
@@ -142,7 +143,7 @@ export function createCallLog(host: HTMLElement, options: CallLogOptions): CallL
       lead,
       h('span', { class: 'b24-calllog__body' }, h('span', { class: 'b24-calllog__title' }, it.title), sub ? h('span', { class: 'b24-calllog__subtitle' }, sub) : '',
         brand, badge ? h('span', { class: `b24-calllog__badge is-${badge.tone ?? 'default'}` }, badge.text) : ''),
-      h('span', { class: 'b24-calllog__meta' }, h('time', { class: 'b24-calllog__time', datetime: toDate(it.time).toISOString() }, fmtTime(it.time)), dur || recIcon ? h('span', { class: 'b24-calllog__duration' }, recIcon ? h('span', { class: 'b24-calllog__rec', title: t('Есть запись разговора'), role: 'img', 'aria-label': t('Есть запись разговора') }, html(icon('mic', { size: 12 }))) : '', dur) : ''),
+      h('span', { class: 'b24-calllog__meta' }, h('time', { class: 'b24-calllog__time', datetime: isoOf(it.time) }, fmtTime(it.time)), dur || recIcon ? h('span', { class: 'b24-calllog__duration' }, recIcon ? h('span', { class: 'b24-calllog__rec', title: t('Есть запись разговора'), role: 'img', 'aria-label': t('Есть запись разговора') }, html(icon('mic', { size: 12 }))) : '', dur) : ''),
     );
     const dir = it.missed ? t('пропущенный') : it.direction === 'out' ? t('исходящий') : t('входящий');
     row.setAttribute('aria-label', `${it.title}, ${dir}, ${fmtTime(it.time)}${dur ? `, ${dur}` : ''}${badge ? `, ${badge.text}` : ''}`);

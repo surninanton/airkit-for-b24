@@ -271,7 +271,7 @@ export function datepicker(input: HTMLInputElement, options: DatePickerOptions =
     document.addEventListener('mousedown', onDocDown);
     addEventListener('resize', position);
     addEventListener('scroll', position, true);
-    releaseLayer = pushLayer(() => { close(); input.focus(); });
+    releaseLayer = pushLayer(() => { close(); suppressOpen = true; input.focus(); suppressOpen = false; });
   }
 
   function close() {
@@ -286,7 +286,8 @@ export function datepicker(input: HTMLInputElement, options: DatePickerOptions =
     releaseLayer();
   }
 
-  const onFocus = () => open();
+  let suppressOpen = false; // программный возврат фокуса в поле (Esc) — не открывать снова
+  const onFocus = () => { if (!suppressOpen) open(); };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown' && opened) { e.preventDefault(); popup.querySelector<HTMLElement>('.b24-calendar__day[tabindex="0"]')?.focus(); }
     if (e.key === 'Enter') { close(); normalize(); }

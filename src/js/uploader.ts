@@ -109,6 +109,7 @@ function xhrUpload(url: string, file: File, opts: UploaderOptions, ctx: UploadCo
 
 /** Загрузчик файлов: drag & drop, вставка из буфера, превью, прогресс, повтор. */
 export function createUploader(container: HTMLElement, options: UploaderOptions = {}): UploaderHandle {
+  let destroyed = false;
   const {
     multiple = true, accept, maxSize, maxFiles, name, view = 'list', compact, disabled,
     title = multiple ? t('Перетащите файлы сюда') : t('Перетащите файл сюда'),
@@ -222,8 +223,7 @@ export function createUploader(container: HTMLElement, options: UploaderOptions 
       update(f.uid, { status: 'error', error: (err as Error)?.message ?? t('Ошибка загрузки') });
     } finally {
       controllers.delete(f.uid);
-      syncForm();
-      emit();
+      if (!destroyed) { syncForm(); emit(); }
     }
   }
 
@@ -296,10 +296,12 @@ export function createUploader(container: HTMLElement, options: UploaderOptions 
     remove: (uid) => remove(uid),
     clear: () => [...files].forEach((f) => remove(f.uid)),
     whenDone: () => new Promise((resolve) => {
-      const check = () => (files.some((f) => f.status === 'uploading' || f.status === 'pending') ? setTimeout(check, 100) : resolve(files.map((f) => ({ ...f }))));
+      // после destroy() загрузки прерваны — не ждать вечно
+      const check = () => (!destroyed && files.some((f) => f.status === 'uploading' || f.status === 'pending') ? setTimeout(check, 100) : resolve(files.map((f) => ({ ...f }))));
       check();
     }),
     destroy() {
+      destroyed = true;
       controllers.forEach((c) => c.abort());
       files.forEach((f) => f.preview?.startsWith('blob:') && URL.revokeObjectURL(f.preview));
       root.remove();

@@ -60,6 +60,8 @@
 .b24-dialog--compact .b24-dialog__item { min-height: 32px; }
 
 /* ── Combobox (поле-триггер для select с поиском) ───────── */
+/* исходный <select> под комбобоксом: невидим, но участвует в форме и required-валидации */
+select.b24-combobox__native { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; clip: rect(0 0 0 0); }
 .b24-combobox {
   position: relative;
   display: flex;

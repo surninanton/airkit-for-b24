@@ -33,6 +33,7 @@ const toDate = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
 const pad = (n: number) => String(n).padStart(2, '0');
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const dayNum = (d: Date) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
+const isoOf = (d: Date) => (Number.isNaN(d.getTime()) ? undefined : d.toISOString());
 
 /** Время в списке диалогов: сегодня — «14:05», вчера — «вчера», за неделю — «пн», раньше — «12.11», в прошлом году — «12.11.25». */
 export function formatChatListTime(value: ChatDate, now = new Date()): string {
@@ -49,6 +50,7 @@ export function formatChatListTime(value: ChatDate, now = new Date()): string {
 /** Разделитель дат в ленте: «Сегодня», «Вчера», «16 ноября», «16 ноября 2025». */
 export function formatChatDay(value: ChatDate, now = new Date()): string {
   const d = toDate(value);
+  if (Number.isNaN(d.getTime())) return '';
   const diff = dayNum(now) - dayNum(d);
   if (diff === 0) return t('Сегодня');
   if (diff === 1) return t('Вчера');
@@ -1135,7 +1137,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       bubble.append(h('div', { class: 'b24-chat-msg__important' }, html(icon('megaphone', { size: 12 })), h('span', {}, t('Важное'))));
     }
     if (m.dir === 'note') bubble.append(h('div', { class: 'b24-chat-msg__note' }, html(icon('lock', { size: 12 })), h('span', {}, options.noteLabel ?? t('Видят только сотрудники'))));
-    if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), h('time', { datetime: d.toISOString() }, hm(d))));
+    if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), h('time', { datetime: isoOf(d) }, hm(d))));
     else if (m.author && !grouped) bubble.append(h('div', { class: 'b24-chat-msg__author' }, m.author));
     const del = !!m.deleted;
     if (del) bubble.append(h('div', { class: 'b24-chat-msg__deleted' }, t('Сообщение удалено')));
@@ -1162,7 +1164,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       const ed = m.edited === true ? null : toDate(m.edited);
       meta.append(h('span', { class: 'b24-chat-msg__edited', title: ed && !isNaN(ed.getTime()) ? `${t('Изменено')} ${formatChatDay(ed)}, ${hm(ed)}` : undefined }, t('изменено')));
     }
-    meta.append(h('time', { datetime: d.toISOString() }, hm(d)), del ? '' : statusIcon(m));
+    meta.append(h('time', { datetime: isoOf(d) }, hm(d)), del ? '' : statusIcon(m));
     const inBubble = !del && !!options.reactionsInBubble && !!m.reactions?.some((r) => r.count > 0);
     const reactionChips = (): HTMLElement => {
       const chips = h('div', { class: 'b24-chat-reactions', role: 'group', 'aria-label': t('Реакции') });

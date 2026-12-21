@@ -19,9 +19,14 @@ function bx(): BX24Like | undefined {
 
 export const isInPortal = (): boolean => !!bx() && window.parent !== window;
 
-export function ready(): Promise<void> {
+/** Ждёт BX24.init. Вне портала (скрипт BX24 есть, а фрейма нет) init не отвечает — через timeoutMs (3 с) резолвимся сами. */
+export function ready(timeoutMs = 3000): Promise<void> {
   const api = bx();
-  return new Promise((resolve) => (api?.init ? api.init(resolve) : resolve()));
+  if (!api?.init) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs);
+    api.init!(() => { clearTimeout(timer); resolve(); }); // метод BX24 — вызываем на объекте
+  });
 }
 
 export function fitFrame(): void {
@@ -53,7 +58,8 @@ export function autoFitFrame(options: AutoFitOptions | Element = {}): () => void
   const opts: AutoFitOptions = options instanceof Element ? { target: options } : options;
   const target = opts.target ?? document.body;
   const api = bx();
-  if (!api?.fitWindow || typeof ResizeObserver === 'undefined') return () => {};
+  // вне фрейма портала (отладка во вкладке с подключённым BX24) макет не трогаем
+  if (!api?.fitWindow || !isInPortal() || typeof ResizeObserver === 'undefined') return () => {};
   const root = document.documentElement;
   // Стартовая высота фрейма — до первой подгонки
   const floor = Math.max(0, Math.floor(opts.minHeight === undefined || opts.minHeight === 'initial' ? window.innerHeight : opts.minHeight));

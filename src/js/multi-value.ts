@@ -88,7 +88,9 @@ export function multiValue(container: HTMLElement, options: MultiValueOptions = 
     for (const v of values) hidden.append(h('input', { type: 'hidden', name: inputName, value: v }));
   };
 
+  let blurTimer = 0;
   function closeEditor() {
+    clearTimeout(blurTimer);
     tp?.destroy();
     tp = null;
     editor = null;
@@ -188,7 +190,7 @@ export function multiValue(container: HTMLElement, options: MultiValueOptions = 
         root.querySelectorAll('.b24-multi__chip').forEach((c, i) => { if (i === values.length) c.remove(); });
       }
     });
-    input.addEventListener('blur', () => setTimeout(() => { if (!done && document.activeElement !== input) finish(input.value || null); }, 0));
+    input.addEventListener('blur', () => { blurTimer = window.setTimeout(() => { if (!done && document.activeElement !== input) finish(input.value || null); }, 0); });
     input.focus();
   }
 

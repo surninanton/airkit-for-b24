@@ -18,7 +18,10 @@ export const EntityEditor = forwardRef<EntityEditorHandle | null, EntityEditorPr
   const editingCb = useRef(onEditingChange);
   editingCb.current = onEditingChange;
 
-  useImperativeHandle(ref, () => inst.current!, []);
+  // инстанс создаётся в useEffect, позже useImperativeHandle — отдаём прокси к текущему инстансу
+  useImperativeHandle(ref, () => new Proxy({} as EntityEditorHandle, {
+    get: (_t, prop) => { const v = (inst.current as unknown as Record<PropertyKey, unknown> | null)?.[prop]; return typeof v === 'function' ? v.bind(inst.current) : v; },
+  }), []);
 
   const structure = JSON.stringify([options.fields.map((f) => [f.id, f.type, f.required, f.readonly, f.options]), options.sections, options.readonly]);
   useEffect(() => {
@@ -35,7 +38,7 @@ export const EntityEditor = forwardRef<EntityEditorHandle | null, EntityEditorPr
       if (now !== last) { last = now; editingCb.current?.(now); }
     });
     mo.observe(host.current, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-    return () => { mo.disconnect(); editor.destroy(); inst.current = null; };
+    return () => { mo.disconnect(); if (last) editingCb.current?.(false); editor.destroy(); inst.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [structure]);
 

@@ -7,6 +7,7 @@ import { formatChatDay, type ChatDate } from './chat';
 import { openContextMenu, type ContextMenuItem } from './context-menu';
 import { openSidePanel, type SidePanelHandle } from './sidepanel';
 import { plural } from './controls';
+import { toast } from './toast';
 
 /* ── Центр уведомлений ───────────────────────────────────────
  * Как уведомления Б24 / Пачки: шапка (колокольчик, «Уведомления», «Фильтр + поиск», «Очистить все», «•••»),
@@ -148,14 +149,15 @@ export function createNotifications(host: HTMLElement, options: NotificationsOpt
           e.stopPropagation();
           const r = options.onAction?.(n.id, a.id, n);
           if (!n.read) { n.read = true; options.onRead?.(n.id); }
-          if (r && typeof (r as Promise<unknown>).then === 'function') { busy.add(n.id); render(); try { await r; } finally { busy.delete(n.id); render(); } }
+          if (r && typeof (r as Promise<unknown>).then === 'function') { busy.add(n.id); render(); try { await r; } catch (err) { toast(err instanceof Error && err.message ? err.message : t('Не удалось выполнить действие'), { type: 'danger' }); } finally { busy.delete(n.id); render(); } }
           else render();
         });
         return b;
       }));
       foot.append(acts);
     } else if (n.answered && n.actions?.length) foot.append(h('span', { class: 'b24-notify__answered' }, html(icon('check', { size: 14 })), typeof n.answered === 'string' ? n.answered : t('Ответ отправлен')));
-    foot.append(h('time', { class: 'b24-notify__time', datetime: d.toISOString(), title: `${formatChatDay(d)}, ${hm(d)}` }, hm(d)));
+    const valid = !Number.isNaN(d.getTime());
+    foot.append(h('time', { class: 'b24-notify__time', datetime: valid ? d.toISOString() : undefined, title: valid ? `${formatChatDay(d)}, ${hm(d)}` : undefined }, valid ? hm(d) : ''));
     const tools = h('div', { class: 'b24-notify__tools' });
     if (!n.read) {
       const r = h('button', { type: 'button', class: 'b24-notify__tool', 'aria-label': t('Отметить прочитанным'), title: t('Отметить прочитанным') }, html(icon('check', { size: 14 })));
@@ -221,7 +223,7 @@ export function createNotifications(host: HTMLElement, options: NotificationsOpt
     if (!hasMore || loading || !options.onLoadMore) return;
     if (list.scrollTop + list.clientHeight < list.scrollHeight - 80) return;
     loading = true; render();
-    try { await options.onLoadMore(); } finally { loading = false; render(); }
+    try { await options.onLoadMore(); } catch (err) { console.error('[airkit-for-b24] notifications onLoadMore:', err); } finally { loading = false; render(); }
   });
   render();
 

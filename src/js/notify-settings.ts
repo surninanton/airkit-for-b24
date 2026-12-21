@@ -2,6 +2,7 @@ import { h } from './dom';
 import { t } from './i18n';
 import { openSidePanel, type SidePanelHandle } from './sidepanel';
 import { timepicker, type TimePickerHandle } from './timepicker';
+import { toast } from './toast';
 
 /* ── Настройки уведомлений ──────────────────────────────────
  * Таблица «тип уведомления × канал доставки» с переключателями: строки — типы (с заголовками групп),
@@ -200,11 +201,13 @@ export function openNotifySettings(options: NotifySettingsOptions & { title?: st
     const cancel = h('button', { type: 'button', class: 'b24-btn b24-btn--link', 'data-nset': 'cancel' }, t('Отмена'));
     save.addEventListener('click', async () => {
       save.disabled = true;
-      save.classList.add('is-loading');
+      save.classList.add('b24-btn--loading');
       try {
         const r = await options.onSave!(handle.getState());
         if (r !== false) void panel.close();
-      } finally { save.disabled = false; save.classList.remove('is-loading'); }
+      } catch (err) {
+        toast(err instanceof Error && err.message ? err.message : t('Не удалось сохранить'), { type: 'danger' });
+      } finally { save.disabled = false; save.classList.remove('b24-btn--loading'); }
     });
     cancel.addEventListener('click', () => void panel.close());
     footer.append(save, cancel);

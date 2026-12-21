@@ -120,8 +120,11 @@ export function toBitrixFilter(fields: FilterField[], state: FilterState, search
       case 'checkbox': out[`=${key}`] = v; break;
       case 'number': {
         const { from, to } = v as NumberRange;
-        if (from) out[`>=${key}`] = Number(String(from).replace(/\s/g, '').replace(',', '.'));
-        if (to) out[`<=${key}`] = Number(String(to).replace(/\s/g, '').replace(',', '.'));
+        const num = (x: unknown) => { const n = Number(String(x).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+        const a = from ? num(from) : null;
+        const b = to ? num(to) : null;
+        if (a != null) out[`>=${key}`] = a;
+        if (b != null) out[`<=${key}`] = b;
         break;
       }
       case 'date': {

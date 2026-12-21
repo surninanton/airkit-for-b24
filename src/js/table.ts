@@ -22,7 +22,8 @@ export function initSortableTable(table: HTMLTableElement): void {
       const event = new CustomEvent('b24:sort', { detail: { index, key: th.dataset.key, dir }, bubbles: true, cancelable: true });
       if (!table.dispatchEvent(event)) return; // серверная сортировка: preventDefault()
       const body = table.tBodies[0];
-      const rows = Array.from(body.rows);
+      // строка «нет данных» / группа (одна ячейка на всю ширину) не сортируется
+      const rows = Array.from(body.rows).filter((r) => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
       const value = (row: HTMLTableRowElement) => {
         const cell = row.cells[index];
         return cell?.dataset.sortValue ?? cell?.textContent?.trim() ?? '';

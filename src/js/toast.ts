@@ -146,7 +146,7 @@ export function toast(message: string, options: ToastOptions = {}): ToastHandle 
 
   if (action) {
     const btn = h('button', { type: 'button', class: 'b24-toast__action' }, ...(action.icon ? [h('span', { class: 'b24-toast__action-icon', 'aria-hidden': 'true' }, html(icon(action.icon, { size: 16 })))] : []), action.label);
-    btn.addEventListener('click', () => { action.onClick(); void close('action'); });
+    btn.addEventListener('click', () => { try { action.onClick(); } finally { void close('action'); } });
     el.append(btn);
   }
   if (secondaryAction) {

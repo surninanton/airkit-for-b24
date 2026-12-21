@@ -14,6 +14,7 @@ export function initTabs(container: HTMLElement, onChange?: (id: string) => void
       const active = tab.dataset.b24Tab === id;
       tab.setAttribute('role', 'tab');
       tab.setAttribute('aria-selected', String(active));
+      tab.classList.toggle('is-active', active);
       tab.tabIndex = active ? 0 : -1;
       if (active && focus) tab.focus();
     }
@@ -33,6 +34,7 @@ export function initTabs(container: HTMLElement, onChange?: (id: string) => void
   container.addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     const list = tabs();
+    if (!list.length) return;
     const i = list.findIndex((t) => t.getAttribute('aria-selected') === 'true');
     const next = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
     select(next.dataset.b24Tab!, true);

@@ -43,7 +43,10 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
     trigger.setAttribute('aria-labelledby', label.id);
     label.addEventListener('click', (e) => { e.preventDefault(); trigger.focus(); });
   }
-  select.hidden = true;
+  // не hidden: скрытый required-select блокирует отправку формы без подсказки («not focusable»)
+  select.classList.add('b24-combobox__native');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
   select.after(trigger);
 
   let dialog: EntityDialogHandle | null = null;
@@ -154,7 +157,9 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
       mo.disconnect();
       select.removeEventListener('change', onExternalChange);
       trigger.remove();
-      select.hidden = false;
+      select.classList.remove('b24-combobox__native');
+      select.removeAttribute('tabindex');
+      select.removeAttribute('aria-hidden');
     },
   };
 }

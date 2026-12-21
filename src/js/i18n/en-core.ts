@@ -109,4 +109,5 @@ export const enCore: Record<string, string> = {
   'Приложение в Маркетплейсе': 'App on Marketplace',
   'Непрочитанных ответов: {n}': 'Unread replies: {n}',
   'непрочитанных: {n}': 'unread: {n}',
+  'Не удалось выполнить действие': 'Action failed',
 };

@@ -290,6 +290,8 @@ export function createChart(root: HTMLElement, initial: ChartOptions): ChartHand
     if (o.height) root.style.setProperty('--b24-chart-h', `${o.height}px`);
     const W = plot.clientWidth || 600;
     const H = plot.clientHeight || o.height || (donut ? 180 : 240);
+    root.classList.toggle('is-empty', !o.series.length || !o.labels.length);
+    if (!o.series.length || !o.labels.length) { svg = null; renderLegend(); renderTable(); return; }
     if (donut) renderDonut(Math.min(W, H)); else renderXY(W, H);
     renderLegend();
     renderTable();

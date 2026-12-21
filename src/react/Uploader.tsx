@@ -17,7 +17,10 @@ export const Uploader = forwardRef<UploaderHandle | null, UploaderProps>(functio
   const upload = useRef(options.upload);
   upload.current = options.upload;
 
-  useImperativeHandle(ref, () => inst.current!, []);
+  // инстанс создаётся в useEffect, позже useImperativeHandle — отдаём прокси к текущему инстансу
+  useImperativeHandle(ref, () => new Proxy({} as UploaderHandle, {
+    get: (_t, prop) => { const v = (inst.current as unknown as Record<PropertyKey, unknown> | null)?.[prop]; return typeof v === 'function' ? v.bind(inst.current) : v; },
+  }), []);
 
   // пересоздаём только при смене «структурных» опций
   const key = JSON.stringify([options.multiple, options.accept, options.maxSize, options.maxFiles, options.url, options.name, options.view, options.compact, options.disabled, !!options.upload]);

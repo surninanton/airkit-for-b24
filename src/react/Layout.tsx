@@ -134,7 +134,7 @@ export function PageHeader({ menu, title, create, selectors, filter, tools, view
     <header ref={ref} className={cx('b24-page-header', light && 'b24-page-header--light')}>
       {menu?.length ? (
         <div className="b24-page-header__nav">
-          <nav ref={menuRef} className={cx('b24-topnav b24-page-header__menu', dock?.docked && 'is-docked')} aria-label={t('Разделы')} aria-hidden={dock?.docked || undefined}>
+          <nav ref={menuRef} className={cx('b24-topnav b24-page-header__menu', dock?.docked && 'is-docked')} aria-label={t('Разделы')} inert={dock?.docked || undefined}>
             <MenuItems menu={menu} />
           </nav>
           {dock?.docked && dock.slot ? <DockedMenu menu={menu} slot={dock.slot} /> : null}

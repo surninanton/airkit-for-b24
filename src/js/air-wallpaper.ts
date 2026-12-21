@@ -131,12 +131,15 @@ export function clearAirWallpaper(root: HTMLElement = document.documentElement):
 }
 
 /** Ставит обои и подбирает затемнение. null — штатный фон. Возвращает замер (или значения по умолчанию, если картинку не прочитать). */
+let seq = 0;
 export async function setAirWallpaper(src: string | null, options: WallpaperOptions = {}): Promise<WallpaperAnalysis | null> {
   const root = options.root ?? document.documentElement;
+  const my = ++seq;
   if (!src) { clearAirWallpaper(root); return null; }
   let img: HTMLImageElement | null = null;
   let analysis: WallpaperAnalysis | null = null;
   try { img = await loadImage(src, true); analysis = analyze(img, options); } catch { img = null; }
+  if (my !== seq) return analysis ?? FALLBACK; // пока грузилась — поставили другие обои или сняли
   if (!analysis) analysis = FALLBACK;
   apply(src, analysis, root);
   current = { src, img, options };

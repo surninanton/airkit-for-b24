@@ -174,7 +174,8 @@ export function initRepeater(root: HTMLElement): () => void {
       const i = rows().indexOf(row!);
       row?.remove();
       renumber();
-      (rows()[i] ?? rows()[i - 1])?.querySelector<HTMLElement>('input, select, textarea')?.focus() ?? addBtn?.focus();
+      const next = (rows()[i] ?? rows()[i - 1])?.querySelector<HTMLElement>('input, select, textarea');
+      (next ?? addBtn)?.focus();
     }
   };
   root.addEventListener('click', onClick);

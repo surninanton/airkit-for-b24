@@ -42,6 +42,9 @@ export function initComposer(root: HTMLElement, onSubmit?: (text: string, tab: s
     try {
       await onSubmit?.(text, tab);
       if (root.dispatchEvent(ev)) { input.value = ''; input.dispatchEvent(new Event('input')); sync(); root.classList.remove('is-expanded'); }
+    } catch (err) {
+      // текст остаётся в поле; приложение показывает ошибку по событию
+      root.dispatchEvent(new CustomEvent('b24:composer-error', { detail: { text, tab, error: err }, bubbles: true }));
     } finally {
       submitBtn?.classList.remove('b24-btn--loading');
     }
