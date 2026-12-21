@@ -571,6 +571,8 @@ export interface ChatMessage {
   jump?: string;
   /** подпись ссылки jump (по умолчанию «Перейти к сообщению») */
   jumpLabel?: string;
+  /** часть text (первое вхождение, например цитата «…»), которая становится ссылкой-переходом вместо отдельной ссылки справа; не найдена — ссылка справа как обычно */
+  jumpText?: string;
   /** для dir: 'system': своё действие справа от текста вместо jump */
   action?: { label: string; onClick: () => void };
   text?: string;
@@ -1122,9 +1124,18 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   const pinBadge = (p: ChatPinnedMessage): HTMLElement => h('span', { class: 'b24-chat-msg__pin', title: [t('Закреплено'), p.colorName].filter(Boolean).join(' · '), role: 'img', 'aria-label': t('Закреплено'), ...(p.color ? { style: `color:${p.color}` } : {}) }, html(icon('pin', { size: 12 })));
   const buildMessage = (m: ChatMessage, prev?: ChatMessage): HTMLElement => {
     if (m.dir === 'system') {
-      const sys = h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}${m.jump || m.action ? ' has-action' : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, h('span', {}, m.text ?? ''));
+      const text = m.text ?? '';
+      const at = m.jump && m.jumpText ? text.indexOf(m.jumpText) : -1;
+      const inline = at >= 0; // кусок текста — ссылка-переход, отдельной ссылки справа нет
+      const span = h('span', {});
+      if (inline) {
+        const link = h('button', { type: 'button', class: 'b24-chat-system__link', 'aria-label': m.jumpLabel ?? t('Перейти к сообщению'), title: m.jumpLabel ?? t('Перейти к сообщению') }, m.jumpText!);
+        link.addEventListener('click', (e) => { e.stopPropagation(); void handle.jumpTo(m.jump!); });
+        span.append(text.slice(0, at), link, text.slice(at + m.jumpText!.length));
+      } else span.textContent = text;
+      const sys = h('div', { class: `b24-chat-system${m.tone ? ` b24-chat-system--${m.tone}` : ''}${(m.jump && !inline) || m.action ? ' has-action' : ''}`, 'data-id': m.id, ...(m.tone === 'danger' ? { role: 'alert' } : {}) }, span);
       // ссылка-действие справа: «Перейти к сообщению» (jump → jumpTo с подсветкой) или своё action
-      const act = m.action ?? (m.jump ? { label: m.jumpLabel ?? t('Перейти к сообщению'), onClick: () => { void handle.jumpTo(m.jump!); } } : null);
+      const act = m.action ?? (m.jump && !inline ? { label: m.jumpLabel ?? t('Перейти к сообщению'), onClick: () => { void handle.jumpTo(m.jump!); } } : null);
       if (act) {
         const b = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-chat-system__action' }, act.label);
         b.addEventListener('click', (e) => { e.stopPropagation(); act.onClick(); });

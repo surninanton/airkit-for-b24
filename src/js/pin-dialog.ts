@@ -8,8 +8,10 @@ import { modal } from './modal';
  */
 export interface PinColor { id: string; name: string; /** CSS-цвет метки */ color: string }
 export interface PinDialogOptions {
-  /** палитра (шесть цветов с названиями) */
+  /** палитра (шесть цветов с названиями); пустой массив или showColors: false — без меток, в результате color/colorValue/colorName пустые */
   colors: PinColor[];
+  /** false — блок «Цвет закрепа» скрыт (то же, что colors: []) */
+  showColors?: boolean;
   title?: string;
   /** выбранный цвет по умолчанию (id); иначе первый */
   color?: string;
@@ -22,8 +24,10 @@ export interface PinDialogOptions {
 export interface PinDialogResult { color: string; colorValue: string; colorName: string; scope: 'me' | 'all' }
 
 export function pinDialog(options: PinDialogOptions): Promise<PinDialogResult | null> {
-  const colors = options.colors;
+  const colors = options.showColors === false ? [] : options.colors;
   const allowAll = options.allowAll ?? true;
+  // ни меток, ни выбора «для всех» — спрашивать нечего: закрепляем для себя без окна
+  if (!colors.length && !allowAll) return Promise.resolve({ color: '', colorValue: '', colorName: '', scope: 'me' });
   let color = options.color && colors.some((c) => c.id === options.color) ? options.color : colors[0]?.id;
   let scope: 'me' | 'all' = allowAll ? options.scope ?? 'me' : 'me';
   const uid = Math.random().toString(36).slice(2, 7);
@@ -42,7 +46,7 @@ export function pinDialog(options: PinDialogOptions): Promise<PinDialogResult | 
       input.addEventListener('change', () => { scope = v; });
       return h('label', { class: 'b24-check', 'data-scope': v }, input, h('span', {}, label));
     }));
-  const body = h('div', { class: 'b24-pin-dialog' }, field(t('Цвет закрепа'), swatches), ...(allowAll ? [field(t('Закрепить'), scopes)] : []));
+  const body = h('div', { class: 'b24-pin-dialog' }, ...(colors.length ? [field(t('Цвет закрепа'), swatches)] : []), ...(allowAll ? [field(t('Закрепить'), scopes)] : []));
   return new Promise<PinDialogResult | null>((resolve) => {
     const m = modal({
       title: options.title ?? t('Закрепить сообщение'),
@@ -53,8 +57,8 @@ export function pinDialog(options: PinDialogOptions): Promise<PinDialogResult | 
           text: options.submitText ?? t('Закрепить'), variant: 'primary', closes: false,
           onClick: (ctx) => {
             const c = colors.find((x) => x.id === color);
-            if (!c) return false;
-            void ctx.close({ color: c.id, colorValue: c.color, colorName: c.name, scope } satisfies PinDialogResult);
+            if (colors.length && !c) return false;
+            void ctx.close({ color: c?.id ?? '', colorValue: c?.color ?? '', colorName: c?.name ?? '', scope } satisfies PinDialogResult);
             return false;
           },
         },

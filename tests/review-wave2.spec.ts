@@ -79,6 +79,7 @@ test('системное сообщение с jump: ссылка «Перейт
     const msgs = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, dir: i % 2 ? 'out' : 'in', author: 'Иван Примеров', text: `Сообщение ${i}`, time: new Date(2026, 2, 10, 10, i) }));
     msgs.push({ id: 'sys1', dir: 'system', text: 'Мария Образцова открепила сообщение: «Сообщение 3»', jump: 'm3', time: new Date(2026, 2, 10, 11) } as any);
     msgs.push({ id: 'sys2', dir: 'system', text: 'Нужно действие', action: { label: 'Сделать', onClick: () => (window as any).__sys.push('act') }, time: new Date(2026, 2, 10, 11, 1) } as any);
+    msgs.push({ id: 'sys3', dir: 'system', text: 'Пётр Тестов открепил сообщение: «Сообщение 5»', jump: 'm5', jumpText: '«Сообщение 5»', time: new Date(2026, 2, 10, 11, 2) } as any);
     (window as any).__sysFeed = B.createChatFeed(host, { messages: msgs });
   });
   const feed = page.locator('#sys-feed');
@@ -86,7 +87,29 @@ test('системное сообщение с jump: ссылка «Перейт
   await expect(sys).toContainText('открепила сообщение');
   await sys.getByRole('button', { name: 'Перейти к сообщению' }).click();
   await expect(feed.locator('.b24-chat-msg[data-id="m3"]')).toHaveClass(/is-flash/);
+  // jumpText: ссылкой становится цитата внутри текста, отдельной ссылки справа нет
+  const sys3 = feed.locator('.b24-chat-system[data-id="sys3"]');
+  await expect(sys3.locator('.b24-chat-system__action')).toHaveCount(0);
+  await expect(sys3.locator('.b24-chat-system__link')).toHaveText('«Сообщение 5»');
+  await expect(sys3).toHaveText('Пётр Тестов открепил сообщение: «Сообщение 5»');
+  await sys3.locator('.b24-chat-system__link').click();
+  await expect(feed.locator('.b24-chat-msg[data-id="m5"]')).toHaveClass(/is-flash/);
   await feed.locator('.b24-chat-system[data-id="sys2"]').getByRole('button', { name: 'Сделать' }).click();
   expect(await page.evaluate(() => (window as any).__sys)).toEqual(['act']);
+  expect(errors()).toEqual([]);
+});
+
+test('pinDialog без меток: colors: [] — только «Для себя / Для всех», результат с пустым цветом; без allowAll — сразу { scope: "me" } без окна', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html');
+  const quick = await page.evaluate(() => (window as any).B24UI.pinDialog({ colors: [], allowAll: false }));
+  expect(quick).toEqual({ color: '', colorValue: '', colorName: '', scope: 'me' });
+  await expect(page.locator('.b24-pin-dialog')).toHaveCount(0);
+  const pending = page.evaluate(() => (window as any).B24UI.pinDialog({ colors: [] }));
+  const dlg = page.locator('.b24-pin-dialog');
+  await expect(dlg).toBeVisible();
+  await expect(dlg.locator('.b24-pin-dialog__colors')).toHaveCount(0);
+  await dlg.locator('[data-scope="all"]').click();
+  await page.getByRole('button', { name: 'Закрепить', exact: true }).click();
+  expect(await pending).toEqual({ color: '', colorValue: '', colorName: '', scope: 'all' });
   expect(errors()).toEqual([]);
 });
