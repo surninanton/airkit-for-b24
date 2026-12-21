@@ -74,7 +74,7 @@ export { createCounterPanel, type CounterPanelItem, type CounterPanelOptions, ty
 export { createPageHeader, checkLayout, warnLayout, type PageHeaderOptions, type PageHeaderHandle, type PageHeaderMenuItem, type PageHeaderCreate, type PageHeaderCreateItem, type PageHeaderView, type PageHeaderCounter, type PageHeaderSlot } from './page-header';
 export { createVendor, checkVendor, getVendor, type VendorOptions, type VendorHandle, type VendorLink } from './vendor';
 export { initGallery, openLightbox, initTopnav, initSiteHeader, initAnchorNav, initVideo, initToc, initCookieNotice, initThemeSwitch, applyStoredTheme, type GalleryItem, type GalleryHandle, type LightboxOptions } from './site';
-export { initGrid, getGrid, type GridOptions, type GridHandle, type GridRowAction, type GridGroupAction, type GridPagination } from './grid';
+export { initGrid, getGrid, type GridOptions, type GridHandle, type GridRowAction, type GridGroupAction, type GridPagination, type CellEditConfig, type CellEditContext, type CellEditType, type CellEditDisplay } from './grid';
 export { chatMarkup } from './chat-markup';
 export { pickWallpaper, type WallpaperItem, type WallpaperCategory, type WallpaperPickerOptions } from './wallpaper';
 export { createDisclosure, type DisclosureOptions, type DisclosureHandle } from './disclosure';

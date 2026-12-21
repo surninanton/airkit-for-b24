@@ -185,8 +185,9 @@ export interface SchedulerOptions {
   /** прокрутка шкалы при открытии и смене вида: 'now' — к сегодня / «сейчас» на треть ширины (по умолчанию), 'center' — то же по центру
    *  (в дне — «сейчас», в остальных видах — сегодняшний день), 'start' — к началу периода (в дне — к первому видимому часу) */
   initialScroll?: 'now' | 'start' | 'center';
-  /** подсказка над встречей; по умолчанию — название, время, сотрудник */
-  tooltip?: (event: SchedulerEvent, resource?: SchedulerResource) => string;
+  /** подсказка над встречей; по умолчанию — название, время, сотрудник.
+   *  Строка вставляется как HTML — данные экранируйте (escapeHtml) или верните Node */
+  tooltip?: (event: SchedulerEvent, resource?: SchedulerResource) => string | Node;
   onChange?: (change: SchedulerChange) => void | Promise<unknown>;
   onCreate?: (draft: SchedulerDraft) => void | SchedulerEvent | Promise<SchedulerEvent | void>;
   /** окно редактирования: клик, двойной клик или Enter по встрече, «Изменить» в меню; новая встреча после выделения — тоже через окно */
@@ -525,10 +526,12 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   let legendKey = '';
   const renderLegend = () => {
     if (!legend) return;
-    const item = (label: string, bg: string, hint?: string) => `<span><i style="background:${bg}"></i>${escapeHtml(label)}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>`;
+    // цвета приходят из данных приложения: в атрибут style попадает только валидный CSS-цвет
+    const safeColor = (c: string | undefined, fallback: string) => (c && typeof CSS !== 'undefined' && CSS.supports('color', c) ? c : fallback);
+    const item = (label: string, bg: string, hint?: string) => `<span><i style="background:${escapeHtml(bg)}"></i>${escapeHtml(label)}${hint ? `<small>${escapeHtml(hint)}</small>` : ''}</span>`;
     const kinds = new Set(bands.map((b) => b.kind));
     const out = o.eventTypes?.length
-      ? o.eventTypes.map((ty) => item(ty.label, `color-mix(in srgb, ${ty.color ?? 'var(--b24-color-primary)'} 25%, var(--b24-bg-surface)); box-shadow: inset 2px 0 0 ${ty.color ?? 'var(--b24-color-primary)'}`, ty.hint))
+      ? o.eventTypes.map((ty) => { const c = safeColor(ty.color, 'var(--b24-color-primary)'); return item(ty.label, `color-mix(in srgb, ${c} 25%, var(--b24-bg-surface)); box-shadow: inset 2px 0 0 ${c}`, ty.hint); })
       : [item(t('Встреча'), 'color-mix(in srgb, var(--b24-color-primary) 25%, var(--b24-bg-surface))')];
     if (o.legend !== 'types') {
       if (kinds.has('work')) {
@@ -540,7 +543,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
       if (kinds.has('trip')) out.push(item(t('Командировка'), 'repeating-linear-gradient(135deg, var(--b24-color-soft-blue-1) 0 3px, transparent 3px 6px)'));
       const custom = new Map<string, string | undefined>();
       for (const b of bands) if (!KNOWN_BANDS.has(b.kind) && b.label && !custom.has(b.label)) custom.set(b.label, b.color);
-      for (const [label, color] of custom) out.push(item(label, `repeating-linear-gradient(135deg, color-mix(in srgb, ${color ?? 'var(--b24-text-subtle)'} 35%, transparent) 0 3px, transparent 3px 6px)`));
+      for (const [label, color] of custom) out.push(item(label, `repeating-linear-gradient(135deg, color-mix(in srgb, ${safeColor(color, 'var(--b24-text-subtle)')} 35%, transparent) 0 3px, transparent 3px 6px)`));
       out.push(item(t('Пересечение'), 'transparent; box-shadow: inset 0 0 0 1.5px var(--b24-color-danger)'));
     }
     const markup = out.join('');
@@ -919,8 +922,8 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   /* ── подсказка ── */
   const resById = (id: string) => resources.find((r) => r.id === id);
   const evById = (id: string) => events.find((e) => e.id === id);
-  const showTip = (text: string, cx: number, cy: number) => {
-    tip.innerHTML = text;
+  const showTip = (text: string | Node, cx: number, cy: number) => {
+    if (typeof text === 'string') tip.innerHTML = text; else tip.replaceChildren(text);
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     tip.style.left = `${Math.min(cx + 12, innerWidth - r.width - 8)}px`;
@@ -982,7 +985,8 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
       await o.onChange?.({ event: next, start: toDate(next.start), end: toDate(next.end), resourceId: next.resourceId, previous: { start: cur.s, end: cur.e, resourceId: cur.resourceId } });
     }
     const norm = normEvents([saved])[0];
-    const i = events.indexOf(cur);
+    // пока ждали onSave, список могли заменить (load / setEvents) — ищем по id, а не по ссылке
+    const i = events.findIndex((e) => e.id === cur.id || e === cur);
     if (i >= 0) events[i] = norm; else events.push(norm);
     render();
   };
@@ -1226,6 +1230,16 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
     if (d.copy && d.next) { render(); await copyAt(pub(d.ev), d.next.resourceId, d.next.start); return; }
     await commit(d.ev, d.next ?? { start: d.ev.s, end: d.ev.e, resourceId: d.ev.resourceId });
   };
+  /** отмена жеста (pointercancel — скролл на таче, потеря захвата; Esc): ничего не создаём и не сохраняем */
+  const onCancel = () => {
+    const d = drag;
+    drag = null;
+    hideTip();
+    if (!d) return;
+    if (d.kind === 'create') { d.sel.remove(); return; }
+    d.ghost?.remove();
+    if (d.moved) renderRows(); // вернуть встречу на место
+  };
   const onLeave = () => { if (!drag) hideTip(); };
   // есть свой onClick — окно редактирования открывается двойным кликом
   const onDblClick = (e: MouseEvent) => {
@@ -1237,6 +1251,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   /* клавиатура: Enter — открыть, Alt+←/→ — сдвинуть, Alt+Shift+←/→ — длительность, Delete — удалить,
    * Ctrl/⌘+C / V — копировать и вставить, клавиша меню / Shift+F10 — контекстное меню */
   const onKey = async (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && drag) { e.preventDefault(); e.stopPropagation(); onCancel(); return; }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.code === 'KeyV' && copied && canCreate()) { e.preventDefault(); paste(); return; }
     const evEl = (e.target as HTMLElement).closest<HTMLElement>('.b24-scheduler__event');
@@ -1290,7 +1305,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointermove', onMove);
   root.addEventListener('pointerup', onUp);
-  root.addEventListener('pointercancel', onUp);
+  root.addEventListener('pointercancel', onCancel);
   root.addEventListener('pointerleave', onLeave);
   root.addEventListener('keydown', onKey);
   root.addEventListener('contextmenu', onContext);
@@ -1369,6 +1384,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
       abort?.abort();
       ro?.disconnect();
       cancelAnimationFrame(scrollRaf);
+      cancelAnimationFrame(firstRaf);
       viewport.removeEventListener('wheel', onWheel);
       tip.remove();
       root.remove();
@@ -1376,7 +1392,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
   };
 
   render();
-  requestAnimationFrame(() => { initialScroll(); renderRows(); });
+  const firstRaf = requestAnimationFrame(() => { initialScroll(); renderRows(); });
   void reload();
   return handle;
 }

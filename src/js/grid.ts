@@ -68,6 +68,8 @@ export interface GridPagination {
 export type CellEditType = 'text' | 'number' | 'select' | 'date';
 export interface CellEditConfig { type: CellEditType; options?: Array<{ value: string; label: string }> }
 
+/** что показать в ячейке после сохранения: строка — текст, { html } — готовая разметка */
+export type CellEditDisplay = string | { html: string };
 export interface CellEditContext {
   id: string;
   key: string;
@@ -119,11 +121,11 @@ export interface GridOptions {
    */
   editable?: Record<string, CellEditConfig>;
   /**
-   * Сохранение значения. Вернуть строку/HTML-строку — что показать в ячейке; бросить ошибку — не сохранять
-   * (текст ошибки покажется под полем). Без обработчика — событие b24:cell-edit (preventDefault +
-   * detail.resolve(display?) / detail.reject(message)); без обработки — значение просто принимается.
+   * Сохранение значения. Вернуть строку — текст, который показать в ячейке (экранируется), `{ html }` — готовую
+   * разметку; бросить ошибку — не сохранять (текст ошибки покажется под полем). Без обработчика — событие
+   * b24:cell-edit (preventDefault + detail.resolve(display?) / detail.reject(message)); без обработки — значение принимается.
    */
-  onCellEdit?: (ctx: CellEditContext) => void | string | Promise<void | string>;
+  onCellEdit?: (ctx: CellEditContext) => void | CellEditDisplay | Promise<void | CellEditDisplay>;
 }
 
 export interface GridHandle {
@@ -152,6 +154,7 @@ export function getGrid(table: HTMLTableElement | string | null): GridHandle | u
 }
 
 export function initGrid(table: HTMLTableElement, options: GridOptions = {}): GridHandle {
+  registry.get(table)?.destroy(); // повторный init на той же таблице — пересоздаём, а не дублируем панель и слушатели
   const { resizable = true, reorderable = true, settings = true, rowActions = [], groupActions = [] } = options;
   const storageKey = options.id ?? (table.dataset.b24Grid || undefined);
   const maybeHead = table.tHead?.rows[0];
@@ -166,6 +169,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   const defaultPinned = options.pinned ?? keyedTh().filter((th) => th.hasAttribute('data-pinned')).map((th) => th.dataset.key!);
   let state = normalizeGridState(keys, options.state ?? loadGridState(storageKey), defaultHidden, defaultPinned);
   const cleanups: Array<() => void> = [];
+  let dead = false;
+  /** отложенный вызов, который не переживёт destroy() */
+  const later = (fn: () => void, ms = 0) => { const id = setTimeout(() => { if (!dead) fn(); }, ms); cleanups.push(() => clearTimeout(id)); };
 
   /* ── Меню строки: служебный столбец после чекбокса ── */
   const firstKeyedIndex = () => Array.from(headRow.cells).findIndex((c) => c.dataset.key);
@@ -432,10 +438,10 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     try { const saved = Number(storageGet(pageSizeKey)); if (saved && saved !== pagination.pageSize) {
       pagination.pageSize = saved;
       // сервер отрисовал страницу другого размера — сообщаем приложению (колбэком и событием для серверных шаблонов)
-      setTimeout(() => {
+      later(() => {
         options.onPageSizeChange?.(saved);
         table.dispatchEvent(new CustomEvent('b24:page-size-change', { detail: { pageSize: saved, restored: true }, bubbles: true }));
-      }, 0);
+      });
     } } catch { /* нет доступа к хранилищу */ }
   }
   const selectedIds = () => Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:checked'))
@@ -465,6 +471,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     if (pagination && meta.page) pagination.page = meta.page;
     if ('total' in meta) total = meta.total ?? null;
     await new Promise((r) => setTimeout(r, 0)); // строки размечает MutationObserver
+    if (dead) return;
     syncCheckAll();
     updatePanel();
   };
@@ -622,7 +629,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       panel.classList.toggle('has-selection', n > 0);
       placeInFrame();
     };
-    const onChange = (e: Event) => { if ((e.target as HTMLElement).matches('input[type="checkbox"]')) setTimeout(updatePanel, 0); };
+    const onChange = (e: Event) => { if ((e.target as HTMLElement).matches('input[type="checkbox"]')) later(updatePanel); };
     table.addEventListener('change', onChange);
     table.addEventListener('b24:selection', updatePanel);
     updatePanel();
@@ -700,17 +707,18 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       const ctx: CellEditContext = { id: row!.dataset.id ?? '', key, value, oldValue, row: row!, cell };
       const label = cfg.type === 'select' ? cfg.options?.find((o) => o.value === value)?.label ?? value : value;
       try {
-        let display: string | void;
+        let display: CellEditDisplay | void;
         if (options.onCellEdit) {
           display = await options.onCellEdit(ctx);
         } else {
-          display = await new Promise<string | void>((resolve, reject) => {
+          display = await new Promise<CellEditDisplay | void>((resolve, reject) => {
             const ev = new CustomEvent('b24:cell-edit', { detail: { ...ctx, resolve, reject }, bubbles: true, cancelable: true });
             if (table.dispatchEvent(ev)) resolve(); // никто не обработал — принимаем
           });
         }
         cell.dataset.value = value;
-        finish(display != null ? String(display) : escapeHtml(label));
+        // строка — текст (экранируем), { html } — доверенная разметка приложения
+        finish(display == null ? escapeHtml(label) : typeof display === 'object' ? display.html : escapeHtml(String(display)));
         if (moveNext) editNext(cell);
       } catch (err) {
         busy = false;
@@ -871,7 +879,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     getPagination: () => (pagination ? { ...pagination } : null),
     replaceRows: (rows, meta) => putRows(rows, true, meta),
     appendRows: (rows, meta) => putRows(rows, false, meta),
-    destroy() { cleanups.splice(0).forEach((c) => c()); registry.delete(table); },
+    destroy() { dead = true; cleanups.splice(0).forEach((c) => c()); registry.delete(table); },
   };
   registry.set(table, api);
   return api;

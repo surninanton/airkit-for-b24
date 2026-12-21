@@ -46,3 +46,35 @@ test('экран блокировки: Esc не закрывает панель,
   await expect(lock).toBeVisible();
   expect(errors()).toEqual([]);
 });
+
+test('планировщик: pointercancel и Esc отменяют выделение — окно новой встречи не открывается', async ({ page }) => {
+  const { errors } = await open(page, '/scheduler.html');
+  const sch = page.locator('.b24-scheduler');
+  await sch.locator('.b24-segmented label', { hasText: 'День' }).click();
+  const track = page.locator('.b24-scheduler__row[data-resource="u06"] .b24-scheduler__track');
+  const tb = (await track.boundingBox())!;
+  const vp = (await page.locator('.b24-scheduler__viewport').boundingBox())!;
+  const y = tb.y + tb.height / 2;
+  const busy = await page.locator('.b24-scheduler__row[data-resource="u06"] .b24-scheduler__event').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+  let x0 = Math.max(tb.x, vp.x + 260) + 10;
+  while (busy.some(([a, b]) => x0 < b + 4 && x0 + 140 > a - 4) && x0 < vp.x + vp.width - 150) x0 += 20;
+  // 1) pointercancel (браузер перехватил жест под скролл)
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  await page.mouse.move(x0 + 120, y, { steps: 6 });
+  await expect(page.locator('.b24-scheduler__selection')).toHaveCount(1);
+  await track.evaluate((el) => el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
+  await page.mouse.up();
+  await expect(page.locator('.b24-scheduler__selection')).toHaveCount(0);
+  await expect(page.locator('.b24-modal:visible')).toHaveCount(0);
+  // 2) Esc во время выделения
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  await page.mouse.move(x0 + 120, y, { steps: 6 });
+  await expect(page.locator('.b24-scheduler__selection')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.b24-scheduler__selection')).toHaveCount(0);
+  await expect(page.locator('.b24-modal:visible')).toHaveCount(0);
+  expect(errors()).toEqual([]);
+});

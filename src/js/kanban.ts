@@ -347,7 +347,10 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
     };
     if (mutateDomOf()) doMove();
     const event = new CustomEvent<KanbanMove>('b24:kanban-move', { detail: move, bubbles: true, cancelable: true });
-    const ok = board.dispatchEvent(event) && (await state.options.onMove?.(move)) !== false;
+    let ok = board.dispatchEvent(event);
+    if (ok) {
+      try { ok = (await state.options.onMove?.(move)) !== false; } catch { ok = false; } // отказ — откатываем, как при перетаскивании
+    }
     if (!ok && mutateDomOf()) fromItems.insertBefore(card, cardsOf(fromItems, card)[fromIndex] ?? null);
     if (!mutateDomOf()) requestAnimationFrame(() => board.querySelector<HTMLElement>(`${CARD}[data-id="${CSS.escape(move.id)}"]`)?.focus());
   };
@@ -363,6 +366,8 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): ()
 
   state.off = () => {
     if (instances.get(board) === state) instances.delete(board);
+    if (pending?.timer) clearTimeout(pending.timer);
+    pending = null;
     if (drag) void finish(true);
     board.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onMove);
