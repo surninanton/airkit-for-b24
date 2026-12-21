@@ -219,6 +219,6 @@ export function createChatThread(host: HTMLElement, options: ChatThreadOptions):
     setCount(n) { count = n; paintCount(); },
     setMuted(v) { muted = v; paintBell(); },
     isMuted: () => muted,
-    destroy() { mo?.disconnect(); composer?.destroy(); cleanup?.(); el.remove(); },
+    destroy() { mo?.disconnect(); composer?.destroy(); feed.destroy(); rootFeed.destroy(); cleanup?.(); el.remove(); },
   };
 }

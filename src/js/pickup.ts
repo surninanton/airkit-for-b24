@@ -323,7 +323,8 @@ export function createQueueBoard(host: HTMLElement, options: QueueBoardOptions =
     root.replaceChildren(h('div', { class: 'b24-queue__cols' }, col('is-cook', options.cookingTitle ?? t('Готовится'), cooking, false), col('is-ready', options.readyTitle ?? t('Готов — заберите'), ready, true)), ...promo(), ...dots);
   };
   paint();
-  const timer = window.setInterval(() => { if (pages() > 1) { page = (page + 1) % pages(); paint(); } }, (options.pageSeconds ?? 8) * 1000);
+  const timer = window.setInterval(() => { if (pages() > 1) { page = (page + 1) % pages(); paint(); } }, Math.max(1, options.pageSeconds ?? 8) * 1000);
+  const freshTimers = new Set<number>();
 
   const promoTimer = options.promo && options.promo.messages.length > 1 ? window.setInterval(() => { promoIdx++; const b = root.querySelector('.b24-queue__bubble'); if (b) b.textContent = options.promo!.messages[promoIdx % options.promo!.messages.length]; }, (options.promo.seconds ?? 12) * 1000) : 0;
 
@@ -334,13 +335,13 @@ export function createQueueBoard(host: HTMLElement, options: QueueBoardOptions =
       const added = ready.filter((o) => !known.has(o.id));
       ready.forEach((o) => known.add(o.id));
       if (added.length) {
-        added.forEach((o) => { fresh.add(o.id); window.setTimeout(() => { fresh.delete(o.id); paint(); }, 15000); });
+        added.forEach((o) => { fresh.add(o.id); const id = window.setTimeout(() => { freshTimers.delete(id); fresh.delete(o.id); paint(); }, 15000); freshTimers.add(id); });
         page = 0;
         if (typeof options.sound === 'function') options.sound(); else if (options.sound) beep();
       }
       if (page >= pages()) page = 0;
       paint();
     },
-    destroy() { clearInterval(timer); clearInterval(promoTimer); root.remove(); },
+    destroy() { clearInterval(timer); clearInterval(promoTimer); freshTimers.forEach((id) => clearTimeout(id)); root.remove(); },
   };
 }

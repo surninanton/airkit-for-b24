@@ -1,5 +1,5 @@
 import { icon } from '../icons';
-import { h, html } from './dom';
+import { h, html, safeHref } from './dom';
 import { isCreatedItem, openEntityDialog, type DialogItem, type EntityDialogHandle } from './entity-dialog';
 import { t } from './i18n';
 
@@ -259,7 +259,7 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
       if (item?.avatar) chip.append(h('img', { class: 'b24-avatar', src: item.avatar, alt: '' }));
       if (item?.meta) chip.append(h('span', { class: 'b24-chip__id' }, item.meta));
       if (item?.href) {
-        const a = h('a', { href: item.href, target: '_top', class: 'b24-combobox__chip-link' }, item?.label ?? v);
+        const a = h('a', { href: safeHref(item.href) || undefined, target: '_top', class: 'b24-combobox__chip-link' }, item?.label ?? v);
         a.addEventListener('click', (e) => e.stopPropagation());
         chip.append(a);
       } else chip.append(h('span', {}, item?.label ?? v));

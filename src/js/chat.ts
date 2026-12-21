@@ -2275,6 +2275,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   let vs: VoiceState | null = null;
   const pickMime = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(m)) ?? '';
   const voiceCleanup = () => {
+    document.removeEventListener('keydown', onVoiceKey);
     const v = vs;
     vs = null;
     if (v) {
@@ -2365,11 +2366,12 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     };
     rec.start(250);
     showRecording();
+    document.addEventListener('keydown', onVoiceKey);
     sync();
   };
   // Esc отменяет запись и предпрослушивание, где бы ни был фокус (кнопка «Отправить» при записи скрыта)
   const onVoiceKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && vs && !e.defaultPrevented) { e.preventDefault(); handle.cancelVoice(); } };
-  document.addEventListener('keydown', onVoiceKey);
+  // слушатель на document живёт только пока идёт запись (ставится в showRecording, снимается в voiceCleanup)
 
   /* упоминания: список над полем */
   const mList = h('div', { class: 'b24-chat-mention-list', role: 'listbox', 'aria-label': t('Упомянуть'), hidden: '' });

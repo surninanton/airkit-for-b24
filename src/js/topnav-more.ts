@@ -35,8 +35,12 @@ export function initTopnavMore(nav: HTMLElement): () => void {
 
   let busy = false;
   let stopped = false;
+  let wasConnected = false;
   const layout = () => {
-    if (busy || stopped || !nav.isConnected) return;
+    if (busy || stopped) return;
+    // меню ещё не вставили в документ — ждём; уже убрали (вместе с панелью) — чистим popup и observers
+    if (!nav.isConnected) { if (wasConnected) off(); return; }
+    wasConnected = true;
     busy = true;
     try {
       if (nav.lastElementChild !== more) nav.append(more);
@@ -114,7 +118,8 @@ export function initTopnavMore(nav: HTMLElement): () => void {
   layout();
   void document.fonts?.ready.then(schedule);
 
-  const off = () => {
+  // function — вызывается из layout() выше по тексту (меню удалили из DOM)
+  function off() {
     stopped = true;
     cancelAnimationFrame(raf);
     ro?.disconnect();
@@ -125,7 +130,7 @@ export function initTopnavMore(nav: HTMLElement): () => void {
     nav.querySelectorAll<HTMLElement>(ITEM).forEach((el) => { el.hidden = false; });
     nav.classList.remove('has-more');
     delete (nav as HTMLElement & { _b24More?: () => void })._b24More;
-  };
+  }
   (nav as HTMLElement & { _b24More?: () => void })._b24More = off;
   return off;
 }

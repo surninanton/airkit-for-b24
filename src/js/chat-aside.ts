@@ -347,7 +347,7 @@ export function createChatAside(host: HTMLElement, options: ChatAsideOptions): C
     setTab(id) { if (tabs.some((x) => x.id === id) && id !== active) show(id, true); },
     setPinned(list) { pins = list; paintPinned(); },
     refresh(id) { for (const x of id ? [id] : tabs.map((y) => y.id)) { reset(x); if (x === active) { if (io) { const st = states.get(x)!; io.unobserve(st.sentinel); io.observe(st.sentinel); } void load(x); } } },
-    destroy() { io?.disconnect(); root.remove(); },
+    destroy() { io?.disconnect(); tabsRo?.disconnect(); chipsRo?.disconnect(); root.remove(); },
   };
   if (tabs.length) show(active, false);
   return handle;

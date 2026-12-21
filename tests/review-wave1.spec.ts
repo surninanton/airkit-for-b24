@@ -78,3 +78,32 @@ test('планировщик: pointercancel и Esc отменяют выделе
   await expect(page.locator('.b24-modal:visible')).toHaveCount(0);
   expect(errors()).toEqual([]);
 });
+
+test('safeHref: javascript: и data: не попадают в href; creditHtml и chart.format экранируются', async ({ page }) => {
+  const { errors } = await open(page, '/index.html');
+  const r = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const out: Record<string, unknown> = {};
+    out.js = B.safeHref('javascript:alert(1)');
+    out.data = B.safeHref('data:text/html,hi');
+    out.http = B.safeHref('https://example.com/a?b=1');
+    out.rel = B.safeHref('/path#x');
+    out.mail = B.safeHref('mailto:a@b.c');
+    out.credit = B.creditHtml('<img src=x onerror=alert(1)>');
+    const host = document.createElement('div'); document.body.append(host);
+    B.createChart(host, { type: 'donut', labels: ['a'], series: [{ name: 's', data: [1] }], format: () => '<i>x</i>', legend: true });
+    out.chartHasItalic = !!host.querySelector('i');
+    out.chartText = host.textContent?.includes('<i>x</i>');
+    host.remove();
+    return out;
+  });
+  expect(r.js).toBe('');
+  expect(r.data).toBe('');
+  expect(r.http).toBe('https://example.com/a?b=1');
+  expect(r.rel).toBe('/path#x');
+  expect(r.mail).toBe('mailto:a@b.c');
+  expect(String(r.credit)).not.toContain('<img');
+  expect(r.chartHasItalic).toBe(false);
+  expect(r.chartText).toBe(true);
+  expect(errors()).toEqual([]);
+});

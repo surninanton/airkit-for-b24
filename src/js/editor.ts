@@ -3,7 +3,7 @@ import { avatarHtml } from './avatar';
 import { datepicker } from './calendar';
 import { enhanceSelect } from './combobox';
 import { formatDate, parseDate } from './date';
-import { escapeHtml, h, html } from './dom';
+import { escapeHtml, h, html, safeHref } from './dom';
 import type { DialogItem, EntityDialogOptions } from './entity-dialog';
 import { createTagSelector } from './tag-selector';
 import { intlLocale, t } from './i18n';
@@ -81,7 +81,7 @@ function viewValue(field: EditorField, value: unknown, values: EditorValues): No
     case 'number': return Number(value).toLocaleString(intlLocale());
     case 'email': return html(`<a href="mailto:${esc(value)}">${esc(value)}</a>`);
     case 'phone': return html(`<a href="tel:${esc(String(value).replace(/[^\d+]/g, ''))}">${esc(value)}</a>`);
-    case 'url': return html(`<a href="${esc(value)}" target="_blank" rel="noopener">${esc(String(value).replace(/^https?:\/\//, ''))}</a>`);
+    case 'url': return html(`<a href="${esc(safeHref(value))}" target="_blank" rel="noopener">${esc(String(value).replace(/^https?:\/\//, ''))}</a>`);
     case 'boolean': return value ? t('Да') : t('Нет');
     case 'select': return field.options?.find((o) => o.value === value)?.label ?? String(value);
     case 'multiselect': return (value as string[]).map((v) => field.options?.find((o) => o.value === v)?.label ?? v).join(', ');
@@ -254,6 +254,7 @@ export function createEntityEditor(container: HTMLElement, options: EntityEditor
       if (isEmpty(v)) continue;
       if ((f.type === 'number' || f.type === 'money') && !Number.isFinite(Number(String(v).replace(/\s/g, '').replace(',', '.')))) errs[id] = t('Введите число');
       else if (f.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v))) errs[id] = t('Некорректный e-mail');
+      else if (f.type === 'url' && (!safeHref(String(v)) || /^[a-z][a-z0-9+.-]*:/i.test(String(v).trim()) && !/^https?:\/\//i.test(String(v).trim()))) errs[id] = t('Некорректная ссылка');
       else if ((f.type === 'date' || f.type === 'datetime') && !parseDate(String(v))) errs[id] = t('Некорректная дата');
       const custom = f.validate?.(v, next);
       if (custom) errs[id] = custom;

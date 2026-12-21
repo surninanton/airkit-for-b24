@@ -71,6 +71,7 @@ export const enForms: Record<string, string> = {
   'Обязательное поле': 'Required field',
   'Введите число': 'Enter a number',
   'Некорректный e-mail': 'Invalid e-mail',
+  'Некорректная ссылка': 'Invalid link',
   'Некорректная дата': 'Invalid date',
   'Не удалось сохранить': 'Could not save',
   // таймлайн

@@ -557,7 +557,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     foot.replaceChildren(h('div', { class: 'b24-task__buttons' }, ...btns), ...(showHint ? [h('div', { class: 'b24-task__hint', id: `b24-task-hint-${task.id}` }, html(icon('info', { size: 14 })), h('span', {}, hint))] : []));
   };
 
-  const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); options.onClose?.(); } });
+  const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); feed?.destroy(); composer?.destroy(); options.onClose?.(); } });
   panel.element.classList.add('b24-task-panel', 'b24-sidepanel--full-mobile');
 
   const handle: TaskSliderHandle = {

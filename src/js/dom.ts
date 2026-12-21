@@ -1,5 +1,15 @@
 export type Content = string | Node | null | undefined;
 
+/** Безопасный адрес для href из пользовательских данных: http(s), mailto, tel и относительные пути;
+ *  javascript:, data: и прочие схемы — пустая строка (ссылка без адреса). */
+export function safeHref(url: unknown): string {
+  const s = String(url ?? '').trim();
+  if (!s) return '';
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(s)?.[1]?.toLowerCase();
+  if (!scheme) return s; // относительный путь, якорь, //host
+  return ['http', 'https', 'mailto', 'tel'].includes(scheme) ? s : '';
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')

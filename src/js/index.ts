@@ -94,6 +94,6 @@ export { t, setLocale, getLocale, addMessages, intlLocale, type Messages } from 
 export { init, delegateGlobalEvents } from './auto';
 export { setAirWallpaper, clearAirWallpaper, scrimFor, type WallpaperOptions, type WallpaperAnalysis } from './air-wallpaper';
 export { setTheme, getTheme, setAirPreset, type Theme, type AirPreset } from './theme';
-export { escapeHtml, h, html } from './dom';
+export { escapeHtml, h, html, safeHref } from './dom';
 export * as bx24 from './bx24';
 export { icon, iconNames, type IconName } from '../icons';

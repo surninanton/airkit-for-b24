@@ -92,7 +92,8 @@ export function createChart(root: HTMLElement, initial: ChartOptions): ChartHand
   table.className = 'b24-sr-only';
   root.replaceChildren(plot, legend, table, tip);
 
-  const fmt = (v: number) => (o.format ?? nf.format)(v);
+  // результат format попадает в разметку (таблица, легенда, подсказка) — экранируем
+  const fmt = (v: number) => escapeHtml((o.format ?? nf.format)(v));
 
   function renderTable() {
     const head = o.type === 'donut' ? `<th>${t('Доля')}</th><th>${t('Значение')}</th>` : `<th></th>${o.series.map((s) => `<th>${escapeHtml(s.name)}</th>`).join('')}`;

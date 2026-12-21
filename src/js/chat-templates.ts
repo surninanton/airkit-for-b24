@@ -187,7 +187,8 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     const items = id ? menuItems(id) : [];
     return items.length ? items : null;
   }, { selector: '[data-collection]' });
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fit()).observe(tabsEl);
+  const tabsRo = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;
+  tabsRo?.observe(tabsEl);
   paint();
 
   const addItems = (): ContextMenuItem[] => [
@@ -199,7 +200,7 @@ export function openTemplateLibrary(opts: TemplateLibraryOptions): TemplateLibra
     title: t('Все шаблоны'),
     content: body,
     size: 'md',
-    onClose: () => opts.onClose?.(),
+    onClose: () => { tabsRo?.disconnect(); opts.onClose?.(); },
     buttons: [
       ...(canAdd ? [{ text: t('Добавить'), variant: 'primary', closes: false, onClick: () => { const b = handle.element.querySelector<HTMLElement>('[data-act="add"]'); if (b) openAt(b, addItems()); return false; } }] : []),
       { text: t('Закрыть'), variant: 'link' },

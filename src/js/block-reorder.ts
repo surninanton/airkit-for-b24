@@ -147,8 +147,10 @@ export function enableBlockReorder(host: HTMLElement, options: BlockReorderOptio
   // пока блок тащат пальцем, страница не прокручивается
   const onTouchMove = (e: TouchEvent) => { if (drag?.active && e.cancelable) e.preventDefault(); };
   // Ctrl+клик на Mac открывает контекстное меню: во время и сразу после перетаскивания оно не нужно
-  const onModDown = (e: KeyboardEvent) => { if (modifier(e)) host.classList.add('is-reorder-ready'); };
-  const onModUp = (e: KeyboardEvent) => { if (!modifier(e)) host.classList.remove('is-reorder-ready'); };
+  // host из слайдера или окна уходит из DOM без destroy() (auto-init handle не хранит) — window-слушатели снимаем сами
+  const gone = () => { if (host.isConnected) return false; window.removeEventListener('keydown', onModDown); window.removeEventListener('keyup', onModUp); return true; };
+  const onModDown = (e: KeyboardEvent) => { if (!gone() && modifier(e)) host.classList.add('is-reorder-ready'); };
+  const onModUp = (e: KeyboardEvent) => { if (!gone() && !modifier(e)) host.classList.remove('is-reorder-ready'); };
 
   host.addEventListener('pointerdown', onDown, true);
   host.addEventListener('pointermove', onMove);

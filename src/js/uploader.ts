@@ -1,5 +1,5 @@
 import { icon } from '../icons';
-import { escapeHtml, h, html } from './dom';
+import { escapeHtml, h, html, safeHref } from './dom';
 import { intlLocale, t } from './i18n';
 
 export type UploadStatus = 'pending' | 'uploading' | 'done' | 'error';
@@ -168,7 +168,7 @@ export function createUploader(container: HTMLElement, options: UploaderOptions 
       else thumb.append(ext || '?');
       const info = h('span', { class: 'b24-file__info' });
       info.append(f.url && f.status === 'done'
-        ? h('a', { class: 'b24-file__name', href: f.url, target: '_blank', rel: 'noopener', title: f.name }, f.name)
+        ? h('a', { class: 'b24-file__name', href: safeHref(f.url) || undefined, target: '_blank', rel: 'noopener', title: f.name }, f.name)
         : h('span', { class: 'b24-file__name', title: f.name }, f.name));
       const meta = f.status === 'error' ? f.error ?? t('Ошибка') : f.status === 'uploading' ? `${f.progress}% · ${formatSize(f.size)}` : formatSize(f.size);
       info.append(h('span', { class: 'b24-file__meta' }, meta));

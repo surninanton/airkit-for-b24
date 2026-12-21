@@ -463,7 +463,7 @@ export function pickUser(options: PickUserOptions): Promise<Member | Member[] | 
 
   void load();
   requestAnimationFrame(() => (titleInput && !titleInput.value ? titleInput : input).focus());
-  return m.result.then(() => result);
+  return m.result.then(() => { clearTimeout(timer); abort?.abort(); return result; });
 }
 
 /** Выбор участников группового чата: то же, что pickUser с multiple. */

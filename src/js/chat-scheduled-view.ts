@@ -127,6 +127,6 @@ export function createChatScheduledView(host: HTMLElement, options: ChatSchedule
     add(item) { items = [...items.filter((x) => x.id !== item.id), item]; repaint(); },
     update(id, patch) { items = items.map((x) => (x.id === id ? { ...x, ...patch } : x)); repaint(); },
     remove(id) { items = items.filter((x) => x.id !== id); repaint(); },
-    destroy() { cancelPress(); composer.destroy(); host.classList.remove('has-sched-main'); el.remove(); },
+    destroy() { cancelPress(); composer.destroy(); feed.destroy(); host.classList.remove('has-sched-main'); el.remove(); },
   };
 }
