@@ -199,7 +199,7 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
         inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (inp.value.trim()) add('item'); } });
         content.append(h('div', { class: 'b24-task-form__step' },
           h('span', { class: 'b24-task-form__kind', title: t('Пункт') }, html(icon('checkCircle', { size: 16 }))), inp,
-          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательный'), !!s.required, (v) => { s.required = v; }, 'warning'), toggle(t('Фото'), !!s.needPhoto, (v) => { s.needPhoto = v; }, 'image')), rm));
+          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательный пункт'), !!s.required, (v) => { s.required = v; }, 'warning'), toggle(t('Нужно фото'), !!s.needPhoto, (v) => { s.needPhoto = v; }, 'image')), rm));
       } else {
         const inp = h('input', { type: 'text', class: 'b24-input b24-input--sm', value: s.label, placeholder: t('Подпись поля'), 'aria-label': t('Подпись поля'), 'data-key': s.key, maxlength: '120' }) as HTMLInputElement;
         inp.addEventListener('input', () => { s.label = inp.value; });
@@ -209,7 +209,7 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
         code.addEventListener('input', () => { s.code = code.value.trim(); });
         content.append(h('div', { class: 'b24-task-form__step is-field' },
           h('span', { class: 'b24-task-form__kind', title: t('Поле ввода') }, html(icon('edit', { size: 16 }))), inp, sel, code,
-          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательное'), !!s.required, (v) => { s.required = v; }, 'warning')), rm));
+          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательное поле'), !!s.required, (v) => { s.required = v; }, 'warning')), rm));
       }
     },
     onReorder: (ids) => { steps = ids.map((k) => steps.find((x) => x.key === k)!).filter(Boolean); },

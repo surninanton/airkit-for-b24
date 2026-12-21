@@ -223,7 +223,7 @@ test('taskForm: проверка, исполнитель (человек / до�
   await dlg.getByRole('textbox', { name: 'Пункт' }).first().fill('Снять ценники');
   await dlg.getByRole('textbox', { name: 'Пункт' }).first().press('Enter');
   await dlg.getByRole('textbox', { name: 'Пункт' }).nth(1).fill('Протереть стекло');
-  await dlg.getByRole('button', { name: 'Обязательный' }).nth(1).click();
+  await dlg.getByRole('button', { name: 'Обязательный пункт' }).nth(1).click();
   await dlg.getByRole('button', { name: 'Поставить задачу' }).click();
   await expect(dlg).toBeHidden();
   const r = await page.evaluate(() => (window as any).__task_result);
@@ -391,7 +391,7 @@ test('quickTaskForm: «+» в чатах задач — название, ого
   // чек-лист по кнопке: сразу пустой пункт
   await form.getByRole('button', { name: 'Чек-лист' }).click();
   await form.getByRole('textbox', { name: 'Пункт' }).fill('Температура +4');
-  await form.getByRole('button', { name: 'Нужно фото' }).click();
+  await form.locator('.b24-quicktask__chip[data-block="photo"]').click();
   await form.getByRole('button', { name: 'Создать' }).click();
   await expect(form).toBeHidden();
   expect(await page.evaluate(() => (window as any).__task_result)).toEqual({

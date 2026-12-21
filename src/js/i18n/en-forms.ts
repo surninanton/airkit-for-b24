@@ -69,6 +69,8 @@ export const enForms: Record<string, string> = {
   'Отменить': 'Cancel',
   'изменить': 'edit',
   'Обязательное поле': 'Required field',
+  'Нужно фото': 'Photo required',
+  'Обязательный пункт': 'Required item',
   'Введите число': 'Enter a number',
   'Некорректный e-mail': 'Invalid e-mail',
   'Некорректная ссылка': 'Invalid link',
