@@ -21,6 +21,7 @@ export { enhanceSelect, createCombobox, type ComboboxOptions, type ComboboxHandl
 export { createRepeater, initRepeater, createKeyValue, valueField, type RepeaterOptions, type RepeaterHandle, type RepeaterRowContext, type KeyValueOptions, type KeyValueHandle, type KeyValueField, type KeyValuePair } from './repeater';
 export { createFieldMapper, UPDATE_RULES, type FieldMapperOptions, type FieldMapperHandle, type FieldMapping, type FieldTransform, type TransformType, type UpdateRule, type MissingAction, type ValueMapTransform, type AmountWordsTransform, type InflectTransform, type InflectCase } from './field-mapper';
 export { createTagSelector, type TagSelectorOptions, type TagSelectorHandle } from './tag-selector';
+export { formatClock, formatDuration, formatCount99, pad2 } from './format';
 export { createUploader, formatSize, type UploaderOptions, type UploaderHandle, type UploaderFile, type UploadContext, type UploadStatus } from './uploader';
 export { createEntityEditor, formatMoney, type EntityEditorOptions, type EntityEditorHandle, type EditorField, type EditorSection, type EditorValues, type EditorFieldType } from './editor';
 export { initComposer, initTimelinePin, setTimelinePinned, autoResize, formatTimelineTime, type ComposerHandle } from './timeline';
@@ -94,6 +95,6 @@ export { t, setLocale, getLocale, addMessages, intlLocale, type Messages } from 
 export { init, delegateGlobalEvents } from './auto';
 export { setAirWallpaper, clearAirWallpaper, scrimFor, type WallpaperOptions, type WallpaperAnalysis } from './air-wallpaper';
 export { setTheme, getTheme, setAirPreset, type Theme, type AirPreset } from './theme';
-export { escapeHtml, h, html, safeHref } from './dom';
+export { escapeHtml, h, html, safeHref, debounce } from './dom';
 export * as bx24 from './bx24';
 export { icon, iconNames, type IconName } from '../icons';

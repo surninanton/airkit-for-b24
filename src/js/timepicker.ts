@@ -1,5 +1,6 @@
 import { bringToFront, viewportHeight, h, pushLayer } from './dom';
 import { t } from './i18n';
+import { pad2 } from './format';
 
 /**
  * Выбор времени HH:MM: поле + попап с колонками часов и минут.
@@ -50,7 +51,7 @@ export interface TimePickerHandle {
 }
 
 const ALLOWED_STEPS = [1, 5, 10, 15, 30];
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = pad2;
 const toMin = (h: number, m: number) => h * 60 + m;
 export const formatTime = (minutes: number): string => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 

@@ -12,6 +12,7 @@
 import { icon } from '../icons';
 import { h } from './dom';
 import { t } from './i18n';
+import { pad2 } from './format';
 
 /** neutral — спокойная подпись без значка: «Опубликованная версия», «Новая статья» (текст — через setState(…, { text }) или labels.neutral) */
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error' | 'neutral';
@@ -29,7 +30,7 @@ export interface SaveStatusHandle {
   destroy(): void;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = pad2;
 
 export function createSaveStatus(host: HTMLElement, options: SaveStatusOptions = {}): SaveStatusHandle {
   const root = h('span', { class: `b24-savestatus${options.compact ? ' b24-savestatus--compact' : ''}`, role: 'status', 'aria-live': 'polite' });

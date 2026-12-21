@@ -1,8 +1,10 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
-import { MONTHS_GENITIVE, addDays, isSameDay } from './date';
+import { MONTHS_GENITIVE, addDays, isSameDay, formatDayMonth } from './date';
+import { formatClock } from './format';
 import { openContextMenu, type ContextMenuItem } from './context-menu';
+import { formatCount99 } from './format';
 
 /* ── Задачи: общие типы и отрисовка (плашка в ленте, строка списка, группы) ── */
 
@@ -42,20 +44,19 @@ export const taskClosed = (task: Pick<ChatTask, 'status'>): boolean => task.stat
 export const taskOverdue = (task: Pick<ChatTask, 'status' | 'deadline' | 'overdue'>, now = Date.now()): boolean =>
   task.overdue ?? (task.deadline != null && task.deadline < now && !taskClosed(task));
 
-const pad2 = (n: number) => String(n).padStart(2, '0');
 /** «сегодня 18:00», «завтра 10:00», «вчера 18:00», «24 декабря 18:00» (другой год — с годом) */
 export function formatTaskDeadline(at: number | Date, now = new Date()): string {
   const d = new Date(at);
-  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const hm = formatClock(d);
   if (isSameDay(d, now)) return `${t('сегодня')} ${hm}`;
   if (isSameDay(d, addDays(now, 1))) return `${t('завтра')} ${hm}`;
   if (isSameDay(d, addDays(now, -1))) return `${t('вчера')} ${hm}`;
-  return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ''} ${hm}`;
+  return `${formatDayMonth(d, now)} ${hm}`;
 }
 /** коротко для списка: «18:00» сегодня, «завтра», «24 дек.», «вчера» */
 export function formatTaskDeadlineShort(at: number | Date, now = new Date()): string {
   const d = new Date(at);
-  if (isSameDay(d, now)) return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  if (isSameDay(d, now)) return formatClock(d);
   if (isSameDay(d, addDays(now, 1))) return t('завтра');
   if (isSameDay(d, addDays(now, -1))) return t('вчера');
   return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()].slice(0, 3)}.${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ''}`;
@@ -128,7 +129,7 @@ export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?
     const bottom = h('span', { class: 'b24-chat-list__bottom' }, preview);
     if (overdue) bottom.append(h('span', { class: 'b24-chat-list__taskflag is-overdue', title: `${t('Срок')}: ${formatTaskDeadline(task.deadline!, now)}` }, t('просрочена')));
     else if (taskClosed(task)) bottom.append(h('span', { class: 'b24-chat-list__taskstatus' }, taskStatusLabel(task)));
-    if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, opts.unread > 99 ? '99+' : String(opts.unread)));
+    if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(opts.unread)));
     row.replaceChildren(mark, h('span', { class: 'b24-chat-list__body' }, top, bottom));
     row.setAttribute('aria-label', [t('Чат задачи'), task.title, chat.preview ?? '', overdue ? t('просрочена') : '', opts.unread ? t('непрочитанных: {n}', { n: opts.unread }) : ''].filter(Boolean).join('. '));
     return;
@@ -139,7 +140,7 @@ export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?
   const bottom = h('span', { class: 'b24-chat-list__bottom' }, h('span', { class: 'b24-chat-list__preview' }, taskWhoText(task as ChatTask, true)));
   if (task.progress && task.progress.total > 0) bottom.append(taskProgress(task.progress, true));
   bottom.append(h('span', { class: 'b24-chat-list__taskstatus' }, taskStatusLabel(task)));
-  if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, opts.unread > 99 ? '99+' : String(opts.unread)));
+  if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(opts.unread)));
   row.replaceChildren(mark, h('span', { class: 'b24-chat-list__body' }, top, bottom));
   row.setAttribute('aria-label', [task.urgent ? t('Срочная задача') : t('Задача'), task.title, taskWhoText(task as ChatTask), task.deadline != null ? `${t('Срок')}: ${formatTaskDeadline(task.deadline, now)}` : '', overdue ? t('просрочена') : '', taskStatusLabel(task)].filter(Boolean).join('. '));
 }
@@ -206,7 +207,7 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
     chips.replaceChildren(...filters.map((f) => {
       const on = f.id === value;
       const b = h('button', { type: 'button', role: 'radio', class: `b24-task-bar__chip${on ? ' is-active' : ''}`, 'aria-checked': String(on), tabindex: on ? '0' : '-1', 'data-filter': f.id },
-        h('span', {}, f.label), ...(f.count ? [h('span', { class: 'b24-task-bar__count' }, f.count > 99 ? '99+' : String(f.count))] : []));
+        h('span', {}, f.label), ...(f.count ? [h('span', { class: 'b24-task-bar__count' }, formatCount99(f.count))] : []));
       b.addEventListener('click', () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); });
       return b;
     }), more);
@@ -239,7 +240,7 @@ export function createTaskListBar(host: HTMLElement, options: TaskListBarOptions
     const r = more.getBoundingClientRect();
     openContextMenu(r.left, r.bottom + 4, hiddenIds().map((id) => {
       const f = filters.find((x) => x.id === id)!;
-      return { label: f.count ? `${f.label} · ${f.count > 99 ? '99+' : f.count}` : f.label, checked: f.id === value, onClick: () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); } };
+      return { label: f.count ? `${f.label} · ${formatCount99(f.count)}` : f.label, checked: f.id === value, onClick: () => { if (f.id === value) return; value = f.id; paint(); options.onChange?.(f.id); } };
     }));
   });
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => fit()) : null;

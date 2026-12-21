@@ -2,6 +2,7 @@ import { icon, type IconName } from '../icons';
 import { dropdown, type DropdownHandle } from './dropdown';
 import { escapeHtml, h, html } from './dom';
 import { t } from './i18n';
+import { formatCount99 } from './format';
 
 /**
  * Блок разработчика — стандарт кита для каждого стороннего приложения.
@@ -152,7 +153,7 @@ export function createVendor(container: HTMLElement, options: VendorOptions): Ve
   const baseLabel = trigger.getAttribute('aria-label')!;
   const setCounter = (n: number) => {
     const v = Math.max(0, Math.floor(Number(n) || 0));
-    const text = v > 99 ? '99+' : String(v);
+    const text = formatCount99(v);
     for (const el of [triggerCounter, menuCounter]) { el.textContent = text; el.hidden = v === 0; }
     trigger.setAttribute('aria-label', v ? `${baseLabel}. ${t('Непрочитанных ответов: {n}', { n: v })}` : baseLabel);
     if (supportItem) supportItem.setAttribute('aria-label', v ? `${t('Мои обращения')}, ${t('непрочитанных: {n}', { n: v })}` : t('Мои обращения'));

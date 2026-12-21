@@ -8,6 +8,7 @@ import { openContextMenu, type ContextMenuItem } from './context-menu';
 import { openSidePanel, type SidePanelHandle } from './sidepanel';
 import { plural } from './controls';
 import { toast } from './toast';
+import { formatClock } from './format';
 
 /* ── Центр уведомлений ───────────────────────────────────────
  * Как уведомления Б24 / Пачки: шапка (колокольчик, «Уведомления», «Фильтр + поиск», «Очистить все», «•••»),
@@ -93,7 +94,7 @@ export interface NotificationsHandle {
 }
 
 const toTime = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
-const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const hm = formatClock;
 const pending = (n: NotificationItem) => !!n.actions?.length && !n.answered;
 
 export function createNotifications(host: HTMLElement, options: NotificationsOptions = {}): NotificationsHandle {

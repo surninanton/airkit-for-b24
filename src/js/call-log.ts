@@ -11,6 +11,7 @@ import { avatarHtml } from './avatar';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { formatChatDay, type ChatDate } from './chat';
+import { formatClock, formatDuration } from './format';
 
 export interface CallLogItem {
   id: string;
@@ -89,15 +90,13 @@ export interface CallLogHandle {
   destroy(): void;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
 const toDate = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
 const isoOf = (d: ChatDate) => { const x = toDate(d); return Number.isNaN(x.getTime()) ? undefined : x.toISOString(); };
-const fmtTime = (d: ChatDate) => { const x = toDate(d); return `${pad(x.getHours())}:${pad(x.getMinutes())}`; };
+const fmtTime = (d: ChatDate) => formatClock(toDate(d));
 export const formatCallDuration = (s: number | string | undefined): string => {
   if (s == null || s === '') return '';
   if (typeof s === 'string') return s;
-  const sec = Math.max(0, Math.round(s));
-  return sec >= 3600 ? `${Math.floor(sec / 3600)}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}` : `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
+  return formatDuration(Math.round(s));
 };
 const digits = (v: string) => v.replace(/\D/g, '');
 /** Вторая строка без повторов названия: «79871037626 · Элина» при названии «79871037626» → «Элина». */

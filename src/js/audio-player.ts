@@ -9,6 +9,7 @@
 import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
+import { formatDuration } from './format';
 
 export interface AudioPlayerOptions {
   src: string;
@@ -52,12 +53,10 @@ export interface AudioPlayerHandle {
 }
 
 const players = new Set<AudioPlayerHandle>();
-const pad = (n: number) => String(n).padStart(2, '0');
 /** 125 → «2:05», 3725 → «1:02:05»; неизвестно → «—:—» */
 export function formatAudioTime(sec: number | null | undefined): string {
   if (sec == null || !Number.isFinite(sec) || sec < 0) return '—:—';
-  const s = Math.floor(sec);
-  return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`;
+  return formatDuration(sec);
 }
 const speedLabel = (s: number) => `${String(s).replace('.', ',')}×`;
 const fmtSpeedAria = (s: number) => `${t('Скорость')}: ${speedLabel(s)}`;

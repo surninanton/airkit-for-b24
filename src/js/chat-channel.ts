@@ -3,6 +3,7 @@ import { h, html } from './dom';
 import { avatarHtml } from './avatar';
 import { plural } from './controls';
 import { intlLocale, t } from './i18n';
+import { debounce } from './dom';
 
 /* ── Плашка канала вместо поля ответа ──────────────────────────
  * Подписчик: «Только авторы пишут в канал» + «Отключить / Включить уведомления».
@@ -119,10 +120,10 @@ export function createChatChannelCatalog(host: HTMLElement, options: ChatChannel
     const shown = options.onSearch || !q ? channels : channels.filter((c) => c.name.toLowerCase().includes(q) || (c.description ?? '').toLowerCase().includes(q));
     list.replaceChildren(...(shown.length ? shown.map(row) : [h('div', { class: 'b24-empty b24-chan-cat__empty' }, options.emptyText ?? (q ? t('Ничего не найдено') : t('Каналов пока нет')))]));
   };
-  let timer = 0;
+  const search = debounce((q: string) => options.onSearch?.(q), 250);
   input.addEventListener('input', () => {
     query = input.value;
-    if (options.onSearch) { clearTimeout(timer); timer = window.setTimeout(() => options.onSearch!(query.trim()), 250); } else paint();
+    if (options.onSearch) search(query.trim()); else paint();
   });
   paint();
   return {
@@ -131,6 +132,6 @@ export function createChatChannelCatalog(host: HTMLElement, options: ChatChannel
     update(id, patch) { channels = channels.map((c) => (c.id === id ? { ...c, ...patch } : c)); paint(); },
     getQuery: () => query,
     focusSearch: () => input.focus(),
-    destroy() { clearTimeout(timer); root.remove(); },
+    destroy() { search.cancel(); root.remove(); },
   };
 }

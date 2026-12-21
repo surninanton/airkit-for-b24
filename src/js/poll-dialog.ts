@@ -2,6 +2,7 @@ import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { modal } from './modal';
+import { pad2 } from './format';
 
 /**
  * Окно создания опроса для чата: вопрос, 2–10 вариантов (Enter — новый вариант), «несколько ответов», «анонимный», срок.
@@ -30,7 +31,7 @@ export interface PollDialogOptions {
 }
 
 type TermKey = 'none' | 'manual' | '1h' | '3h' | 'eod' | '1d' | '3d' | '1w';
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = pad2;
 const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 function termSeconds(key: TermKey, now: Date): number | null {

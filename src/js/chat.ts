@@ -16,7 +16,7 @@ import { renderMarkup, toPlain, MARKERS, mentionMarker } from './chat-markup';
 import { createAudioPlayer } from './audio-player';
 import { createMicMeter } from './phone';
 import { storageGet, storageSet } from './storage';
-import { getLocale, intlLocale, t } from './i18n';
+import { intlLocale, t } from './i18n';
 import { attachEmojiPicker, openEmojiPicker, type StickersOptions } from './emoji';
 import { showFloat } from './float';
 import { toast } from './toast';
@@ -27,11 +27,13 @@ import { pickSendTime } from './send-time';
 import { taskCard, fillTaskRow, type ChatTask } from './chat-task';
 import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor } from './chat-important';
 import { plural } from './controls';
+import { pad2, formatClock, formatCount99, formatSize, formatDuration } from './format';
+import { relativeDayKey, formatDayMonth } from './date';
 
 export type ChatDate = Date | string | number;
 const toDate = (d: ChatDate) => (d instanceof Date ? d : new Date(d));
-const pad = (n: number) => String(n).padStart(2, '0');
-const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const pad = pad2;
+const hm = formatClock;
 const dayNum = (d: Date) => Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
 const isoOf = (d: Date) => (Number.isNaN(d.getTime()) ? undefined : d.toISOString());
 
@@ -51,13 +53,10 @@ export function formatChatListTime(value: ChatDate, now = new Date()): string {
 export function formatChatDay(value: ChatDate, now = new Date()): string {
   const d = toDate(value);
   if (Number.isNaN(d.getTime())) return '';
-  const diff = dayNum(now) - dayNum(d);
-  if (diff === 0) return t('Сегодня');
-  if (diff === 1) return t('Вчера');
-  const year = d.getFullYear() !== now.getFullYear();
-  if (getLocale() !== 'ru') return d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: year ? 'numeric' : undefined });
-  const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  return `${d.getDate()} ${months[d.getMonth()]}${year ? ` ${d.getFullYear()}` : ''}`;
+  const rel = relativeDayKey(d, now);
+  if (rel === 'today') return t('Сегодня');
+  if (rel === 'yesterday') return t('Вчера');
+  return formatDayMonth(d, now);
 }
 
 /** Текст с переносами строк и ссылками http(s) — без innerHTML. */
@@ -269,7 +268,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
       const on = x.id === section;
       const n = x.count ?? 0;
       const b = h('button', { type: 'button', role: 'tab', class: `b24-chat-sections__tab${on ? ' is-active' : ''}`, 'data-section': x.id, 'aria-selected': String(on), tabindex: on ? '0' : '-1' },
-        h('span', {}, x.label), ...(n > 0 ? [h('span', { class: 'b24-counter b24-chat-sections__count', 'aria-label': t('непрочитанных: {n}', { n }) }, n > 99 ? '99+' : String(n))] : []));
+        h('span', {}, x.label), ...(n > 0 ? [h('span', { class: 'b24-counter b24-chat-sections__count', 'aria-label': t('непрочитанных: {n}', { n }) }, formatCount99(n))] : []));
       b.addEventListener('click', () => { if (x.id === section) return; section = x.id; paintSections(); options.onSectionChange?.(x.id); if (!items.length) render(); });
       return b;
     }));
@@ -310,7 +309,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     const people = (th.participants ?? []).slice(0, 3);
     if (people.length) bottom.append(h('span', { class: 'b24-chat-list__people', 'aria-hidden': 'true' }, ...people.map((p) => html(avatarHtml(p.name, p.avatar, 'xs', { title: p.name })).firstElementChild!)));
     if (th.mentioned) bottom.append(h('span', { class: 'b24-chat-list__mention', title: t('Вас упомянули'), 'aria-label': t('Вас упомянули') }, '@'));
-    if (unread) bottom.append(h('span', { class: 'b24-counter' }, unread > 99 ? '99+' : String(unread)));
+    if (unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(unread)));
     row.replaceChildren(avWrap, h('span', { class: 'b24-chat-list__body' }, top, ...(where ? [where] : []), bottom));
     row.setAttribute('aria-label', [th.root, th.where, th.last, unread ? t('непрочитанных: {n}', { n: unread }) : '', th.mentioned ? t('Вас упомянули') : ''].filter(Boolean).join('. '));
   };
@@ -340,7 +339,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     const bottom = h('span', { class: 'b24-chat-list__bottom' }, preview);
     if (it.channel) bottom.append(channelBadge(it.channel));
     if (it.brand) { const bb = channelBadge(it.brand); bb.classList.add('b24-chat-channel--brand'); bottom.append(bb); }
-    if (it.unread) bottom.append(h('span', { class: 'b24-counter' }, it.unread > 99 ? '99+' : String(it.unread)));
+    if (it.unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(it.unread)));
     const stripes = it.stripes?.length ? h('span', { class: 'b24-chat-list__stripes', 'aria-hidden': 'true' }, ...it.stripes.slice(0, 3).map((x) => { const b = h('span', {}); b.style.background = x.color; return b; })) : null;
     row.classList.toggle('has-stripes', !!stripes);
     const folders = (it.stripes ?? []).map((x) => x.title).filter(Boolean);
@@ -788,8 +787,8 @@ export interface ChatFeedHandle {
   destroy(): void;
 }
 
-const fmtSize = (n?: number) => (n == null ? '' : n < 1024 ? `${n} ${t('Б')}` : n < 1048576 ? `${Math.round(n / 1024)} ${t('КБ')}` : `${(n / 1048576).toFixed(1).replace('.', ',')} ${t('МБ')}`);
-const fmtDur = (s?: number) => (s == null ? '' : `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`);
+const fmtSize = (n?: number) => (n == null ? '' : formatSize(n));
+const fmtDur = (s?: number) => (s == null ? '' : formatDuration(Math.round(s)));
 
 async function copyText(text: string): Promise<void> {
   try { await navigator.clipboard.writeText(text); return; } catch { /* нет доступа к буферу — запасной путь */ }
@@ -2867,7 +2866,7 @@ export function createChatRail(host: HTMLElement, options: ChatRailOptions): Cha
       const ico = h('span', { class: 'b24-chat-rail__icon' }, html(icon(it.icon, { size: 24 })));
       if (it.color) ico.style.setProperty('--b24-chat-rail-color', it.color);
       ico.classList.toggle('has-color', !!it.color);
-      if (it.counter) ico.append(h('span', { class: 'b24-counter b24-chat-rail__counter' }, it.counter > 99 ? '99+' : String(it.counter)));
+      if (it.counter) ico.append(h('span', { class: 'b24-counter b24-chat-rail__counter' }, formatCount99(it.counter)));
       if (it.status && it.status !== 'unknown') ico.append(h('span', { class: `b24-chat-rail__dot is-${it.status}`, 'aria-hidden': 'true' }));
       el.replaceChildren(ico, h('span', { class: 'b24-chat-rail__label' }, it.label));
     }

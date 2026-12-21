@@ -5,6 +5,7 @@ import { openContextMenu } from './context-menu';
 import { createAudioPlayer } from './audio-player';
 import { openLightbox, type GalleryItem } from './site';
 import { formatChatDay, type ChatDate } from './chat';
+import { formatSize, formatDuration } from './format';
 
 /* ── Содержимое правой панели диалога ─────────────────────────
  * createChatAside(host, { tabs, onLoad, onOpen }) внутри .b24-chat__aside: вкладки «Участники · Медиа · Файлы · Ссылки · Голосовые · Закреплённые».
@@ -65,8 +66,8 @@ const LABELS: Record<ChatAsideTabId, () => string> = {
 const EMPTY: Record<ChatAsideTabId, () => string> = {
   members: () => t('Участников нет'), media: () => t('Фото и видео пока нет'), files: () => t('Файлов пока нет'), links: () => t('Ссылок пока нет'), voices: () => t('Голосовых пока нет'), pinned: () => t('Закреплённых сообщений нет'),
 };
-const fmtSize = (n?: number) => (n == null ? '' : n < 1024 ? `${n} ${t('Б')}` : n < 1048576 ? `${Math.round(n / 1024)} ${t('КБ')}` : `${(n / 1048576).toFixed(1).replace('.', ',')} ${t('МБ')}`);
-const fmtDur = (s?: number) => (s == null ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
+const fmtSize = (n?: number) => (n == null ? '' : formatSize(n));
+const fmtDur = (s?: number) => (s == null ? '' : formatDuration(Math.round(s)));
 const domainOf = (url: string) => { try { return new URL(url, location.href).hostname.replace(/^www\./, ''); } catch { return url; } };
 const dateOf = (d?: ChatDate) => (d == null ? '' : formatChatDay(d));
 const meta = (...parts: Array<string | undefined>) => parts.filter(Boolean).join(' · ');

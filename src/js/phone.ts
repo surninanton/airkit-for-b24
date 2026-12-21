@@ -16,6 +16,7 @@ import { t } from './i18n';
 import { showFloat, type FloatHandle } from './float';
 import { storageGet, storageSet } from './storage';
 import { trackToastAvoid } from './toast';
+import { formatDuration } from './format';
 
 /* ── Номера ──────────────────────────────────────────────── */
 
@@ -338,7 +339,8 @@ function roundCta(cls: string, ico: IconName, label: string, onClick: () => void
   if (green) onPress(b, onClick); else b.addEventListener('click', onClick);
   return h('span', { class: 'b24-callcard__cta' }, b, h('span', { class: 'b24-callcard__cta-label' }, label));
 }
-export const formatCallTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+/** «2:05», от часа — «1:02:05» */
+export const formatCallTime = (sec: number): string => formatDuration(sec);
 
 export function createCallCard(host: HTMLElement, options: CallCardOptions = {}): CallCardHandle {
   let state: CallState = options.state ?? 'incoming';

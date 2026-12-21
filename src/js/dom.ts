@@ -10,6 +10,14 @@ export function safeHref(url: unknown): string {
   return ['http', 'https', 'mailto', 'tel'].includes(scheme) ? s : '';
 }
 
+/** Отложенный вызов: fn выполняется через ms после последнего вызова; .cancel() — отменить ожидающий */
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number): ((...args: A) => void) & { cancel(): void } {
+  let timer = 0;
+  const d = (...args: A) => { clearTimeout(timer); timer = window.setTimeout(() => fn(...args), ms); };
+  d.cancel = () => clearTimeout(timer);
+  return d;
+}
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')

@@ -11,12 +11,13 @@ import { openContextMenu } from './context-menu';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { trackToastAvoid } from './toast';
+import { formatCount99 } from './format';
 import {
   createChatComposer, createChatFeed,
   type ChatComposerHandle, type ChatComposerOptions, type ChatFeedHandle, type ChatFeedOptions,
 } from './chat';
 
-const fmtCount = (n?: number) => (!n ? '' : n > 99 ? '99+' : String(n));
+const fmtCount = (n?: number) => (!n ? '' : formatCount99(n));
 
 /* ── Правая панель ─────────────────────────────────────── */
 

@@ -3,7 +3,8 @@
  * Используется и vanilla-календарём, и React-компонентами.
  */
 
-import { t } from './i18n';
+import { t, getLocale, intlLocale } from './i18n';
+import { pad2 } from './format';
 
 export const months = (): string[] => [t('Январь'), t('Февраль'), t('Март'), t('Апрель'), t('Май'), t('Июнь'), t('Июль'), t('Август'), t('Сентябрь'), t('Октябрь'), t('Ноябрь'), t('Декабрь')];
 export const monthsGenitive = (): string[] => [t('января'), t('февраля'), t('марта'), t('апреля'), t('мая'), t('июня'), t('июля'), t('августа'), t('сентября'), t('октября'), t('ноября'), t('декабря')];
@@ -57,13 +58,29 @@ export function monthGrid(year: number, month: number): Date[] {
   return Array.from({ length: 42 }, (_, i) => addDays(start, i));
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const pad = pad2;
 
 /** dd.mm.yyyy (+ HH:MM при withTime) */
 export function formatDate(d: Date | null | undefined, withTime = false): string {
   if (!d) return '';
   const date = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
   return withTime ? `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}` : date;
+}
+
+/** addDays с сохранением часов и минут (addDays обнуляет время) */
+export const shiftDays = (d: Date, n: number): Date => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+
+/** Сегодня / вчера / завтра относительно now, иначе null — подписи («Сегодня», «вчера, 09:12») выбирает вызывающий */
+export function relativeDayKey(d: Date, now = new Date()): 'today' | 'yesterday' | 'tomorrow' | null {
+  const diff = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86400000);
+  return diff === 0 ? 'today' : diff === 1 ? 'yesterday' : diff === -1 ? 'tomorrow' : null;
+}
+
+/** «12 ноября», в другом году — «12 ноября 2025»; для не-русской локали — через Intl */
+export function formatDayMonth(d: Date, now = new Date()): string {
+  const withYear = d.getFullYear() !== now.getFullYear();
+  if (getLocale() !== 'ru') return d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: withYear ? 'numeric' : undefined });
+  return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${withYear ? ` ${d.getFullYear()}` : ''}`;
 }
 
 /** ISO yyyy-mm-dd — удобно для REST Битрикс24 и <input name> */

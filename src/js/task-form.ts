@@ -6,7 +6,7 @@ import { createCombobox, type ComboItem, type CreateComboboxHandle } from './com
 import { createSortable, type SortableHandle } from './sortable';
 import { datepicker } from './calendar';
 import { timepicker, parseTime, formatTime } from './timepicker';
-import { formatDate, parseDate, startOfDay, addDays, MONTHS_GENITIVE } from './date';
+import { formatDate, parseDate, startOfDay, addDays, formatDayMonth } from './date';
 import { popover } from './controls';
 import { avatarHtml } from './avatar';
 import { openSidePanel } from './sidepanel';
@@ -588,7 +588,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   const paintDl = () => {
     dlBtn.classList.toggle('is-empty', deadline == null);
     const d = deadline != null ? new Date(deadline) : null;
-    dlBtn.replaceChildren(html(icon('calendar', { size: 16 })), h('span', {}, d ? `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''} ${formatTime(d.getHours() * 60 + d.getMinutes())}` : t('Без срока')));
+    dlBtn.replaceChildren(html(icon('calendar', { size: 16 })), h('span', {}, d ? `${formatDayMonth(d)} ${formatTime(d.getHours() * 60 + d.getMinutes())}` : t('Без срока')));
   };
   paintWho(); paintDl();
   let pop: { handle: ReturnType<typeof popover>; anchor: HTMLElement } | null = null;

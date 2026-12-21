@@ -1,6 +1,7 @@
 import { icon } from '../icons';
 import { escapeHtml, h, html, safeHref } from './dom';
-import { intlLocale, t } from './i18n';
+import { t } from './i18n';
+import { formatSize } from './format';
 
 export type UploadStatus = 'pending' | 'uploading' | 'done' | 'error';
 
@@ -65,14 +66,7 @@ export interface UploaderHandle {
   destroy(): void;
 }
 
-export function formatSize(bytes: number): string {
-  if (!bytes) return '';
-  const units = [t('Б'), t('КБ'), t('МБ'), t('ГБ')];
-  let i = 0;
-  let n = bytes;
-  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return `${n >= 10 || i === 0 ? Math.round(n) : n.toLocaleString(intlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${units[i]}`;
-}
+export { formatSize };
 
 const EXT_COLORS: Record<string, string> = {
   pdf: '#ff5752', doc: '#2f7bf5', docx: '#2f7bf5', rtf: '#2f7bf5', txt: '#828b95',

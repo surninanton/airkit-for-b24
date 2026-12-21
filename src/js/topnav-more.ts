@@ -2,6 +2,7 @@ import { icon } from '../icons';
 import { h, html } from './dom';
 import { dropdown } from './dropdown';
 import { t } from './i18n';
+import { formatCount99 } from './format';
 
 /* ── Меню раздела: «Ещё ▾» для пунктов, которые не поместились ─────────
  * Как в Битрикс24 (CRM: «Сделки · Счета · Компании · Контакты · Ещё ▾»). Пункты .b24-topnav__item, которые
@@ -63,7 +64,7 @@ export function initTopnavMore(nav: HTMLElement): () => void {
         // ширина «Ещё» — со счётчиком наибольшей возможной суммы, иначе он появится после замера и не влезет
         const total = items.reduce((acc, el) => acc + (parseInt(el.querySelector('.b24-counter')?.textContent ?? '', 10) || 0), 0);
         badge.hidden = !total;
-        badge.textContent = total > 99 ? '99+' : String(total);
+        badge.textContent = formatCount99(total);
         const budget = nav.getBoundingClientRect().width + 1 - more.getBoundingClientRect().width - gap;
         const widths = items.map((el) => el.getBoundingClientRect().width + gap);
         let active = items.findIndex(isActive);
@@ -95,7 +96,7 @@ export function initTopnavMore(nav: HTMLElement): () => void {
       }));
       const sum = hidden.reduce((a, el) => a + (parseInt(el.querySelector('.b24-counter')?.textContent ?? '', 10) || 0), 0);
       badge.hidden = !sum;
-      badge.textContent = sum > 99 ? '99+' : String(sum);
+      badge.textContent = formatCount99(sum);
       more.classList.toggle('is-active', hidden.some(isActive));
     } finally {
       busy = false;

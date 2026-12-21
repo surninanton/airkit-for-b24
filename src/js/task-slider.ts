@@ -10,6 +10,7 @@ import { formatMoney } from './editor';
 import { avatarHtml } from './avatar';
 import { openContextMenu } from './context-menu';
 import { plural } from './controls';
+import { formatClock } from './format';
 
 /* ── Слайдер задачи ───────────────────────────────────────────
  * openSidePanel({ air: true }) с .b24-entity: шапка (заголовок, «Срочно», статус, срок, исполнитель / должность, «Взял», автор),
@@ -155,7 +156,7 @@ export function taskDoneBlockers(task: TaskSliderTask): string[] {
   return out;
 }
 
-const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const hm = formatClock;
 const dayLabel = (at: number) => formatTaskDeadline(at).replace(/\s\d\d:\d\d$/, '');
 const req = () => h('span', { class: 'b24-task__req', 'aria-hidden': 'true', title: t('Обязательно') }, '*');
 

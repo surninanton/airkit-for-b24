@@ -10,7 +10,7 @@
  *   chatMarkup.toHtml('**привет**')    → '<b>привет</b>'   (b, i, s, code, pre, blockquote, a)
  *   chatMarkup.render('**привет**')    → DocumentFragment
  */
-import { h } from './dom';
+import { h, escapeHtml } from './dom';
 
 export type InlineNode =
   | string
@@ -120,7 +120,7 @@ export function toPlain(text: string): string {
   return parseMarkup(text).map((b) => (b.t === 'pre' ? b.v : inlinePlain(b.c))).join('\n');
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const esc = escapeHtml;
 const inlineHtml = (nodes: InlineNode[]): string => nodes.map((n) => {
   if (typeof n === 'string') return esc(n);
   if (n.t === 'code') return `<code>${esc(n.v)}</code>`;

@@ -12,6 +12,7 @@ import { icon, type IconName } from '../icons';
 import { h, html, pushLayer } from './dom';
 import { t } from './i18n';
 import { initTopnavMore } from './topnav-more';
+import { formatCount99 } from './format';
 
 /* ── Поиск в шапке: сворачивается в лупу ──────────────────── */
 
@@ -178,7 +179,7 @@ export interface ShellNavItem {
 }
 export interface ShellNavGroup { title?: string; items: ShellNavItem[] }
 
-const counterEl = (n?: number) => (n ? h('span', { class: 'b24-counter' }, n > 99 ? '99+' : String(n)) : '');
+const counterEl = (n?: number) => (n ? h('span', { class: 'b24-counter' }, formatCount99(n)) : '');
 
 function fillItem(el: HTMLElement, it: ShellNavItem, cls: string, label: string | null): void {
   el.className = cls;
@@ -224,7 +225,7 @@ export function setNavCounter(match: string, count: number, root: ParentNode = d
     ?? items.find((x) => (x.querySelector('.b24-sidebar__label')?.textContent ?? x.childNodes[0]?.textContent ?? '').trim() === match);
   if (!el) return false;
   el.querySelector(':scope > .b24-counter')?.remove();
-  if (count > 0) el.append(h('span', { class: 'b24-counter' }, count > 99 ? '99+' : String(count)));
+  if (count > 0) el.append(h('span', { class: 'b24-counter' }, formatCount99(count)));
   return true;
 }
 

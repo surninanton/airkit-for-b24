@@ -5,7 +5,9 @@
  *   [data-b24-composer-submit], [data-b24-composer-cancel]
  * Событие b24:composer-submit { text, tab } (cancelable: preventDefault — не очищать поле).
  */
-import { getLocale, intlLocale, t } from './i18n';
+import { t } from './i18n';
+import { formatClock } from './format';
+import { relativeDayKey, formatDayMonth } from './date';
 export interface ComposerHandle { focus(): void; clear(): void; destroy(): void }
 
 /** Высота поля по тексту. scrollHeight не включает рамку — при box-sizing: border-box её нужно добавить, иначе
@@ -95,18 +97,11 @@ export function initComposer(root: HTMLElement, onSubmit?: (text: string, tab: s
 
 /** «сегодня, 14:05» / «вчера, 09:12» / «12 сентября, 18:00» */
 export function formatTimelineTime(date: Date, now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diff = Math.round((day(now) - day(date)) / 86400000);
-  if (diff === 0) return time;
-  if (diff === 1) return t('вчера, {time}', { time });
-  if (getLocale() !== 'ru') {
-    const sameYear = date.getFullYear() === now.getFullYear();
-    return `${date.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric' })}, ${time}`;
-  }
-  const months = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  return `${date.getDate()} ${months[date.getMonth()]}${date.getFullYear() !== now.getFullYear() ? ` ${date.getFullYear()}` : ''}, ${time}`;
+  const time = formatClock(date);
+  const rel = relativeDayKey(date, now);
+  if (rel === 'today') return time;
+  if (rel === 'yesterday') return t('вчера, {time}', { time });
+  return `${formatDayMonth(date, now)}, ${time}`;
 }
 
 /**

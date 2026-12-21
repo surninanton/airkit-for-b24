@@ -4,6 +4,8 @@ import { avatarHtml } from './avatar';
 import { escapeHtml, h, html } from './dom';
 import { intlLocale, t } from './i18n';
 import { openEventEditor, openMenuAt, type SchedulerMenuItem } from './scheduler-editor';
+import { pad2 } from './format';
+import { startOfDay, isWeekend, isSameDay as sameDay, shiftDays as addDays } from './date'; // addDays здесь сохраняет время (shiftDays)
 
 export type { SchedulerMenuItem } from './scheduler-editor';
 
@@ -248,10 +250,6 @@ export interface SchedulerHandle {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const toDate = (d: DateInput) => (d instanceof Date ? new Date(d.getTime()) : new Date(d));
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
-const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
-const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /** пикселей в часе по виду (умножается на зум) */
 const PX: Record<SchedulerView, number> = { day: 64, week: 24, days: 24, month: 2 };
@@ -1403,8 +1401,7 @@ export function createScheduler(host: HTMLElement, options: SchedulerOptions): S
  */
 export function bx24SchedulerLoader(userIds: Array<string | number>): NonNullable<SchedulerOptions['load']> {
   type BX = { callMethod: (m: string, p: unknown, cb: (r: { error(): unknown; data(): unknown }) => void) => void };
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   return (range) => new Promise((resolve, reject) => {
     const BX24 = (window as unknown as { BX24?: BX }).BX24;
     if (!BX24?.callMethod) return resolve({ events: [] });

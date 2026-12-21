@@ -3,15 +3,16 @@ import { t } from './i18n';
 import { modal } from './modal';
 import { datepicker } from './calendar';
 import { timepicker, parseTime, formatTime } from './timepicker';
-import { formatDate, parseDate, startOfDay, addDays, isSameDay, MONTHS_GENITIVE } from './date';
+import { formatDate, parseDate, startOfDay, addDays, isSameDay, relativeDayKey, formatDayMonth } from './date';
+import { formatClock } from './format';
 
 /* ── Время отправки: «Сегодня», «Завтра», «20 декабря» ── */
-const pad2 = (n: number) => String(n).padStart(2, '0');
-export const sendClock = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+export const sendClock = formatClock;
 export function sendDayLabel(d: Date, now = new Date()): string {
-  if (isSameDay(d, now)) return t('Сегодня');
-  if (isSameDay(d, addDays(now, 1))) return t('Завтра');
-  return `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : ''}`;
+  const rel = relativeDayKey(d, now);
+  if (rel === 'today') return t('Сегодня');
+  if (rel === 'tomorrow') return t('Завтра');
+  return formatDayMonth(d, now);
 }
 /** «Завтра, 09:00» */
 export const sendWhen = (at: number | Date, now = new Date()): string => { const d = new Date(at); return `${sendDayLabel(d, now)}, ${sendClock(d)}`; };
