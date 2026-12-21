@@ -29,7 +29,7 @@ test('задачи в ленте: карточка задачи (как в ча�
   expect(errors()).toEqual([]);
 });
 
-test('раздел «Задачи» в чатах — чаты задач: заголовок задачи, последнее сообщение, время, счётчик, просроченная красная; клик открывает задачу', async ({ page }) => {
+test('раздел «Задачи» в чатах — чаты задач: строки; клик открывает обсуждение в этом же разделе, справа — детали задачи', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
   const list = page.locator('#chat-list');
   await list.getByRole('tab', { name: /Задачи/ }).click();
@@ -45,8 +45,32 @@ test('раздел «Задачи» в чатах — чаты задач: за�
   await expect(t1.locator('.b24-chat-list__taskflag')).toHaveText('просрочена');
   await expect(list.locator('.b24-chat-list__item[data-id="t3"] .b24-chat-list__preview')).toHaveText('Вы: Кто сегодня на смене?');
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toHaveClass(/is-closed/);
+  // клик — обсуждение открывается как чат в этом же разделе, справа — детали задачи
   await t1.click();
+  if (isMobile(page)) return;
+  await expect(page.locator('.b24-task-panel')).toHaveCount(0);
+  await expect(page.locator('#chat-name')).toHaveText('Пересчитать кассу перед закрытием смены');
+  await expect(page.locator('#chat-feed .b24-chat-msg .b24-task-card')).toHaveCount(1);
+  await expect(page.locator('#chat-feed .b24-chat-system--danger')).toContainText('Задача просрочена');
+  const details = page.locator('#chat-aside .b24-task-details');
+  await expect(details.locator('.b24-task-details__title')).toHaveText('Пересчитать кассу перед закрытием смены');
+  await expect(details).toContainText(/Постановщик\s*МО\s*Мария Образцова/);
+  await expect(details.locator('.b24-task__overdue')).toContainText('Просрочена на');
+  await expect(details.locator('.b24-task-progress')).toContainText('2 из 5');
+  await details.locator('[data-item="c4"]').check();
+  await details.locator('[data-task-action="done"]').click();
+  expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['item:c4:true', 'details:done']);
+  // «Открыть задачу» — слайдер
+  await details.getByRole('button', { name: 'Открыть задачу' }).click();
   await expect(page.locator('.b24-task-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#task-open').click();
+  await expect(page.locator('.b24-task-panel')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // обычный чат — снова карточка клиента
+  await list.getByRole('tab', { name: /Чаты/ }).click();
+  await list.locator('.b24-chat-list__item').first().click();
+  await expect(page.locator('#chat-aside .b24-task-details')).toHaveCount(0);
   expect(errors()).toEqual([]);
 });
 

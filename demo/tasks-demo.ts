@@ -37,10 +37,23 @@ export function installTaskDemo(B24UI: any) {
   }).then((d) => { w.__task_result = d; return d; }); };
   w.__newTemplate = (value) => { w.__taskForm = B24UI.templateEditor({ ...formCommon, value, onDelete: () => true }).then((d) => { w.__task_result = d; return d; }); };
   // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение
-  w.__openTask = (id) => {
+  // сообщения чата задачи: «создал задачу» с карточкой, обсуждение, напоминания о сроке
+  w.__taskChatMessages = (id) => {
+    const tk = w.__tasks.find((x) => x.id === id);
+    const at = (h) => new Date(Date.now() - h * H);
+    const out = [
+      { id: `${id}-c`, dir: 'in', author: tk.author?.name ?? 'Мария Образцова', time: at(5), text: 'Поставила задачу', attachments: [{ type: 'task', ...tk }] },
+      { id: `${id}-1`, dir: 'in', author: 'Мария Образцова', time: at(2), text: 'Иван, не хватает фото ящика' },
+      { id: `${id}-2`, dir: 'out', author: 'Иван Примеров', time: at(1), text: 'Сейчас доснять', status: 'read' },
+    ];
+    if (B24UI.taskOverdue(tk)) out.push({ id: `${id}-s`, dir: 'system', tone: 'danger', time: at(0.5), text: `Задача просрочена: срок был ${B24UI.formatTaskDeadline(tk.deadline)}. Завершите её или измените крайний срок.` });
+    return out;
+  };
+  // полная задача для слайдера и панели деталей
+  w.__taskFull = (id) => {
     const base = w.__tasks.find((x) => x.id === id) ?? w.__tasks[0];
     const author = { name: 'Мария Образцова' };
-    const full = {
+    return {
       ...base, author, createdAt: Date.now() - 5 * H, needPhoto: true, needReview: true, pay: 300,
       description: 'Пересчитайте наличные в кассе и сверьте с отчётом смены.\n**Расхождение больше 100 ₽** — сообщите управляющему.',
       checklist: [
@@ -63,6 +76,9 @@ export function installTaskDemo(B24UI: any) {
         { type: 'returned', at: Date.now() - 2 * H, by: author.name, comment: 'Нет фото ящика' },
       ],
     };
+  };
+  w.__openTask = (id) => {
+    const full = w.__taskFull(id);
     const photo = (f) => new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 300));
     w.__ts = B24UI.openTaskSlider({
       task: full,

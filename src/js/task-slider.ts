@@ -173,6 +173,99 @@ export function overdueFor(ms: number): string {
   return `${y} ${t(plural(y, ['год', 'года', 'лет']))}`;
 }
 
+/* ── сведения о задаче: строки «название — значение», как в карточке задачи Б24 (слайдер и панель деталей) ── */
+const person = (name: string, avatar?: string) => h('span', { class: 'b24-user b24-task__person' }, html(avatarHtml(name, avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, name));
+const row = (label: string, ...value: Array<Node | string>) => h('div', { class: 'b24-prop' }, h('span', { class: 'b24-prop__label' }, label), h('span', { class: 'b24-prop__value' }, ...value));
+/** Карточка сведений: Постановщик, Исполнитель (или Должность и Взял), Крайний срок (Просрочена на …) | Статус, Оплата, Дата создания · ID */
+export function taskInfoCard(task: TaskSliderTask): HTMLElement {
+  const overdue = taskOverdue(task);
+  const people = h('div', { class: 'b24-props b24-props--rows' });
+  if (task.author) people.append(row(t('Постановщик'), person(task.author.name, task.author.avatar)));
+  if (task.assignee) people.append(row(t('Исполнитель'), person(task.assignee.name, task.assignee.avatar)));
+  else if (task.assigneeLabel) {
+    people.append(row(t('Должность'), task.assigneeLabel));
+    people.append(row(t('Взял'), task.takenBy ? person(task.takenBy.name, task.takenBy.avatar) : h('span', { class: 'b24-task__muted' }, t('пока никто'))));
+  } else people.append(row(t('Исполнитель'), h('span', { class: 'b24-task__muted' }, t('не назначен'))));
+  const dl = task.deadline != null
+    ? h('span', { class: 'b24-task__dl' }, h('span', { class: `b24-task__deadline${overdue ? ' is-overdue' : ''}` }, html(icon('calendar', { size: 16 })), h('span', {}, formatTaskDeadline(task.deadline))),
+      ...(overdue ? [h('span', { class: 'b24-task__overdue' }, `${t('Просрочена на')} ${overdueFor(Date.now() - task.deadline)}`)] : []))
+    : h('span', { class: 'b24-task__muted' }, t('без срока'));
+  people.append(row(t('Крайний срок'), dl));
+  const state = h('div', { class: 'b24-props b24-props--rows' },
+    row(t('Статус'), h('span', { class: 'b24-task__badges' }, taskStatusBadge(task), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger' }, t('Срочно'))] : []), ...(task.needReview ? [h('span', { class: 'b24-badge b24-badge--gray' }, t('С проверкой'))] : []))));
+  if (task.pay != null) state.append(row(t('Оплата'), formatMoney(task.pay)));
+  if (task.createdAt || task.id) state.append(row(t('Дата создания'), h('span', { class: 'b24-task__created' }, ...(task.createdAt ? [formatTaskDeadline(task.createdAt)] : []), ...(task.createdAt && task.id ? [h('span', { class: 'b24-task__muted' }, ' / ')] : []), ...(task.id ? [h('span', { class: 'b24-task__muted' }, `ID: ${task.id}`)] : []))));
+  return h('section', { class: 'b24-card b24-task__info' }, h('div', { class: 'b24-card__body' }, people, h('hr', { class: 'b24-task__sep' }), state));
+}
+
+/* ── Детали задачи в правой панели чата задачи (раздел «Задачи» в чатах) ──
+ * Шапка: значок, название, «Открыть задачу»; сведения; описание; чек-лист с прогрессом; кнопки действий.
+ */
+export interface TaskDetailsOptions {
+  task: TaskSliderTask;
+  /** «Открыть задачу» — откройте слайдер (openTaskSlider); без обработчика кнопки нет */
+  onOpen?: (task: TaskSliderTask) => void;
+  /** кнопки внизу (как в слайдере); onAction может вернуть Promise */
+  actions?: TaskAction[];
+  onAction?: (action: TaskAction, task: TaskSliderTask) => void | Promise<unknown>;
+  /** галочки чек-листа; без обработчика пункты только для чтения */
+  onItemToggle?: (id: string, done: boolean) => void;
+}
+export interface TaskDetailsHandle { element: HTMLElement; setTask(patch: Partial<TaskSliderTask>): void; getTask(): TaskSliderTask; setActions(actions: TaskAction[]): void; destroy(): void }
+export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions): TaskDetailsHandle {
+  let task: TaskSliderTask = { ...options.task };
+  let actions = [...(options.actions ?? [])];
+  const pending = new Set<TaskAction>();
+  const root = h('div', { class: 'b24-task-details', 'data-task-id': task.id });
+  host.append(root);
+  const render = () => {
+    const overdue = taskOverdue(task);
+    const mark = h('span', { class: `b24-task-details__mark${task.urgent ? ' is-urgent' : ''}${overdue ? ' is-overdue' : ''}${taskClosed(task) ? ' is-closed' : ''}`, 'aria-hidden': 'true' }, html(icon(overdue ? 'warning' : taskClosed(task) ? 'checkCircle' : 'tasks', { size: 22 })));
+    const head = h('div', { class: 'b24-task-details__head' }, mark, h('div', { class: 'b24-task-details__ident' }, h('div', { class: 'b24-task-details__title' }, task.title)));
+    const parts: Node[] = [head];
+    if (options.onOpen) {
+      const open = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-task-details__open' }, h('span', {}, t('Открыть задачу')), html(icon('chevronRight', { size: 16 })));
+      open.addEventListener('click', () => options.onOpen!(task));
+      parts.push(open);
+    }
+    parts.push(taskInfoCard(task));
+    if (task.description?.trim()) parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Описание')), h('div', { class: 'b24-task__desc b24-task-details__desc' }, renderMarkup(task.description))));
+    const items = task.checklist ?? [];
+    if (items.length) {
+      const done = items.filter((x) => x.done).length;
+      const list = h('ul', { class: 'b24-task__checklist' });
+      for (const it of items) {
+        const cb = h('input', { type: 'checkbox', 'data-item': it.id }) as HTMLInputElement;
+        cb.checked = !!it.done;
+        cb.disabled = !options.onItemToggle || !!it.disabled;
+        cb.addEventListener('change', () => { task = { ...task, checklist: (task.checklist ?? []).map((x) => (x.id === it.id ? { ...x, done: cb.checked } : x)) }; options.onItemToggle?.(it.id, cb.checked); render(); });
+        list.append(h('li', { class: `b24-task__item${it.done ? ' is-done' : ''}`, 'data-id': it.id }, h('label', { class: 'b24-check b24-task__check' }, cb, h('span', { class: 'b24-task__item-text' }, it.text, ...(it.required ? [h('span', { class: 'b24-task__req', 'aria-hidden': 'true' }, '*')] : [])))));
+      }
+      parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Чек-лист')), taskProgress({ done, total: items.length }), list));
+    }
+    const btns = actions.map((a) => {
+      const d = ACTIONS[a];
+      if (!d) return null;
+      const b = h('button', { type: 'button', class: `b24-btn b24-btn--sm ${d.cls}${pending.has(a) ? ' b24-btn--loading' : ''}`, 'data-task-action': a, disabled: pending.has(a) }, t(d.label)) as HTMLButtonElement;
+      b.addEventListener('click', async () => {
+        const r = options.onAction?.(a, task);
+        if (r && typeof (r as Promise<unknown>).then === 'function') { pending.add(a); render(); try { await r; } finally { pending.delete(a); render(); } }
+      });
+      return b;
+    }).filter((x): x is HTMLButtonElement => !!x);
+    if (btns.length) parts.push(h('div', { class: 'b24-task-details__actions' }, ...btns));
+    root.replaceChildren(...parts);
+  };
+  render();
+  return {
+    element: root,
+    setTask(patch) { task = { ...task, ...patch }; render(); },
+    getTask: () => task,
+    setActions(list) { actions = [...list]; render(); },
+    destroy() { root.remove(); },
+  };
+}
+
 export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
   let task: TaskSliderTask = { ...options.task };
   let actions = [...(options.actions ?? [])];
@@ -231,29 +324,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     header.append(headTools);
   };
 
-  /* ── сведения о задаче: строки «название — значение», как в карточке задачи Б24 ── */
-  const person = (name: string, avatar?: string) => h('span', { class: 'b24-user b24-task__person' }, html(avatarHtml(name, avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, name));
-  const row = (label: string, ...value: Array<Node | string>) => h('div', { class: 'b24-prop' }, h('span', { class: 'b24-prop__label' }, label), h('span', { class: 'b24-prop__value' }, ...value));
-  const infoCard = (): HTMLElement => {
-    const overdue = taskOverdue(task);
-    const people = h('div', { class: 'b24-props b24-props--rows' });
-    if (task.author) people.append(row(t('Постановщик'), person(task.author.name, task.author.avatar)));
-    if (task.assignee) people.append(row(t('Исполнитель'), person(task.assignee.name, task.assignee.avatar)));
-    else if (task.assigneeLabel) {
-      people.append(row(t('Должность'), task.assigneeLabel));
-      people.append(row(t('Взял'), task.takenBy ? person(task.takenBy.name, task.takenBy.avatar) : h('span', { class: 'b24-task__muted' }, t('пока никто'))));
-    } else people.append(row(t('Исполнитель'), h('span', { class: 'b24-task__muted' }, t('не назначен'))));
-    const dl = task.deadline != null
-      ? h('span', { class: 'b24-task__dl' }, h('span', { class: `b24-task__deadline${overdue ? ' is-overdue' : ''}` }, html(icon('calendar', { size: 16 })), h('span', {}, formatTaskDeadline(task.deadline))),
-        ...(overdue ? [h('span', { class: 'b24-task__overdue' }, `${t('Просрочена на')} ${overdueFor(Date.now() - task.deadline)}`)] : []))
-      : h('span', { class: 'b24-task__muted' }, t('без срока'));
-    people.append(row(t('Крайний срок'), dl));
-    const state = h('div', { class: 'b24-props b24-props--rows' },
-      row(t('Статус'), h('span', { class: 'b24-task__badges' }, taskStatusBadge(task), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger' }, t('Срочно'))] : []), ...(task.needReview ? [h('span', { class: 'b24-badge b24-badge--gray' }, t('С проверкой'))] : []))));
-    if (task.pay != null) state.append(row(t('Оплата'), formatMoney(task.pay)));
-    if (task.createdAt || task.id) state.append(row(t('Дата создания'), h('span', { class: 'b24-task__created' }, ...(task.createdAt ? [formatTaskDeadline(task.createdAt)] : []), ...(task.createdAt && task.id ? [h('span', { class: 'b24-task__muted' }, ' / ')] : []), ...(task.id ? [h('span', { class: 'b24-task__muted' }, `ID: ${task.id}`)] : []))));
-    return h('section', { class: 'b24-card b24-task__info' }, h('div', { class: 'b24-card__body' }, people, h('hr', { class: 'b24-task__sep' }), state));
-  };
+  const infoCard = (): HTMLElement => taskInfoCard(task);
 
   /* ── фото: миниатюра, лайтбокс, выбор файла (камера на телефоне) ── */
   const thumb = (p: TaskPhoto, all: TaskPhoto[], idx: number, onRemove?: () => void, busy = false): HTMLElement => {
