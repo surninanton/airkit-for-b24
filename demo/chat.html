@@ -126,6 +126,10 @@
       { id: 'm7', dir: 'out', author: 'Оператор Елена', time: day(1, 18, 10), text: 'Напомню завтра утром.', status: 'failed', error: 'клиент ограничил сообщения от бота' },
       { id: 'm8', dir: 'in', time: ago(3), attachments: [{ type: 'voice', url: voice, duration: 2 }] },
       { id: 'm9', dir: 'in', time: ago(2), text: 'А доставка до Кутлинки сколько стоит?' },
+      ...(new URLSearchParams(location.search).has('important') ? [
+        { id: 'imp1', dir: 'in', author: 'Мария Образцова', time: ago(2), text: 'С понедельника смена начинается в 9:00. **Ключи — у администратора.**', important: { color: 'coral', ack: true } },
+        { id: 'imp2', dir: 'out', author: 'Оператор Елена', time: ago(1), text: 'Новое меню на витрине с пятницы', important: { color: 'green', ack: true, acked: { done: 5, total: 8 } }, status: 'read' },
+      ] : []),
       { id: 'poll1', dir: 'in', author: 'Мария Орлова', time: ago(1), attachments: [{ type: 'poll', question: 'Куда поедем на выходных?', multi: false, votersCount: 3, membersCount: 8, closesAt: new Date(Date.now() + 5 * 3600e3), canClose: true, canRemind: true, notVoted: 5,
         options: [{ text: 'В лес', count: 2, voters: [{ id: 1, name: 'Анна Белова' }, { id: 2, name: 'Игорь Лукин' }] }, { text: 'На озеро', count: 1, voters: [{ id: 3, name: 'Олег Рябов' }] }, { text: 'Остаёмся дома', count: 0, voters: [] }] }] },
       { id: 'poll2', dir: 'in', author: 'Мария Орлова', time: ago(1), attachments: [{ type: 'poll', question: 'Когда проведём планёрку?', showResults: true, canClose: true, votersCount: 2, membersCount: 6,
@@ -171,6 +175,7 @@
       feed.setMessages(feeds[active]);
     },
     onReply: (m) => { composer.setValue(`> ${m.text ?? ''}\n`); composer.focus(); },
+    onImportantReaders: (id, anchor) => { window.__imp_calls.push(`readers:${id}`); B24UI.popover(anchor, { title: 'Подтвердили', text: 'Мария Образцова, Игорь Сафонов, Оператор Елена', placement: 'top' }); },
     // треды (?threads): сводка под сообщением и «Ответить в треде»
     ...(new URLSearchParams(location.search).has('threads') ? {
       onThread: (m) => { window.__threadCalls = [...(window.__threadCalls || []), `thread:${m.id}`]; B24UI.toast(`Тред к ${m.id}`); },
@@ -289,6 +294,12 @@
       }, 250);
     }),
     onTyping: () => { window.__typingCalls = (window.__typingCalls ?? 0) + 1; },
+    // «Важное сообщение…» в меню «Отправить» (?important): цвет подложки и подтверждение «Прочитал»; полоса над полем
+    ...(new URLSearchParams(location.search).has('important') ? {
+      sendMenu: { silent: true, important: true },
+      onImportantJump: (id) => feed.jumpTo(id),
+      onImportantAck: (id) => { window.__imp_calls.push(`ack:${id}`); composer.setImportant(null); },
+    } : {}),
     // «Отправить без звука» / «Запланировать…» (?schedule)
     ...(new URLSearchParams(location.search).has('schedule') ? {
       sendMenu: { silent: true, schedule: true },
@@ -333,7 +344,8 @@
       }
       const isNote = ctx.mode === 'note';
       const atts = ctx.attachments.map((a) => (a.thumb ? { type: 'photo', url: a.thumb, name: a.name } : { type: 'file', url: '#', name: a.name, size: a.size }));
-      const m = { id: `n${msgId++}`, dir: isNote ? 'note' : 'out', author: 'Оператор Елена', time: new Date(), text, attachments: atts, status: isNote ? undefined : 'sending' };
+      const m = { id: `n${msgId++}`, dir: isNote ? 'note' : 'out', author: 'Оператор Елена', time: new Date(), text, attachments: atts, status: isNote ? undefined : 'sending', ...(ctx.important ? { important: { ...ctx.important, ...(ctx.important.ack ? { acked: { done: 0, total: 5 } } : {}) } } : {}) };
+      if (ctx.important) window.__imp_calls.push(`send:${ctx.important.color}:${ctx.important.ack}`);
       feeds[active] = [...(feeds[active] ?? []), m];
       feed.setMessages(feeds[active]);
       if (!isNote) list.update(active, { preview: text || 'Файл', previewOut: true, time: new Date(), unread: 0 });
@@ -345,6 +357,8 @@
       }, 400);
     }),
   });
+  window.__imp_calls = [];
+  if (new URLSearchParams(location.search).has('important')) composer.setImportant({ id: 'imp1', author: 'Мария Образцова', text: 'С понедельника смена начинается в 9:00. **Ключи — у администратора.**', color: 'coral', more: 2 });
   const aside = document.getElementById('chat-aside');
   let pins = [
     { id: 'm2', author: 'Мария Образцова', text: 'Хочу заказать две пиццы на вечер', color: '#e5484d', colorName: 'Красный', scope: 'all', canUnpin: true, date: new Date(Date.now() - 3 * 86400000) },

@@ -28,6 +28,7 @@ export { initTopnavMore } from './topnav-more';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from './chat-templates';
 export { createChatReadonlyBar, createChatChannelCatalog, type ChatReadonlyBarOptions, type ChatReadonlyBarHandle, type ChatChannelCatalogItem, type ChatChannelCatalogOptions, type ChatChannelCatalogHandle } from './chat-channel';
 export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type SendTimeResult } from './send-time';
+export { pickImportant, importantColor, IMPORTANT_COLORS, type ChatImportant, type ChatImportantColor, type PickImportantOptions } from './chat-important';
 export { createChatScheduledList, type ChatScheduledItem, type ChatScheduledListOptions, type ChatScheduledListHandle } from './chat-schedule';
 export { createChatScheduledView, type ChatScheduledViewItem, type ChatScheduledViewOptions, type ChatScheduledViewHandle } from './chat-scheduled-view';
 export { createChatThread, type ChatThreadOptions, type ChatThreadHandle } from './chat-thread';
@@ -37,7 +38,7 @@ export { createChatSearchBar, type ChatSearchBarOptions, type ChatSearchBarHandl
 export { pollDialog, type PollDialogResult, type PollDialogOptions } from './poll-dialog';
 export {
   createChatList, createChatRail, chatMenuItems, createChatFeed, createChatComposer, initChatLayout, formatChatListTime, formatChatDay,
-  type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatMessageThread, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatDate,
+  type ChatRailItem, type ChatRailStatus, type ChatRailOptions, type ChatRailHandle, type ChatReaction, type ChatMessageAction, type ComposerAttachment, type ChatComposerMode, type ChatSendContext, type ChatListItem, type ChatListSection, type ChatMessageThread, type ChatListThread, type ChatListOptions, type ChatListHandle, type ChatChannel, type ChatMenuAction, type ChatReplyRef, type ChatReplyDraft, type ChatSendMenu, type ChatImportantBar, type ChatDate,
   type ChatMessage, type ChatAttachment, type ChatPoll, type ChatPollOption, type ChatFeedOptions, type ChatFeedHandle, type ChatAroundResult, type ChatScrollOptions, type ChatSelectAction, type ChatPinnedMessage, type ChatFeedBackground, type ChatMentionsOptions, type ChatMentionCandidate,
   type ChatComposerOptions, type ChatComposerHandle, type ChatQuickReply, type ChatQuickFolder, type ChatQuickReplies, type ChatLayoutHandle,
 } from './chat';

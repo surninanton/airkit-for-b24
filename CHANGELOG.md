@@ -2,6 +2,17 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.95.0
+
+Важное сообщение (заказ pizzairoll).
+
+- `createChatComposer({ sendMenu: { important: true } })` — пункт «Важное сообщение…» в меню «Отправить» → окно `pickImportant()`: цвет (голубой, зелёный, жёлтый, коралловый `#ffb3a7`) и «Требовать подтверждение „Прочитал“» (включено по умолчанию) → `ctx.important: { color, ack }`. `composer.setSendMenu(menu | null)` — сменить пункты меню без пересоздания (тип `ChatSendMenu`).
+- `ChatMessage.important: { color, ack?, acked?: { done, total } }` — подложка пузыря цветом, пометка «Важное», строка «Подтвердили N из M» → `onImportantReaders(id, anchor, message)` у ленты.
+- `composer.setImportant({ id, author, text, color, more, ack } | null)` — полоса над полем: «Важное · Автор», текст в 1–2 строки (клик → `onImportantJump`), «Прочитал» (→ `onImportantAck`), «ещё N»; без крестика. В узкой колонке кнопка уходит под текст.
+- Экспорт `pickImportant`, `importantColor`, `IMPORTANT_COLORS`, типы `ChatImportant`, `ChatImportantColor`, `ChatImportantBar`, `ChatSendMenu`.
+- Мессенджер: `--b24-im-bar-avatar` задаёт и размер кнопки чата (`.b24-im-bar__item`), а не только аватара; остальные кнопки панели — 40px.
+- Демо: `chat.html?important`.
+
 ## 0.94.0
 
 - `timepicker`: `slots` — подпись и выключение отдельных времён (`(time) => ({ hint: '2 места', disabled: true })` или карта `{ 'HH:MM': slot }`), `setSlots()`. Час выключается, если выключены все его минуты; ручной ввод занятого времени не принимается. Типы `TimeSlot`, `TimeSlots`.

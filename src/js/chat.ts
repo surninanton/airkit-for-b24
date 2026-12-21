@@ -24,6 +24,7 @@ import { openLightbox, type GalleryItem } from './site';
 import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type ChatTemplateData, type ChatQuickCollection, type TemplateLibraryHandle } from './chat-templates';
 import { contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
 import { pickSendTime } from './send-time';
+import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor } from './chat-important';
 import { plural } from './controls';
 
 export type ChatDate = Date | string | number;
@@ -541,6 +542,8 @@ export interface ChatMessage {
   deleted?: boolean;
   /** сообщение изменено: серая подпись «изменено» в meta; дата/время правки — в подсказке */
   edited?: boolean | ChatDate;
+  /** важное сообщение: подложка пузыря цветом (blue | green | yellow | coral или CSS-цвет), пометка «Важное» сверху; acked — строка «Подтвердили N из M» (клик → onImportantReaders) */
+  important?: ChatImportant;
   /** false — «Изменить» из onEdit для этого сообщения не показывается (чужое, старше срока правки); по умолчанию — у своих (out и своя заметка) с текстом */
   editable?: boolean;
 }
@@ -612,6 +615,8 @@ export interface ChatFeedOptions {
   formatting?: boolean;
   /** клик по блоку ответа (replyTo): исходное сообщение есть в ленте — прокрутка к нему с подсветкой, нет — вызывается onReplyClick (если не задан, но есть onLoadAround — лента подгружает окно вокруг сообщения сама) */
   onReplyClick?: (id: string, message: ChatMessage) => void;
+  /** клик по строке «Подтвердили N из M» у важного сообщения (important.acked): покажите список прочитавших (anchor — сама строка) */
+  onImportantReaders?: (id: string, anchor: HTMLElement, message: ChatMessage) => void;
   /** «Цитировать»: при выделении текста в сообщении рядом с выделением всплывает кнопка (и «Копировать»); без обработчика кнопки нет */
   onQuote?: (message: ChatMessage, selectedText: string) => void;
   /** «Переслать» в меню сообщения; без обработчика пункта нет */
@@ -1077,6 +1082,11 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     // только стикер: без пузыря, время плашкой поверх нижнего угла
     const a0 = m.attachments?.[0];
     if (!m.deleted && !m.text && !m.replyTo && !m.forwarded && m.attachments?.length === 1 && a0?.type === 'sticker' && a0.url) el.classList.add('is-sticker');
+    if (m.important && !m.deleted) {
+      el.classList.add('is-important');
+      el.style.setProperty('--b24-important-bg', importantColor(m.important.color));
+      bubble.append(h('div', { class: 'b24-chat-msg__important' }, html(icon('megaphone', { size: 12 })), h('span', {}, t('Важное'))));
+    }
     if (m.dir === 'note') bubble.append(h('div', { class: 'b24-chat-msg__note' }, html(icon('lock', { size: 12 })), h('span', {}, options.noteLabel ?? t('Видят только сотрудники'))));
     if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), h('time', { datetime: d.toISOString() }, hm(d))));
     else if (m.author && !grouped) bubble.append(h('div', { class: 'b24-chat-msg__author' }, m.author));
@@ -1087,6 +1097,16 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       if (m.replyTo) bubble.append(replyBlock(m));
       if (m.attachments?.length) bubble.append(h('div', { class: 'b24-chat-msg__atts' }, ...m.attachments.map((a) => attachment(a, m))));
       if (m.text) bubble.append(h('div', { class: 'b24-chat-msg__text' }, options.formatting ? renderMarkup(m.text) : richText(m.text)));
+      const ak = m.important?.acked;
+      if (ak) {
+        const label = t('Подтвердили {done} из {total}', { done: ak.done, total: ak.total });
+        const acks = options.onImportantReaders
+          ? h('button', { type: 'button', class: 'b24-chat-msg__acked' }, html(icon('checkDouble', { size: 14 })), h('span', {}, label))
+          : h('div', { class: 'b24-chat-msg__acked' }, html(icon('checkDouble', { size: 14 })), h('span', {}, label));
+        if (ak.total > 0 && ak.done >= ak.total) acks.classList.add('is-done');
+        if (options.onImportantReaders) acks.addEventListener('click', (e) => { e.stopPropagation(); options.onImportantReaders!(m.id, acks, m); });
+        bubble.append(acks);
+      }
     }
     const meta = h('span', { class: 'b24-chat-msg__meta' });
     const pin = !del ? pinList.find((x) => x.id === m.id) : undefined;
@@ -1686,6 +1706,8 @@ export interface ChatSendContext {
   mentions?: string[];
   /** отправить без звука (меню «Отправить» → sendMenu.silent или «Запланировать…» с галочкой) */
   silent?: boolean;
+  /** важное сообщение (sendMenu.important → окно pickImportant): цвет подложки и требование подтверждения «Прочитал» */
+  important?: { color: ChatImportantColor; ack: boolean };
   /** отложенная отправка: время, unix ms (sendMenu.schedule); сообщение нужно поставить в очередь на сервере, а не в ленту */
   scheduleAt?: number;
 }
@@ -1695,6 +1717,20 @@ export interface ChatMentionsOptions {
   load: (query: string) => Promise<ChatMentionCandidate[]>;
   /** символ вызова списка (по умолчанию «@») */
   trigger?: string;
+}
+/** пункты меню «Отправить»: important — «Важное сообщение…» (окно цвета и подтверждения → ctx.important); показывайте по правам и только в групповых чатах */
+export interface ChatSendMenu { silent?: boolean; schedule?: boolean; important?: boolean }
+/** полоса важного сообщения над полем ввода */
+export interface ChatImportantBar {
+  id: string;
+  author?: string;
+  text?: string;
+  /** ключ палитры или CSS-цвет */
+  color?: ChatImportantColor | string;
+  /** ещё N неподтверждённых важных — подпись «ещё N» */
+  more?: number;
+  /** false — без кнопки «Прочитал» (подтверждение не требуется) */
+  ack?: boolean;
 }
 /** Ответ в поле ввода: «↩ Ответ: Автор — текст…» над полем. quote: true — цитата выделенного фрагмента. */
 export interface ChatReplyDraft { id: string; author?: string; text?: string; quote?: boolean }
@@ -1755,7 +1791,11 @@ export interface ChatComposerOptions {
   enterToSend?: boolean;
   disabled?: boolean;
   /** меню у кнопки «Отправить» (правый клик и долгое нажатие): «Отправить без звука» → ctx.silent, «Запланировать…» → окно pickSendTime → ctx.scheduleAt (+ silent). Без опции меню нет */
-  sendMenu?: { silent?: boolean; schedule?: boolean };
+  sendMenu?: ChatSendMenu;
+  /** полоса важного сообщения (setImportant): клик по тексту — перейти к сообщению */
+  onImportantJump?: (id: string) => void;
+  /** полоса важного сообщения: кнопка «Прочитал» (полосу снимаете сами — setImportant(следующее | null)) */
+  onImportantAck?: (id: string) => void;
   /** клик по плашке «Запланировано: N» (setScheduled) — откройте список (createChatScheduledList) */
   onScheduledOpen?: () => void;
   /** причина, почему ответить нельзя («Диалог закрыт») — вместо поля */
@@ -1830,6 +1870,10 @@ export interface ChatComposerHandle {
   setDisabled(disabled: boolean, text?: string): void;
   /** плашка «Запланировано: N» над полем (клик — onScheduledOpen); 0 — скрыта */
   setScheduled(count: number): void;
+  /** полоса важного сообщения над полем: цвет, «Важное · Автор», текст 1–2 строки (клик → onImportantJump), «Прочитал» (→ onImportantAck), «ещё N»; без крестика. null — убрать */
+  setImportant(bar: ChatImportantBar | null): void;
+  /** сменить пункты меню «Отправить» (например, «Важное сообщение…» только в групповых чатах); null — без меню */
+  setSendMenu(menu: ChatSendMenu | null): void;
   setQuickReplies(list: ChatQuickReplies): void;
   /** обновить шаблоны и коллекции (открытое окно «Все шаблоны» перерисуется) */
   setTemplates(data: ChatTemplateData): void;
@@ -2104,7 +2148,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     if (storageGet(dKey) != null || mentioned.length) { storageSet(dKey, null); storageSet(`${dKey}:m`, null); options.onDraftChange?.(''); }
   };
 
-  const submit = async (extra?: { silent?: boolean; scheduleAt?: number }) => {
+  const submit = async (extra?: { silent?: boolean; scheduleAt?: number; important?: { color: ChatImportantColor; ack: boolean } }) => {
     const text = input.value.trim();
     const atts = editId != null ? [] : ready();
     const mm = mentionCfg ? withMentions(text) : { text, ids: [] as string[] };
@@ -2116,7 +2160,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     sendingIds.forEach((id) => { sending.add(id); const rec = files.get(id); if (rec) paintChip(rec); });
     let ok = false;
     try {
-      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}), ...(extra?.silent ? { silent: true } : {}), ...(extra?.scheduleAt != null ? { scheduleAt: extra.scheduleAt } : {}) });
+      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}), ...(extra?.silent ? { silent: true } : {}), ...(extra?.scheduleAt != null ? { scheduleAt: extra.scheduleAt } : {}), ...(extra?.important ? { important: extra.important } : {}) });
       ok = r !== false;
       if (ok && editId != null) { handle.cancelEdit(); }
       else if (ok) {
@@ -2154,18 +2198,22 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   send.addEventListener('click', () => { if (send.classList.contains('is-mic')) void startVoice(); else void submit(); });
 
   /* меню «Отправить»: без звука / запланировать; плашка «Запланировано: N» */
-  const sm = options.sendMenu && (options.sendMenu.silent || options.sendMenu.schedule) ? options.sendMenu : null;
+  const normMenu = (x?: ChatSendMenu | null) => (x && (x.silent || x.schedule || x.important) ? { ...x } : null);
+  let sm = normMenu(options.sendMenu);
   const canSendMenu = () => !!sm && editId == null && !send.classList.contains('is-mic') && !send.disabled;
   const sendMenuItems = (): ContextMenuItem[] => [
     ...(sm?.silent ? [{ label: t('Отправить без звука'), icon: 'bellOff' as const, onClick: () => { void submit({ silent: true }); } }] : []),
     ...(sm?.schedule ? [{ label: t('Запланировать…'), icon: 'clock' as const, onClick: () => { void pickSendTime().then((r) => { if (r) void submit({ scheduleAt: r.at, ...(r.silent ? { silent: true } : {}) }); }); } }] : []),
+    ...(sm?.important ? [{ label: t('Важное сообщение…'), icon: 'megaphone' as const, onClick: () => { void pickImportant().then((r) => { if (r) void submit({ important: r }); }); } }] : []),
   ];
   let sendMenuHandle: ContextMenuHandle | null = null;
-  if (sm) {
-    sendMenuHandle = contextMenu(send, () => (canSendMenu() ? sendMenuItems() : null), { longPress: 600 });
-  }
+  const bindSendMenu = () => { if (sm && !sendMenuHandle) sendMenuHandle = contextMenu(send, () => (canSendMenu() ? sendMenuItems() : null), { longPress: 600 }); };
+  bindSendMenu();
   const schedBar = h('button', { type: 'button', class: 'b24-chat-composer__scheduled', hidden: '' }) as HTMLButtonElement;
   root.insertBefore(schedBar, atts);
+  /* полоса важного сообщения (setImportant) — над всем остальным */
+  const impBar = h('div', { class: 'b24-chat-composer__important', hidden: '', role: 'region', 'aria-label': t('Важное сообщение') });
+  root.prepend(impBar);
   schedBar.addEventListener('click', () => options.onScheduledOpen?.());
 
   /* голосовые сообщения: микрофон вместо «Отправить», запись → предпрослушивание → отправка */
@@ -2590,6 +2638,30 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       fit();
       input.focus();
     },
+    setImportant(b) {
+      impBar.hidden = !b;
+      root.classList.toggle('has-important', !!b);
+      if (!b) { impBar.replaceChildren(); impBar.removeAttribute('data-id'); return; }
+      impBar.dataset.id = b.id;
+      impBar.style.setProperty('--b24-important-bg', importantColor(b.color));
+      const cut = toPlain(b.text ?? '').replace(/\s+/g, ' ').trim();
+      const body = h('button', { type: 'button', class: 'b24-chat-composer__imp-body', title: t('Перейти к сообщению') },
+        h('span', { class: 'b24-chat-composer__imp-title' }, html(icon('megaphone', { size: 14 })), h('span', { class: 'b24-chat-composer__imp-who' }, b.author ? `${t('Важное')} · ${b.author}` : t('Важное')),
+          b.more && b.more > 0 ? h('span', { class: 'b24-chat-composer__imp-more' }, t('ещё {n}', { n: b.more })) : ''),
+        h('span', { class: 'b24-chat-composer__imp-text' }, cut.length > 280 ? `${cut.slice(0, 280)}…` : cut));
+      body.addEventListener('click', () => options.onImportantJump?.(b.id));
+      const side = h('span', { class: 'b24-chat-composer__imp-side' });
+      if (b.ack !== false) {
+        const ok = h('button', { type: 'button', class: 'b24-btn b24-btn--sm b24-btn--primary b24-chat-composer__imp-ack' }, t('Прочитал'));
+        ok.addEventListener('click', () => options.onImportantAck?.(b.id));
+        side.append(ok);
+      }
+      impBar.replaceChildren(body, ...(side.childNodes.length ? [side] : []));
+    },
+    setSendMenu(menu) {
+      sm = normMenu(menu);
+      if (!sm) { sendMenuHandle?.destroy(); sendMenuHandle = null; } else bindSendMenu();
+    },
     setScheduled(count) {
       const n = Math.max(0, Math.floor(count) || 0);
       schedBar.hidden = n === 0;
@@ -2608,7 +2680,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     setTemplates: (data) => { tplData = data; resetStars(); paintTemplates(); library?.refresh(); },
     setQuickCollections: (list) => { quickColl = list; resetStars(); paintTemplates(); library?.refresh(); },
     openTemplates: showLibrary,
-    destroy() { document.removeEventListener('keydown', onVoiceKey); if (dTimer) saveDraft(); if (vs) { vs.cancelled = true; if (vs.rec.state !== 'inactive') vs.rec.stop(); voiceCleanup(); } clearTimeout(mTimer); unResize(); dropCleanup.forEach((fn) => fn()); root.remove(); },
+    destroy() { document.removeEventListener('keydown', onVoiceKey); if (dTimer) saveDraft(); if (vs) { vs.cancelled = true; if (vs.rec.state !== 'inactive') vs.rec.stop(); voiceCleanup(); } clearTimeout(mTimer); unResize(); sendMenuHandle?.destroy(); dropCleanup.forEach((fn) => fn()); root.remove(); },
   };
   if (options.onPoll) {
     const pollBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__poll', 'aria-label': t('Опрос'), title: t('Опрос') }, html(icon('chart'))) as HTMLButtonElement;
