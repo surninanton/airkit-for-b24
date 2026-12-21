@@ -46,6 +46,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 let autoInit: ((root: ParentNode) => void) | null = null;
 export const setAutoInit = (fn: (root: ParentNode) => void): void => { autoInit = fn; };
 export const runAutoInit = (root: ParentNode): void => autoInit?.(root);
+let autoDestroy: ((root: ParentNode) => void) | null = null;
+export const setAutoDestroy = (fn: (root: ParentNode) => void): void => { autoDestroy = fn; };
+/** Уничтожить компоненты, созданные авто-инициализацией внутри root (окно закрыли — слушатели и observers не должны остаться) */
+export const runAutoDestroy = (root: ParentNode): void => autoDestroy?.(root);
 
 /** Строки вставляются как текст; для готовой разметки передайте Node. */
 export function append(parent: Element, content: Content): void {

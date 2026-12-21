@@ -82,6 +82,7 @@ export interface OpenContextMenuOptions extends Pick<ContextMenuOptions, 'ignore
 }
 export function openContextMenu(x: number, y: number, items: ContextMenuItem[], options: OpenContextMenuOptions = {}): () => void {
   current?.close();
+  const prevFocus = document.activeElement as HTMLElement | null;
   const menu = h('div', { class: `b24-popup b24-root b24-context-menu${options.className ? ` ${options.className}` : ''}`, role: 'menu' });
   const list = h('div', { class: 'b24-menu' });
   menu.append(list);
@@ -164,6 +165,8 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
     menu.style.visibility = '';
   };
   place();
+  // фокус — на первый пункт (стрелки и Enter работают сразу, откуда бы меню ни открыли)
+  requestAnimationFrame(() => { if (!closed && !menu.contains(document.activeElement)) btns.find((b) => !b.disabled)?.focus({ preventScroll: true }); });
   // содержимое пункта может менять размер (палитра, раскрытие): держим меню внутри экрана
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => place()) : null;
   ro?.observe(menu);
@@ -198,7 +201,9 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
     document.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', close);
     ro?.disconnect();
+    const inside = menu.contains(document.activeElement) || document.activeElement === document.body;
     menu.remove();
+    if (inside && prevFocus?.isConnected) prevFocus.focus?.({ preventScroll: true });
     if (current?.close === close) current = null;
     options.onClose?.();
   }
@@ -226,7 +231,6 @@ export function contextMenu(target: HTMLElement | Document, items: ContextMenuIt
     closeFn?.();
     closeFn = openContextMenu(x, y, list, { ignoreOutsideMs: options.ignoreOutsideMs, onClose: () => { closeFn = null; options.onClose?.(); } });
     options.onOpen?.(el);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.b24-context-menu .b24-menu__item:not(:disabled)')?.focus({ preventScroll: true }));
     return true;
   };
 

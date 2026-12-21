@@ -1,6 +1,6 @@
 import { openMenuUnder } from './context-menu';
 import { icon } from '../icons';
-import { animateOut, append, runAutoInit, bringToFront, focusFirst, h, html, lockScroll, pushLayer, trapFocus, type Content } from './dom';
+import { animateOut, append, runAutoInit, runAutoDestroy, bringToFront, focusFirst, h, html, lockScroll, pushLayer, trapFocus, type Content } from './dom';
 import { t } from './i18n';
 
 export interface SidePanelOptions {
@@ -146,6 +146,7 @@ export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
       if (i >= 0) openPanels.splice(i, 1);
       await animateOut(overlay, 'is-closing', 450);
       overlay.remove();
+      if (autoInit) runAutoDestroy(panel);
       releaseScroll();
       prevFocus?.focus?.({ preventScroll: true });
       onClose?.();

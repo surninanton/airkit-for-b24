@@ -30,6 +30,8 @@ export interface EntityDialogOptions {
   selected?: DialogItem[];
   searchable?: boolean;
   placeholder?: string;
+  /** имя диалога для скринридера (по умолчанию — placeholder) */
+  label?: string;
   emptyText?: string;
   width?: number;
   compact?: boolean;
@@ -94,6 +96,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
   const root = h('div', {
     class: `b24-popup b24-root b24-dialog${compact ? ' b24-dialog--compact' : ''}`,
     role: 'dialog',
+    'aria-label': options.label ?? placeholder,
     style: `background:var(--b24-bg-surface)${width ? `;--b24-dialog-width:${width}px` : ''}`,
   });
   const listId = `b24-dlg-${Math.random().toString(36).slice(2, 8)}`;
@@ -149,10 +152,18 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     if (!tabsEl) return;
     tabsEl.textContent = '';
     for (const t of tabs) {
-      const b = h('button', { type: 'button', class: 'b24-dialog__tab', role: 'tab', 'aria-selected': String(t.id === tab) });
+      const b = h('button', { type: 'button', class: 'b24-dialog__tab', role: 'tab', 'aria-selected': String(t.id === tab), tabindex: t.id === tab ? '0' : '-1' });
       if (t.icon) b.append(html(icon(t.icon)));
       b.append(t.title);
       b.addEventListener('click', () => { tab = t.id; active = 0; renderTabs(); reload(); });
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const i = tabs.findIndex((x) => x.id === tab);
+        tab = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length].id;
+        active = 0; renderTabs(); reload();
+        tabsEl?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+      });
       tabsEl.append(b);
     }
   };
@@ -228,7 +239,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       if (multiple) el.append(h('span', { class: 'b24-dialog__check' }, html(icon('check'))));
       list.append(el);
     });
-    search.setAttribute('aria-activedescendant', `${listId}-${active}`);
+    (searchable ? search : list).setAttribute('aria-activedescendant', `${listId}-${active}`);
     list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
   };
 

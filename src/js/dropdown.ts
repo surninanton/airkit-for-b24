@@ -54,13 +54,23 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
   const onPopupClick = (e: MouseEvent) => {
     if (closeOnSelect && (e.target as HTMLElement).closest('.b24-menu__item')) close();
   };
+  const menuItems = () => Array.from(popup.querySelectorAll<HTMLElement>('.b24-menu__item:not([disabled])'));
   const onKey = (e: KeyboardEvent) => {
-    const items = Array.from(popup.querySelectorAll<HTMLElement>('.b24-menu__item:not([disabled])'));
-    if (!items.length || !['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+    if (e.key === 'Tab') { close(); return; } // Tab уводит фокус дальше по странице — меню закрываем
+    const items = menuItems();
+    if (!items.length || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
     const i = items.indexOf(document.activeElement as HTMLElement);
-    const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
     items[next].focus();
+  };
+  // ↓ на триггере открывает меню и ставит фокус на первый пункт
+  const onTriggerKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (!opened) open();
+    const items = menuItems();
+    (e.key === 'ArrowUp' ? items[items.length - 1] : items[0])?.focus();
   };
   const onReflow = () => opened && position();
 
@@ -83,6 +93,7 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
     opened = false;
     popup.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
+    if (popup.contains(document.activeElement)) trigger.focus({ preventScroll: true }); // фокус не теряется в скрытом меню
     document.removeEventListener('mousedown', onDocDown);
     window.removeEventListener('resize', onReflow);
     window.removeEventListener('scroll', onReflow, true);
@@ -92,6 +103,7 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
   const onTrigger = (e: Event) => { e.preventDefault(); opened ? close() : open(); };
 
   trigger.addEventListener('click', onTrigger);
+  trigger.addEventListener('keydown', onTriggerKey);
   popup.addEventListener('click', onPopupClick);
   popup.addEventListener('keydown', onKey);
 
@@ -103,6 +115,7 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
     destroy() {
       close();
       trigger.removeEventListener('click', onTrigger);
+      trigger.removeEventListener('keydown', onTriggerKey);
       popup.removeEventListener('click', onPopupClick);
       popup.removeEventListener('keydown', onKey);
     },

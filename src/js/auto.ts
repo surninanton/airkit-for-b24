@@ -27,7 +27,7 @@ import { initAnchorNav, initCookieNotice, initGallery, initSiteHeader, initTheme
 import { t } from './i18n';
 import { warnLayout } from './page-header';
 import { createRating, getRating } from './rating';
-import { setAutoInit } from './dom';
+import { setAutoInit, setAutoDestroy } from './dom';
 import { initTopnavMore } from './topnav-more';
 import { initChatLayout } from './chat';
 import { watchShellScroll } from './grid-core';
@@ -88,6 +88,30 @@ import { watchShellScroll } from './grid-core';
  * В конце init() проверяет компоновку шапки (checkLayout): основная кнопка или фильтр справа — console.warn.
  * Повторный вызов безопасен.
  */
+/* Реестр того, что создала авто-инициализация: handle с destroy() или функция-отписка.
+ * getAuto(el) — достать handle (например, setState у [data-b24-filter]); destroyAuto(root) — снять всё внутри
+ * (modal/openSidePanel делают это сами при закрытии, если содержимое инициализировалось автоматически). */
+type AutoHandle = { destroy(): void } | (() => void);
+const autoRegistry = new WeakMap<Element, AutoHandle>();
+const keep = <T>(el: Element, handle: T): T => {
+  if (typeof handle === 'function' || (handle && typeof (handle as { destroy?: unknown }).destroy === 'function')) autoRegistry.set(el, handle as unknown as AutoHandle);
+  return handle;
+};
+export function getAuto<T = unknown>(el: Element | null | undefined): T | undefined {
+  return el ? (autoRegistry.get(el) as T | undefined) : undefined;
+}
+export function destroyAuto(root: ParentNode): void {
+  const els = Array.from(root.querySelectorAll<HTMLElement>('[data-b24-ready], [data-b24-grid-ready], [data-b24-reorder-ready]'));
+  if (root instanceof HTMLElement && (root.dataset.b24Ready || root.dataset.b24GridReady || root.dataset.b24ReorderReady)) els.unshift(root);
+  for (const el of els) {
+    const h = autoRegistry.get(el);
+    if (!h) continue;
+    autoRegistry.delete(el);
+    try { if (typeof h === 'function') h(); else h.destroy(); } catch (err) { console.error('[airkit-for-b24] destroyAuto:', err); }
+    delete el.dataset.b24Ready; delete el.dataset.b24GridReady; delete el.dataset.b24ReorderReady;
+  }
+}
+
 export function init(root: ParentNode = document): void {
   if (root === document) watchShellScroll();
   if (root === document) initEmbed();     // ?embed=1, window.name='b24-embed' или <html data-b24-embed>: страница без оболочки
@@ -96,9 +120,9 @@ export function init(root: ParentNode = document): void {
     const popup = document.querySelector<HTMLElement>(trigger.dataset.b24Dropdown!);
     if (!popup) return;
     trigger.dataset.b24Ready = '1';
-    dropdown(trigger, popup, {
+    keep(trigger, dropdown(trigger, popup, {
       placement: (trigger.dataset.b24Placement as 'bottom-start') ?? 'bottom-start',
-    });
+    }));
   });
   root.querySelectorAll<HTMLElement>('.b24-shell__search--collapsible, .b24-shell__search--collapsible-mobile').forEach((el) => initShellSearch(el));
   root.querySelectorAll<HTMLElement>('[data-b24-tabs]').forEach((el) => initTabs(el));
@@ -115,27 +139,27 @@ export function init(root: ParentNode = document): void {
     if (input.dataset.b24Ready) return;
     input.dataset.b24Ready = '1';
     const d = input.dataset;
-    datepicker(input, {
+    keep(input, datepicker(input, {
       mode: d.b24Datepicker === 'range' || d.b24To ? 'range' : 'single',
       inputTo: d.b24To ? document.querySelector<HTMLInputElement>(d.b24To) ?? undefined : undefined,
       min: dateAttr(d.min),
       max: dateAttr(d.max),
       withTime: d.time !== undefined,
-    });
+    }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-kanban]').forEach((board) => {
     paintKanbanColumns(board);
     if (board.dataset.b24Ready) return;
     board.dataset.b24Ready = '1';
-    enableKanbanDnd(board);
+    keep(board, enableKanbanDnd(board));
   });
 
   // блоки карточки сущности и любого контейнера [data-b24-reorder] переставляются Ctrl + перетаскивание
   root.querySelectorAll<HTMLElement>('.b24-entity__main, [data-b24-reorder]').forEach((el) => {
     if (el.dataset.b24Reorder === 'off' || el.dataset.b24ReorderReady) return;
     el.dataset.b24ReorderReady = '1';
-    enableBlockReorder(el, { key: el.dataset.b24Reorder && el.dataset.b24Reorder !== '' && el.dataset.b24Reorder !== 'on' ? el.dataset.b24Reorder : null });
+    keep(el, enableBlockReorder(el, { key: el.dataset.b24Reorder && el.dataset.b24Reorder !== '' && el.dataset.b24Reorder !== 'on' ? el.dataset.b24Reorder : null }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-filter]').forEach((el) => {
@@ -143,13 +167,13 @@ export function init(root: ParentNode = document): void {
     const config = readJsonConfig<FilterOptions>(el);
     if (!config) return;
     el.dataset.b24Ready = '1';
-    createFilter(el, config);
+    keep(el, createFilter(el, config));
   });
 
   root.querySelectorAll<HTMLSelectElement>('select[data-b24-combobox]').forEach((select) => {
     if (select.dataset.b24Ready) return;
     select.dataset.b24Ready = '1';
-    enhanceSelect(select);
+    keep(select, enhanceSelect(select));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-entity-selector]').forEach((el) => {
@@ -157,14 +181,14 @@ export function init(root: ParentNode = document): void {
     const config = readJsonConfig<TagSelectorOptions>(el, 'b24EntitySelector');
     if (!config) return;
     el.dataset.b24Ready = '1';
-    createTagSelector(el, config);
+    keep(el, createTagSelector(el, config));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-uploader]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
     const d = el.dataset;
-    createUploader(el, {
+    keep(el, createUploader(el, {
       name: d.name,
       url: d.url,
       accept: d.accept,
@@ -174,7 +198,7 @@ export function init(root: ParentNode = document): void {
       view: d.view === 'grid' ? 'grid' : 'list',
       compact: d.compact !== undefined,
       files: readJsonConfig(el, 'b24Uploader') ?? undefined,
-    });
+    }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-editor]').forEach((el) => {
@@ -182,27 +206,27 @@ export function init(root: ParentNode = document): void {
     const config = readJsonConfig<EntityEditorOptions>(el, 'b24Editor');
     if (!config) return;
     el.dataset.b24Ready = '1';
-    createEntityEditor(el, {
+    keep(el, createEntityEditor(el, {
       ...config,
       // отдаём сохранение наружу: слушайте b24:editor-save и вызывайте detail.resolve() / detail.reject(err)
       onSave: (values, changed) => new Promise((resolve, reject) => {
         const handled = !el.dispatchEvent(new CustomEvent('b24:editor-save', { detail: { values, changed, resolve, reject }, bubbles: true, cancelable: true }));
         if (!handled) resolve();
       }),
-    });
+    }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-composer]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initComposer(el);
+    keep(el, initComposer(el));
   });
 
   root.querySelectorAll<HTMLInputElement>('input[data-b24-timepicker]').forEach((input) => {
     if (input.dataset.b24Ready) return;
     input.dataset.b24Ready = '1';
     const d = input.dataset;
-    timepicker(input, { step: d.step ? Number(d.step) : undefined, min: d.min, max: d.max, strict: d.strict !== 'false', hideDisabled: d.hideDisabled === 'true' });
+    keep(input, timepicker(input, { step: d.step ? Number(d.step) : undefined, min: d.min, max: d.max, strict: d.strict !== 'false', hideDisabled: d.hideDisabled === 'true' }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-multi]').forEach((el) => {
@@ -217,7 +241,7 @@ export function init(root: ParentNode = document): void {
     optionEls.forEach((o) => o.remove());
     el.querySelectorAll('script[type="application/json"]').forEach((s) => s.remove());
     const bool = (v?: string) => (v === undefined ? undefined : v !== 'false');
-    multiValue(el, {
+    keep(el, multiValue(el, {
       ...json,
       type: (d.type as 'time' | 'select') ?? json.type,
       name: d.name ?? json.name,
@@ -230,7 +254,7 @@ export function init(root: ParentNode = document): void {
       addLabel: d.addLabel ?? json.addLabel,
       options: json.options ?? (fromOptions.length ? fromOptions : undefined),
       values: d.values !== undefined ? d.values.split(',').map((v) => v.trim()).filter(Boolean) : json.values ?? selectedFromOptions,
-    });
+    }));
   });
 
   root.querySelectorAll<HTMLElement>('[data-b24-vendor]').forEach((el) => {
@@ -240,7 +264,7 @@ export function init(root: ParentNode = document): void {
     el.dataset.b24Ready = '1';
     el.querySelectorAll('script[type="application/json"]').forEach((s) => s.remove());
     const counter = el.dataset.counter !== undefined ? Number(el.dataset.counter) : config.counter;
-    createVendor(el, { ...config, counter });
+    keep(el, createVendor(el, { ...config, counter }));
   });
 
   root.querySelectorAll<HTMLTableElement>('table[data-b24-grid]').forEach((table) => {
@@ -251,13 +275,13 @@ export function init(root: ParentNode = document): void {
     const config = (d.b24GridConfig ? readJsonConfig<GridOptions>(table, 'b24GridConfig') : wrap ? readJsonConfig<GridOptions>(wrap, 'b24GridConfigInline') : null) ?? {};
     wrap?.querySelectorAll(':scope > script[type="application/json"]').forEach((s) => s.remove());
     const flag = (v?: string) => (v === undefined ? undefined : v !== 'false');
-    initGrid(table, {
+    keep(table, initGrid(table, {
       ...config,
       id: d.b24Grid || config.id,
       resizable: flag(d.resizable) ?? config.resizable,
       reorderable: flag(d.reorderable) ?? config.reorderable,
       settings: flag(d.settings) ?? config.settings,
-    });
+    }));
   });
   root.querySelectorAll<HTMLElement>('[data-b24-gallery]').forEach((el) => {
     if (el.dataset.b24Ready) return;
@@ -268,7 +292,7 @@ export function init(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('.b24-chat[data-b24-chat]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initChatLayout(el, { asideOpen: el.dataset.b24ChatAsideOpen !== 'false' });
+    keep(el, initChatLayout(el, { asideOpen: el.dataset.b24ChatAsideOpen !== 'false' }));
   });
 
   // меню раздела: не поместившиеся пункты — в «Ещё ▾» (data-b24-more="off" — выключить)
@@ -316,7 +340,7 @@ export function init(root: ParentNode = document): void {
   const once = (sel: string, fn: (el: HTMLElement) => unknown) => root.querySelectorAll<HTMLElement>(sel).forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    fn(el);
+    keep(el, fn(el));
   });
   once('.b24-check-group[data-b24-check-group]', initCheckGroup);
   once('[data-b24-range]', initRange);
@@ -325,14 +349,14 @@ export function init(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('[data-b24-repeater]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initRepeater(el);
+    keep(el, initRepeater(el));
   });
   root.querySelectorAll<HTMLElement>('[data-b24-chart]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     const cfg = readJsonConfig<ChartOptions>(el, 'b24Chart');
     if (!cfg) return;
     el.dataset.b24Ready = '1';
-    createChart(el, cfg);
+    keep(el, createChart(el, cfg));
   });
   root.querySelectorAll<HTMLElement>('[data-b24-sparkline]').forEach((el) => {
     if (el.dataset.b24Ready) return;
@@ -342,12 +366,12 @@ export function init(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('.b24-settings[data-b24-settings]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initSettings(el);
+    keep(el, initSettings(el));
   });
   root.querySelectorAll<HTMLElement>('.b24-wizard[data-b24-wizard]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';
-    initWizard(el);
+    keep(el, initWizard(el));
   });
   root.querySelectorAll<HTMLElement>('[data-b24-theme-switch]').forEach((el) => {
     if (el.dataset.b24Ready) return;
@@ -359,17 +383,18 @@ export function init(root: ParentNode = document): void {
     if (el.dataset.b24Ready || getRating(el)) return;
     el.dataset.b24Ready = '1';
     const d = el.dataset;
-    createRating(el, {
+    keep(el, createRating(el, {
       name: d.name, value: Number(d.value ?? 0), max: d.max ? Number(d.max) : undefined,
       readonly: d.readonly !== undefined && d.readonly !== 'false', disabled: d.disabled !== undefined && d.disabled !== 'false',
       clearable: d.clearable !== 'false', size: d.size as 'sm' | 'lg' | undefined, label: d.label,
-    });
+    }));
   });
 
   // правила компоновки шапки (dist/AGENTS.md): замечания в консоль; <html data-b24-layout-check="off"> — выключить
   if (document.documentElement.dataset.b24LayoutCheck !== 'off') warnLayout(root);
 }
 setAutoInit(init);
+setAutoDestroy(destroyAuto);
 
 /** data-min / data-max: дата или «today» */
 const dateAttr = (v?: string) => (v === 'today' ? startOfDay(new Date()) : parseDate(v));

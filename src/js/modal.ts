@@ -1,5 +1,5 @@
 import { icon } from '../icons';
-import { anchorOverlayInFrame, animateOut, bringToFront, append, runAutoInit, focusFirst, h, html, lockScroll, pushLayer, trapFocus, type Content } from './dom';
+import { anchorOverlayInFrame, animateOut, bringToFront, append, runAutoInit, runAutoDestroy, focusFirst, h, html, lockScroll, pushLayer, trapFocus, type Content } from './dom';
 import { t } from './i18n';
 
 export interface ModalButton {
@@ -82,6 +82,7 @@ export function modal(options: ModalOptions): ModalHandle {
       releaseTrap();
       await animateOut(overlay);
       overlay.remove();
+      if (autoInit) runAutoDestroy(body);
       releaseScroll();
       prevFocus?.focus?.({ preventScroll: true });
       onClose?.(value);
