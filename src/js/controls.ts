@@ -672,7 +672,7 @@ export interface PopoverOptions {
   text?: string;
   /** свой контент (Node) вместо или вместе с text: клавиатура набора, карточка звонка, форма. Закрывается по клику мимо и Esc */
   content?: Node;
-  /** ширина в px (по умолчанию по контенту) */
+  /** ширина в px (по умолчанию по контенту, не шире 320px); перекрывает max-width, но не шире экрана */
   width?: number;
   /** свой класс на .b24-popover */
   className?: string;
@@ -692,7 +692,7 @@ export interface PopoverHandle { element: HTMLElement; close(): void; reposition
 export function popover(anchor: HTMLElement, options: PopoverOptions): PopoverHandle {
   const o = options;
   const el = h('div', { class: `b24-popover b24-root${o.dark ? ' b24-popover--dark' : ''}${o.content ? ' b24-popover--content' : ''}${o.className ? ` ${o.className}` : ''}`, role: 'dialog', 'aria-label': o.title ?? o.text ?? (o.content instanceof HTMLElement ? o.content.getAttribute('aria-label') ?? '' : '') });
-  if (o.width) el.style.width = `${o.width}px`;
+  if (o.width) { el.style.width = `${o.width}px`; el.style.maxWidth = 'calc(100vw - 16px)'; }
   const arrow = h('span', { class: 'b24-popover__arrow', 'aria-hidden': 'true' });
   el.append(arrow);
   if (o.title) el.append(h('p', { class: 'b24-popover__title' }, o.title));

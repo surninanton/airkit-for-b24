@@ -7,6 +7,8 @@
   --b24-im-bar-width: 64px;
   /* сетка панели: кнопки 40 px, шаг между ними и отступы групп — один (без margin у кнопок) */
   --b24-im-bar-gap: 8px;
+  /* размер аватара чата в панели */
+  --b24-im-bar-avatar: 40px;
   --b24-im-bar-top: 0px;
   --b24-chat-dock-width: 360px;
   --b24-chat-dock-height: min(520px, calc(100vh - 96px));
@@ -44,7 +46,7 @@ html:has(.b24-shell) .b24-im-bar { --b24-im-bar-top: var(--b24-header-height); }
 .b24-im-bar__btn > svg { width: 20px; height: 20px; }
 .b24-im-bar__all, .b24-im-bar__action { background: rgba(255, 255, 255, 0.16); }
 .b24-im-bar__all:hover, .b24-im-bar__action:hover { background: rgba(255, 255, 255, 0.26); }
-.b24-im-bar__item .b24-avatar { --_s: 40px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
+.b24-im-bar__item .b24-avatar { --_s: var(--b24-im-bar-avatar); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
 .b24-im-bar__item .b24-avatar__status { box-shadow: 0 0 0 2px var(--b24-air-bg-color, #1f4ea8); }
 .b24-im-bar__item:hover .b24-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
 .b24-im-bar__btn.is-active { box-shadow: 0 0 0 2px #fff; }

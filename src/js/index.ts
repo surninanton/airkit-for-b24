@@ -61,7 +61,7 @@ export { createMemberList, pickUser, pickMembers, matchMember, type Member, type
 export { notifySound, desktopNotify, requestNotifyPermission, claimNotify, type NotifySoundOptions, type DesktopNotifyOptions } from './notify';
 export { initials, avatarColor, avatarHtml, type AvatarHtmlOptions } from './avatar';
 export { creditHtml, REPO_URL } from './credit';
-export { timepicker, parseTime, formatTime, type TimePickerOptions, type TimePickerHandle } from './timepicker';
+export { timepicker, parseTime, formatTime, type TimePickerOptions, type TimePickerHandle, type TimeSlot, type TimeSlots } from './timepicker';
 export { multiValue, type MultiValueOptions, type MultiValueHandle } from './multi-value';
 export { createPickupDesk, createQueueBoard, pickupProgress, pickupReady, type PickupOrder, type PickupItem, type PickupDeskOptions, type PickupDeskHandle, type PickupIssueOptions, type QueueBoardOptions, type QueueBoardHandle } from './pickup';
 export { createCounterPanel, type CounterPanelItem, type CounterPanelOptions, type CounterPanelHandle } from './counter-panel';

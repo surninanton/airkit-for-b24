@@ -2058,14 +2058,30 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   const mentioned: Array<{ id: string; name: string }> = [];
   const withMentions = (text: string): { text: string; ids: string[] } => {
     const ids: string[] = [];
-    let out = text;
-    for (const mm of mentioned) {
+    /* длинные имена первыми: «Администратор доставки» не размечается как «Администратор» + « доставки»;
+       все вхождения; отметки, которых нет в тексте, не попадают в ids */
+    const list = mentioned.filter((mm, i) => mentioned.findIndex((x) => x.name === mm.name) === i).sort((a, b) => b.name.length - a.name.length);
+    const parts: Array<string | { id: string; name: string }> = [text];
+    for (const mm of list) {
       const needle = trigger + mm.name;
-      const i = out.indexOf(needle);
-      const next = out[i + needle.length];
-      if (i >= 0 && (next === undefined || /[\s.,;:!?)\]]/.test(next))) { out = out.slice(0, i) + mentionMarker(mm.name, mm.id) + out.slice(i + needle.length); if (!ids.includes(mm.id)) ids.push(mm.id); }
+      for (let k = 0; k < parts.length; k++) {
+        const seg = parts[k];
+        if (typeof seg !== 'string') continue;
+        let from = 0;
+        let i: number;
+        while ((i = seg.indexOf(needle, from)) >= 0) {
+          const next = seg[i + needle.length];
+          if (next === undefined || /[\s.,;:!?)\]]/.test(next)) {
+            parts.splice(k, 1, seg.slice(0, i), { id: mm.id, name: mm.name }, seg.slice(i + needle.length));
+            if (!ids.includes(mm.id)) ids.push(mm.id);
+            k++;
+            break;
+          }
+          from = i + 1;
+        }
+      }
     }
-    return { text: out, ids };
+    return { text: parts.map((p) => (typeof p === 'string' ? p : mentionMarker(p.name, p.id))).join(''), ids };
   };
   /* черновик */
   const dKey = options.draftKey ? `b24-draft:${options.draftKey}` : null;

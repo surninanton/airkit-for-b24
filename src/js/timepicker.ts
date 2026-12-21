@@ -25,7 +25,16 @@ export interface TimePickerOptions {
   onChange?: (value: string) => void;
   /** выбор завершён (клик по минутам или Enter) — даже если значение не изменилось */
   onSelect?: (value: string) => void;
+  /**
+   * подпись и выключение отдельных времён: (HH:MM) → { hint: '2 места', disabled: true }
+   * или карта { '12:30': { hint: 'нет мест', disabled: true } }. Подпись — мелко под минутами;
+   * час выключается, если выключены все его минуты. Ручной ввод выключенного времени не принимается
+   */
+  slots?: TimeSlots;
 }
+
+export interface TimeSlot { hint?: string; disabled?: boolean }
+export type TimeSlots = ((time: string) => TimeSlot | null | undefined | void) | Record<string, TimeSlot>;
 
 export interface TimePickerHandle {
   open(): void;
@@ -35,6 +44,8 @@ export interface TimePickerHandle {
   /** сменить диапазон без пересоздания (HH:MM; пустое — без границы); значение в поле не меняется, список перерисовывается */
   setRange(min?: string | null, max?: string | null): void;
   setValue(value: string, emit?: boolean): void;
+  /** сменить подписи и выключенные времена (функция или карта HH:MM → слот); null — убрать */
+  setSlots(slots: TimeSlots | null): void;
   destroy(): void;
 }
 
@@ -77,6 +88,12 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
 
   let opened = false;
   let releaseLayer = () => {};
+  let slots: TimeSlots | null = options.slots ?? null;
+  const slotOf = (v: number): TimeSlot | null => {
+    if (!slots) return null;
+    const key = formatTime(v);
+    return (typeof slots === 'function' ? slots(key) : slots[key]) || null;
+  };
   let committed = normalize(input.value) ?? '';
   input.value = committed;
   input.autocomplete = 'off';
@@ -115,11 +132,14 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
   }
 
   function hourAllowed(hh: number): boolean {
-    return toMin(hh, 59) >= min && toMin(hh, 0) <= max;
+    if (!(toMin(hh, 59) >= min && toMin(hh, 0) <= max)) return false;
+    if (!slots) return true;
+    for (let mm = 0; mm < 60; mm += step) if (minuteAllowed(hh, mm)) return true;
+    return false;
   }
   function minuteAllowed(hh: number, mm: number): boolean {
     const v = toMin(hh, mm);
-    return v >= min && v <= max;
+    return v >= min && v <= max && !slotOf(v)?.disabled;
   }
 
   function render() {
@@ -141,14 +161,19 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     for (let mm = 0; mm < 60; mm += step) minutes.push(mm);
     // нестрогий режим: показываем и введённое «некратное» значение
     if (cm != null && !minutes.includes(cm)) { minutes.push(cm); minutes.sort((a, b) => a - b); }
+    let hinted = false;
     for (const mm of minutes) {
       if (hideDisabled && !minuteAllowed(hourForMinutes, mm)) continue;
+      const hint = slotOf(toMin(hourForMinutes, mm))?.hint;
+      if (hint) hinted = true;
       const b = h('button', {
-        type: 'button', class: `b24-timepicker__cell${mm === cm ? ' is-selected' : ''}`, role: 'option',
+        type: 'button', class: `b24-timepicker__cell${mm === cm ? ' is-selected' : ''}${hint ? ' has-hint' : ''}`, role: 'option',
         'aria-selected': String(mm === cm), 'data-minute': String(mm), disabled: !minuteAllowed(hourForMinutes, mm), tabindex: '-1',
-      }, pad(mm));
+        ...(hint ? { 'aria-label': `${pad(mm)}, ${hint}` } : {}),
+      }, pad(mm), hint ? h('span', { class: 'b24-timepicker__hint' }, hint) : null);
       minutesCol.append(b);
     }
+    minutesCol.classList.toggle('b24-timepicker__col--hints', hinted);
     // выбранное — в видимую область колонки
     for (const col of [hoursCol, minutesCol]) {
       col.classList.toggle('is-scrollable', col.scrollHeight > col.clientHeight + 1);
@@ -245,7 +270,8 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
   };
   function normalizeInput() {
     const n = normalize(input.value);
-    commit(n == null ? committed : n);
+    const v = n ? parseTime(n) : null;
+    commit(n == null || (v != null && slotOf(v)?.disabled) ? committed : n);
   }
   const onBlur = () => normalizeInput();
   const onInput = () => {
@@ -268,6 +294,10 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     setRange(nextMin, nextMax) {
       min = parseTime(nextMin) ?? 0;
       max = parseTime(nextMax) ?? toMin(23, 59);
+      if (opened) { render(); position(); }
+    },
+    setSlots(next) {
+      slots = next ?? null;
       if (opened) { render(); position(); }
     },
     setValue(value, emit = false) {
