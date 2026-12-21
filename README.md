@@ -211,7 +211,7 @@ npm test         # сайт, экраны, редакторы, элементы 
 | `input[data-b24-timepicker]` | выбор времени `HH:MM`: попап часы/минуты, `data-step` (1/5/10/15/30, по умолчанию 15), `data-min`, `data-max`, `data-hide-disabled="true"` — не выводить часы и минуты вне диапазона, `data-strict="false"` — разрешить некратные минуты; ввод «9», «930», «9:30», «09.30»; ↑/↓ — ±шаг |
 | `[data-b24-multi]` | несколько значений тегами: `data-type="time"` (редактор — timepicker) или `"select"` (варианты — `<option>` внутри); `data-name` → скрытые поля `name[]`, `data-max` — сколько значений, `data-values="09:00,14:30"`, `data-unique`, `data-sort`, `data-min-time`/`data-max-time`; событие `b24:multi-change` |
 | `table[data-b24-grid="ключ"]` | грид как в Б24: ширина столбцов (двойной клик по границе — по содержимому), перетаскивание столбцов, ⚙ — видимость; всё сохраняется в `localStorage` под ключом. Столбцы — `th[data-key]`, строки — `tr[data-id]`. JSON-конфиг внутри `.b24-table-wrap`: `rowActions` (меню ☰, `tr[data-actions]` ограничивает пункты), `groupActions` (панель «Отмечено: N»). Закрепление слева — `th[data-pinned]` или 📌 в ⚙. Редактирование в ячейке — `th[data-edit="text|number|select|date"]` (+ `data-edit-options` для select, сырое значение — `td[data-value]`). События `b24:row-action`, `b24:group-action`, `b24:grid-change`, `b24:cell-edit` |
-| `[data-b24-composer]` | композер таймлайна; событие `b24:composer-submit` `{ text, tab }` |
+| `[data-b24-composer]` | композер таймлайна; событие `b24:composer-submit` `{ text, tab }`; если `onSubmit` отклонился — `b24:composer-error` `{ text, tab, error }`, текст остаётся в поле |
 | `[data-b24-filter]` | фильтр; конфиг `FilterOptions` в `<script type="application/json">` внутри; событие `b24:filter-apply` с готовым REST-фильтром |
 
 Императивный API:
@@ -282,7 +282,7 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, slots, onCh
 
 Хранилище состояния. Грид (`b24-grid:<id>`, размер страницы `b24-grid:<id>:pageSize`), «частые» эмодзи (`b24-emoji-recent`), тема (`b24-theme`) и принятое уведомление о cookie пишут через общее хранилище; по умолчанию это localStorage. `B24UI.setStorage({ get(key): string | null, set(key, value: string | null) })` подменяет его, например серверным по пользователю: `get` синхронный (данные отдайте в страницу заранее), `set(key, null)` — удалить ключ, запись может быть fire-and-forget; вызывайте до `init()` / `initGrid`. `setStorage(null)` возвращает localStorage, `getStorage()` — текущее. Порядок запуска: автоинициализация при классическом `<script defer>` ждёт `DOMContentLoaded`, а модуль (`type=module`) инициализирует сразу, поэтому `setStorage` из следующего defer-скрипта успевает; надёжнее задать хранилище до кита — `window.B24UI_CONFIG = { storage: { get, set } }` отдельным скриптом перед китом или `<script src="b24ui.js" data-b24-storage="PirPrefs.storage">` (путь к объекту в `window`). Ошибки `set` в консоль, компонент не падает. Состояние грида — JSON `{ order: string[], widths: Record<string, number> (px), hidden: string[], pinned: string[] }` (ключи — `data-key` столбцов; неизвестные ключи отбрасываются, новые столбцы встают в конец). Что изменилось — `onChange(state)` в `initGrid` (в React — `onGridStateChange`) и событие `b24:grid-change { state }` на таблице. Начальное состояние, главнее хранилища: `initGrid(table, { id, state })`, в React `<Table initialGridState>`.
 
-Сохранение ячейки на сервер (vanilla): слушайте `b24:cell-edit`, вызовите `e.preventDefault()`, затем `e.detail.resolve('что показать')` или `e.detail.reject('текст ошибки')`. Пока идёт запрос, в ячейке крутится индикатор. При ошибке поле остаётся открытым, текст ошибки виден под ним. Enter сохраняет, Esc отменяет, Tab переходит к следующей редактируемой ячейке строки. Можно и через опцию `onCellEdit` в `initGrid`.
+Сохранение ячейки на сервер (vanilla): слушайте `b24:cell-edit`, вызовите `e.preventDefault()`, затем `e.detail.resolve('что показать')` или `e.detail.reject('текст ошибки')`. Пока идёт запрос, в ячейке крутится индикатор. При ошибке поле остаётся открытым, текст ошибки виден под ним. Enter сохраняет, Esc отменяет, Tab переходит к следующей редактируемой ячейке строки. Можно и через опцию `onCellEdit` в `initGrid`. Возврат (`resolve(x)` / `return x`) — текст ячейки, он экранируется; готовую разметку — только `{ html: '…' }` (тип `CellEditDisplay`).
 
 ```tsx
 // столбцы: { key: 'title', pinned: true, … }, { key: 'sum', editable: { type: 'number', value: (r) => String(r.sum) } }
@@ -529,6 +529,8 @@ const mapper = B24UI.createFieldMapper(el, {
   onChange: (mappings) => { form.mappings = mappings; },
 });
 ```
+
+**Безопасные ссылки.** `safeHref(url)` — адрес для `href` из пользовательских данных: пропускает http(s), mailto, tel и относительные пути, для `javascript:`/`data:` возвращает пустую строку. Используется в редакторе сущности (поле `url`, там же валидация «Некорректная ссылка»), uploader и combobox; берите его и для своих ссылок.
 
 ## Элементы управления
 
@@ -938,7 +940,7 @@ React: `<Scheduler resources events bands onChange …>`.
 
 ## Приложение во фрейме портала
 
-`B24UI.bx24.autoFitFrame()` подгоняет высоту фрейма под контент в обе стороны, ширина остаётся 100%.
+`B24UI.bx24.autoFitFrame()` подгоняет высоту фрейма под контент в обе стороны, ширина остаётся 100%. Вне фрейма портала (отладка во вкладке) ничего не делает. `bx24.ready(timeoutMs = 3000)` ждёт `BX24.init`, но не дольше таймаута — вне портала не зависнет.
 - Рост идёт через `BX24.fitWindow()`. Уменьшение: `BX24.resizeWindow(текущая ширина, h)`, а в его колбэке снова `fitWindow()`, чтобы вернуть ширину 100%. Ширину `'100%'` в `resizeWindow` передавать нельзя: там стоит `parseInt`, и получится 100px.
 - На `<html>` ставится класс `b24-in-frame`: у `.b24-app` и `.b24-shell` снимается `min-height: 100vh`, а модалки, `confirm` и тосты появляются у места последнего клика. У фрейма нет своего скролла, поэтому по центру фрейма они ушли бы за экран.
 - Фрейм не бывает ниже высоты, которую ему дал портал при открытии: `.b24-app` дотягивается до неё через `--b24-frame-min-height`, поэтому под коротким контентом не проступает подложка портала. Свой предел: `autoFitFrame({ minHeight: 900 })`, без предела: `{ minHeight: 0 }`.
