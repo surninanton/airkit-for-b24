@@ -91,8 +91,9 @@ test('страница «Задачи» (отдельный пункт меню)
   await expect(t1).toContainText('В работе');
   await expect(list.locator('.b24-chat-list__item[data-id="t2"]')).toContainText('Повар · Взял: Пётр Тестов');
   await header.getByRole('button', { name: 'Новая задача' }).click();
-  await expect(page.getByRole('dialog', { name: 'Новая задача' })).toBeVisible();
+  await expect(page.locator('.b24-taskform')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.b24-taskform')).toHaveCount(0);
   await header.getByRole('combobox', { name: 'Роль' }).selectOption('shift');
   await t1.click();
   await expect(page.locator('.b24-task-panel')).toBeVisible();
@@ -397,14 +398,51 @@ test('quickTaskForm: «+» в чатах задач — название, ого
     title: 'Проверить холодильник', description: '', assignee: { type: 'user', id: '2', name: 'Пётр Тестов', fromShift: true }, deadline: null,
     urgent: true, needPhoto: true, needReview: false, pay: null, checklist: [{ text: 'Температура +4' }], templateId: null,
   });
-  // «Полная форма» — taskForm с набранным
+  // «Полная форма» — слайдер openTaskForm с набранным
   await page.locator('#task-quick').click();
   await page.locator('.b24-quicktask').getByPlaceholder('Название задачи').fill('Из быстрой');
   await page.locator('.b24-quicktask').getByRole('button', { name: 'Полная форма' }).click();
-  const full = page.getByRole('dialog', { name: 'Задача' });
-  await expect(full.getByPlaceholder('Что нужно сделать')).toHaveValue('Из быстрой');
+  const full = page.locator('.b24-taskform');
+  await expect(full.getByPlaceholder('Название задачи')).toHaveValue('Из быстрой');
   await full.getByRole('button', { name: 'Сохранить' }).click();
   await expect(full).toBeHidden();
   expect((await page.evaluate(() => (window as any).__task_result)).title).toBe('Из быстрой');
+  expect(errors()).toEqual([]);
+});
+
+test('openTaskForm: полная форма в слайдере (как «Новая задача» Б24) — название, описание, Постановщик / Исполнитель / Срок, блоки, «Шаблоны ▾», «Поставить задачу»', async ({ page }) => {
+  const { errors } = await open(page, '/tasks.html');
+  await page.evaluate(() => (window as any).__fullTask());
+  const form = page.locator('.b24-taskform');
+  await expect(form.getByPlaceholder('Название задачи')).toBeFocused();
+  await expect(form.locator('.b24-taskform__info')).toContainText(/Постановщик\s*МО\s*Мария Образцова/);
+  await expect(form.locator('.b24-taskform__side')).toContainText('Здесь будет чат задачи');
+  await form.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(form.locator('.b24-task-form__error')).toHaveText('Введите название задачи');
+  // шаблон заполняет форму
+  await form.getByRole('button', { name: 'Шаблоны' }).click();
+  await page.getByRole('menuitem', { name: 'Приёмка овощей' }).click();
+  await expect(form.getByPlaceholder('Название задачи')).toHaveValue('Принять поставку овощей');
+  await expect(form.getByRole('textbox', { name: 'Пункт' })).toHaveCount(2);
+  await expect(form.locator('[data-block="checklist"]')).toHaveAttribute('aria-pressed', 'true');
+  await form.getByPlaceholder('Описание').fill('Склад, ворота 2');
+  await form.getByRole('button', { name: 'Срочно' }).click();
+  await form.locator('[data-block="review"]').click();
+  // должность через всплывающий выбор
+  await form.locator('[data-row="assignee"]').click();
+  await page.locator('.b24-quicktask__pop').getByRole('tab', { name: 'Должность' }).click();
+  await page.locator('.b24-quicktask__pop').getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Повар', exact: true }).click();
+  await expect(form.locator('[data-row="assignee"]')).toContainText('Должность: Повар');
+  await form.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(form).toHaveCount(0);
+  const r = await page.evaluate(() => (window as any).__task_result);
+  expect(r).toMatchObject({ title: 'Принять поставку овощей', description: 'Склад, ворота 2', assignee: { type: 'position', id: 'cook', name: 'Повар' }, urgent: true, needReview: true, templateId: 'veg', checklist: [{ text: 'Проверить накладную', required: true }, { text: 'Взвесить', needPhoto: true }] });
+  // правка: тот же слайдер с value, «Сохранить»; отмена — null
+  await page.evaluate(() => (window as any).__fullTask({ title: 'Обновить ценники', assignee: { type: 'user', id: '3', name: 'Анна Выдумкина' } }));
+  await expect(form.getByRole('button', { name: 'Сохранить' })).toBeVisible();
+  await form.getByRole('button', { name: 'Отмена' }).click();
+  await expect(form).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__task_result)).toBeNull();
   expect(errors()).toEqual([]);
 });

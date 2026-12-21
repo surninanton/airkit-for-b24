@@ -9,6 +9,7 @@ import { timepicker, parseTime, formatTime } from './timepicker';
 import { formatDate, parseDate, startOfDay, addDays, MONTHS_GENITIVE } from './date';
 import { popover } from './controls';
 import { avatarHtml } from './avatar';
+import { openSidePanel } from './sidepanel';
 import { openContextMenu } from './context-menu';
 
 /* ── Форма задачи (taskForm) и редактор шаблона (templateEditor) ──
@@ -552,31 +553,23 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
   });
 }
 
-/* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
- * Окно без шапки: крупное «Название задачи», огонёк «Срочно», ×; «Описание»; строки «Исполнитель» и «Крайний срок» (клик — выбор во всплывающем окне);
- * кнопки-блоки «Чек-лист», «Нужно фото», «Нужна проверка», «Оплата»; внизу «Создать», «Отмена» и справа «Полная форма» — открывает taskForm с набранным.
- */
-export interface QuickTaskFormOptions extends TaskFormOptions {
-  /** подпись ссылки «Полная форма»; false — без неё */
-  fullFormText?: string | false;
-}
-export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskFormData | null> {
-  const v = options.value ?? {};
+/* ── Черновик задачи: поля и выборы, общие для быстрой формы и формы в слайдере ── */
+function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   let assignee: TaskAssignee | null = v.assignee ?? null;
   let deadline: number | null = v.deadline ?? null;
   let urgent = !!v.urgent;
   let needPhoto = !!v.needPhoto;
   let needReview = !!v.needReview;
+  let templateId: string | null = v.templateId ?? null;
   const titleIn = h('input', { type: 'text', class: 'b24-quicktask__title', placeholder: t('Название задачи'), 'aria-label': t('Название задачи'), maxlength: '255', value: v.title ?? '' }) as HTMLInputElement;
   const descIn = h('textarea', { class: 'b24-quicktask__desc', rows: '1', placeholder: t('Описание'), 'aria-label': t('Описание') }) as HTMLTextAreaElement;
   descIn.value = v.description ?? '';
-  const fitDesc = () => { descIn.style.height = 'auto'; descIn.style.height = `${Math.min(200, descIn.scrollHeight)}px`; };
-  descIn.addEventListener('input', fitDesc);
+  const fitDesc = (max = 200) => { descIn.style.height = 'auto'; descIn.style.height = `${Math.min(max, descIn.scrollHeight)}px`; };
+  descIn.addEventListener('input', () => fitDesc());
   const fire = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-quicktask__urgent', 'aria-pressed': String(urgent), 'aria-label': t('Срочно'), title: t('Срочно') }, html(icon('flame', { size: 20 }))) as HTMLButtonElement;
   fire.addEventListener('click', () => { urgent = !urgent; fire.setAttribute('aria-pressed', String(urgent)); });
-  const closeX = h('button', { type: 'button', class: 'b24-close b24-quicktask__close', 'aria-label': t('Закрыть') }, html(icon('close')));
 
-  /* строки «Исполнитель» и «Крайний срок»: значение — кнопка, выбор — во всплывающем окне */
+  /* «Исполнитель» и «Крайний срок»: значение — кнопка, выбор — во всплывающем окне */
   const whoBtn = h('button', { type: 'button', class: 'b24-quicktask__value', 'data-row': 'assignee' }) as HTMLButtonElement;
   const dlBtn = h('button', { type: 'button', class: 'b24-quicktask__value', 'data-row': 'deadline' }) as HTMLButtonElement;
   const paintWho = () => {
@@ -591,13 +584,13 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
     dlBtn.replaceChildren(html(icon('calendar', { size: 16 })), h('span', {}, d ? `${d.getDate()} ${MONTHS_GENITIVE[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''} ${formatTime(d.getHours() * 60 + d.getMinutes())}` : t('Без срока')));
   };
   paintWho(); paintDl();
-  let pop: { handle: ReturnType<typeof popover>; anchor: HTMLElement; done?: () => void } | null = null;
+  let pop: { handle: ReturnType<typeof popover>; anchor: HTMLElement } | null = null;
   const closePop = () => { const p = pop; pop = null; p?.handle.close(); };
   const openPop = (anchor: HTMLElement, content: HTMLElement, done?: () => void) => {
     if (pop?.anchor === anchor) { closePop(); return; }
     closePop();
     const handle = popover(anchor, { content, width: 380, placement: 'bottom', closeOnOutside: false, closable: false, className: 'b24-quicktask__pop', onClose: () => { done?.(); if (pop?.handle === handle) pop = null; } });
-    pop = { handle, anchor, done };
+    pop = { handle, anchor };
   };
   let picker: ReturnType<typeof assigneePicker> | null = null;
   whoBtn.addEventListener('click', () => {
@@ -617,80 +610,207 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
     openPop(dlBtn, h('div', { class: 'b24-quicktask__dlpop' }, dl.element, h('div', { class: 'b24-quicktask__popfoot' }, ok)), apply);
   });
 
-  /* блоки по кнопкам */
+  /* блоки по кнопкам: чек-лист, фото, проверка, оплата */
   const steps = stepsEditor((v.checklist ?? []).map((x) => ({ kind: 'item', ...x })), false);
   const listBox = h('div', { class: 'b24-quicktask__block', hidden: v.checklist?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Чек-лист')), steps.element);
   const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input b24-input--sm b24-quicktask__pay', placeholder: '0', 'aria-label': t('Оплата, ₽'), value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
   const payBox = h('div', { class: 'b24-quicktask__row', hidden: v.pay != null ? undefined : '' }, h('span', { class: 'b24-quicktask__label' }, t('Оплата, ₽')), payIn);
-  const chip = (label: string, ic: Parameters<typeof icon>[0], on: boolean, cb: (btn: HTMLButtonElement) => void) => {
-    const b = h('button', { type: 'button', class: `b24-quicktask__chip${on ? ' is-on' : ''}`, 'aria-pressed': String(on) }, html(icon(ic, { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
+  const press = (b: HTMLButtonElement, on: boolean) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); };
+  const chip = (label: string, ic: Parameters<typeof icon>[0], on: boolean, cb: (btn: HTMLButtonElement) => void, key: string) => {
+    const b = h('button', { type: 'button', class: `b24-quicktask__chip${on ? ' is-on' : ''}`, 'aria-pressed': String(on), 'data-block': key }, html(icon(ic, { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
     b.addEventListener('click', () => cb(b));
     return b;
   };
-  const press = (b: HTMLButtonElement, on: boolean) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); };
+  const toggleList = (b?: HTMLButtonElement | null) => {
+    listBox.hidden = !listBox.hidden;
+    if (b) press(b, !listBox.hidden);
+    if (!listBox.hidden && !steps.get().length) (steps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click();
+  };
   const chips = h('div', { class: 'b24-quicktask__chips' },
-    chip(t('Чек-лист'), 'list', !listBox.hidden, (b) => { listBox.hidden = !listBox.hidden; press(b, !listBox.hidden); if (!listBox.hidden && !steps.get().length) (steps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click(); }),
-    chip(t('Нужно фото'), 'image', needPhoto, (b) => { needPhoto = !needPhoto; press(b, needPhoto); }),
-    chip(t('Нужна проверка'), 'eye', needReview, (b) => { needReview = !needReview; press(b, needReview); }),
-    ...(options.showPay ? [chip(t('Оплата'), 'ticket', !payBox.hidden, (b) => { payBox.hidden = !payBox.hidden; press(b, !payBox.hidden); if (!payBox.hidden) payIn.focus(); })] : []));
+    chip(t('Чек-лист'), 'list', !listBox.hidden, (b) => toggleList(b), 'checklist'),
+    chip(t('Нужно фото'), 'image', needPhoto, (b) => { needPhoto = !needPhoto; press(b, needPhoto); }, 'photo'),
+    chip(t('Нужна проверка'), 'eye', needReview, (b) => { needReview = !needReview; press(b, needReview); }, 'review'),
+    ...(options.showPay ? [chip(t('Оплата'), 'ticket', !payBox.hidden, (b) => { payBox.hidden = !payBox.hidden; press(b, !payBox.hidden); if (!payBox.hidden) payIn.focus(); }, 'pay')] : []));
   const error = h('div', { class: 'b24-task-form__error', role: 'alert', hidden: '' });
-  const createBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? t('Создать')) as HTMLButtonElement;
-  const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
-  const fullBtn = options.fullFormText === false ? null : h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-quicktask__full' }, options.fullFormText ?? t('Полная форма'));
-  const body = h('div', { class: 'b24-quicktask' },
-    h('div', { class: 'b24-quicktask__head' }, titleIn, fire, closeX),
-    descIn,
-    h('div', { class: 'b24-quicktask__rows' },
-      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Исполнитель')), whoBtn),
-      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Крайний срок')), dlBtn),
-      payBox),
-    listBox,
-    h('hr', { class: 'b24-quicktask__sep' }),
-    chips,
-    error,
-    h('div', { class: 'b24-quicktask__foot' }, createBtn, cancelBtn, ...(fullBtn ? [fullBtn] : [])));
   const collect = (): TaskFormData => ({
     title: titleIn.value.trim(), description: descIn.value.trim(), assignee, deadline, urgent, needPhoto, needReview,
     pay: payBox.hidden ? null : (() => { const n = num(payIn.value); return n == null || Number.isNaN(n) ? null : n; })(),
     checklist: listBox.hidden ? [] : steps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
-    templateId: v.templateId ?? null,
+    templateId,
   });
+  const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); };
+  /** проверка и onSubmit: данные, если можно закрывать, иначе null (ошибка уже показана) */
+  const submit = async (btn: HTMLButtonElement): Promise<TaskFormData | null> => {
+    error.hidden = true;
+    const data = collect();
+    if (!data.title) { fail(t('Введите название задачи'), titleIn); return null; }
+    if (!data.assignee && options.requireAssignee !== false) { fail(t('Выберите исполнителя'), whoBtn); return null; }
+    if (options.showPay && !payBox.hidden && Number.isNaN(num(payIn.value) as number)) { fail(t('Введите сумму числом'), payIn); return null; }
+    const r = options.onSubmit?.(data);
+    let res: void | boolean | string = r as void | boolean | string;
+    if (r && typeof (r as Promise<unknown>).then === 'function') {
+      btn.classList.add('b24-btn--loading'); btn.disabled = true;
+      try { res = await (r as Promise<void | boolean | string>); } catch { res = t('Не удалось сохранить'); } finally { btn.classList.remove('b24-btn--loading'); btn.disabled = false; }
+    }
+    if (typeof res === 'string') { fail(res); return null; }
+    if (res === false) return null;
+    return data;
+  };
+  /** заполнить из шаблона */
+  const fill = (d: Partial<TaskFormData>) => {
+    if (d.title != null) titleIn.value = d.title;
+    if (d.description != null) { descIn.value = d.description; fitDesc(); }
+    if (d.assignee !== undefined) { assignee = d.assignee; paintWho(); }
+    if (d.deadline !== undefined) { deadline = d.deadline; paintDl(); }
+    if (d.urgent != null) { urgent = d.urgent; fire.setAttribute('aria-pressed', String(urgent)); }
+    const chipOf = (k: string) => chips.querySelector<HTMLButtonElement>(`[data-block="${k}"]`);
+    if (d.needPhoto != null) { needPhoto = d.needPhoto; const b = chipOf('photo'); if (b) press(b, needPhoto); }
+    if (d.needReview != null) { needReview = d.needReview; const b = chipOf('review'); if (b) press(b, needReview); }
+    if (d.pay !== undefined) { payIn.value = d.pay != null ? String(d.pay) : ''; payBox.hidden = d.pay == null; const b = chipOf('pay'); if (b) press(b, !payBox.hidden); }
+    if (d.checklist) { steps.set(d.checklist.map((x) => ({ kind: 'item', ...x }))); listBox.hidden = !d.checklist.length; const b = chipOf('checklist'); if (b) press(b, !listBox.hidden); }
+  };
+  const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); };
+  return { titleIn, descIn, fitDesc, fire, whoBtn, dlBtn, listBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
+}
+
+/* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
+ * Окно без шапки: крупное «Название задачи», огонёк «Срочно», ×; «Описание»; строки «Исполнитель» и «Крайний срок» (клик — выбор во всплывающем окне);
+ * кнопки-блоки «Чек-лист», «Нужно фото», «Нужна проверка», «Оплата»; внизу «Создать», «Отмена» и справа «Полная форма» — открывает форму в слайдере (openTaskForm) с набранным.
+ */
+export interface QuickTaskFormOptions extends OpenTaskFormOptions {
+  /** подпись ссылки «Полная форма»; false — без неё */
+  fullFormText?: string | false;
+  /** «Полная форма» открывает окно taskForm вместо слайдера openTaskForm */
+  fullForm?: 'slider' | 'modal';
+}
+export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskFormData | null> {
+  const v = options.value ?? {};
+  const d = taskDraft(options, v);
+  const closeX = h('button', { type: 'button', class: 'b24-close b24-quicktask__close', 'aria-label': t('Закрыть') }, html(icon('close')));
+  const createBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? t('Создать')) as HTMLButtonElement;
+  const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
+  const fullBtn = options.fullFormText === false ? null : h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-quicktask__full' }, options.fullFormText ?? t('Полная форма'));
+  const body = h('div', { class: 'b24-quicktask' },
+    h('div', { class: 'b24-quicktask__head' }, d.titleIn, d.fire, closeX),
+    d.descIn,
+    h('div', { class: 'b24-quicktask__rows' },
+      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Исполнитель')), d.whoBtn),
+      h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Крайний срок')), d.dlBtn),
+      d.payBox),
+    d.listBox,
+    h('hr', { class: 'b24-quicktask__sep' }),
+    d.chips,
+    d.error,
+    h('div', { class: 'b24-quicktask__foot' }, createBtn, cancelBtn, ...(fullBtn ? [fullBtn] : [])));
   return new Promise((resolve) => {
     let full = false;
     const m = modal({ content: body, size: 'sm', width: 580 });
     m.element.classList.add('b24-quicktask-modal');
-    const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); };
     let busy = false;
     createBtn.addEventListener('click', async () => {
       if (busy) return;
-      error.hidden = true;
-      const data = collect();
-      if (!data.title) return fail(t('Введите название задачи'), titleIn);
-      if (!data.assignee && options.requireAssignee !== false) return fail(t('Выберите исполнителя'), whoBtn);
-      if (options.showPay && !payBox.hidden && Number.isNaN(num(payIn.value) as number)) return fail(t('Введите сумму числом'), payIn);
-      const r = options.onSubmit?.(data);
-      let res: void | boolean | string = r as void | boolean | string;
-      if (r && typeof (r as Promise<unknown>).then === 'function') {
-        busy = true; createBtn.classList.add('b24-btn--loading');
-        try { res = await (r as Promise<void | boolean | string>); } catch { res = t('Не удалось сохранить'); } finally { busy = false; createBtn.classList.remove('b24-btn--loading'); }
-      }
-      if (typeof res === 'string') return fail(res);
-      if (res === false) return;
-      void m.close(data);
+      busy = true;
+      const data = await d.submit(createBtn);
+      busy = false;
+      if (data) void m.close(data);
     });
     cancelBtn.addEventListener('click', () => void m.close(undefined));
     closeX.addEventListener('click', () => void m.close(undefined));
-    fullBtn?.addEventListener('click', () => { full = true; void m.close(collect()); });
-    titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); createBtn.click(); } });
+    fullBtn?.addEventListener('click', () => { full = true; void m.close(d.collect()); });
+    d.titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); createBtn.click(); } });
     // клик по окну мимо всплывающего выбора — закрыть его
-    const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; if (pop && m.element.contains(tg) && !pop.anchor.contains(tg)) closePop(); };
+    const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; const p = d.hasPop(); if (p && m.element.contains(tg) && !p.anchor.contains(tg)) d.closePop(); };
     document.addEventListener('mousedown', onDown, true);
-    queueMicrotask(() => { titleIn.focus(); fitDesc(); });
+    queueMicrotask(() => { d.titleIn.focus(); d.fitDesc(); });
     void m.result.then((res) => {
       document.removeEventListener('mousedown', onDown, true);
-      closePop(); picker?.destroy(); dl?.destroy(); steps.destroy();
-      if (full) { const { fullFormText: _f, ...rest } = options; resolve(taskForm({ ...rest, value: { ...v, ...(res as TaskFormData) } })); return; }
+      d.destroy();
+      if (full) {
+        const { fullFormText: _f, fullForm, ...rest } = options;
+        const value = { ...v, ...(res as TaskFormData) };
+        resolve(fullForm === 'modal' ? taskForm({ ...rest, value }) : openTaskForm({ ...rest, value }));
+        return;
+      }
       resolve((res as TaskFormData | undefined) ?? null);
     });
+  });
+}
+
+/* ── Полная форма задачи в слайдере (как «Новая задача» в Б24) ──
+ * Слева: «Название задачи» и огонёк, описание с кнопкой «Чек-лист», сведения «Постановщик / Исполнитель / Крайний срок / Оплата», чек-лист,
+ * кнопки-блоки; внизу «Поставить задачу» (при правке — «Сохранить»), «Отмена», справа «Шаблоны ▾». Справа — заглушка «Здесь будет чат задачи» или свой side.
+ */
+export interface OpenTaskFormOptions extends TaskFormOptions {
+  /** постановщик — строка «Постановщик» (обычно текущий пользователь) */
+  author?: TaskPersonOption | null;
+  /** своё содержимое правой колонки вместо заглушки «Здесь будет чат задачи» (при правке — например обсуждение) */
+  side?: Node | null;
+  /** ширина панели (по умолчанию 1280) */
+  width?: number;
+}
+export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFormData | null> {
+  const v = options.value ?? {};
+  const editing = !!v.title;
+  const d = taskDraft(options, v);
+  d.titleIn.className = 'b24-taskform__title';
+  d.descIn.className = 'b24-taskform__desc';
+  d.descIn.rows = 4;
+  const descTools = h('div', { class: 'b24-taskform__desctools' });
+  const listTool = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tool' }, html(icon('list', { size: 16 })), h('span', {}, t('Чек-лист')));
+  listTool.addEventListener('click', () => d.toggleList(d.chips.querySelector<HTMLButtonElement>('[data-block="checklist"]')));
+  descTools.append(listTool);
+  const row = (label: string, value: Node) => h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, label), value);
+  const authorEl = options.author ? h('span', { class: 'b24-user b24-taskform__author' }, html(avatarHtml(options.author.name, options.author.avatar, 'xs')).firstElementChild!, h('span', { class: 'b24-user__name' }, options.author.name)) : null;
+  const card = (cls: string, ...kids: Node[]) => h('section', { class: `b24-card b24-taskform__card ${cls}` }, h('div', { class: 'b24-card__body' }, ...kids));
+  d.listBox.classList.add('b24-card', 'b24-taskform__card');
+  const submitBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, options.submitText ?? (editing ? t('Сохранить') : t('Поставить задачу'))) as HTMLButtonElement;
+  const cancelBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain' }, t('Отмена'));
+  const foot = h('div', { class: 'b24-task__foot' }, h('div', { class: 'b24-task__buttons' }, submitBtn, cancelBtn));
+  if (options.templates?.length) {
+    const tb = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tpl', 'aria-haspopup': 'menu' }, h('span', {}, t('Шаблоны')), html(icon('chevronDown', { size: 14 })));
+    tb.addEventListener('click', () => templateMenu(tb, options.templates!, async (tpl) => {
+      try {
+        const data = tpl.data ?? (options.loadTemplate ? await options.loadTemplate(tpl.id) : {});
+        d.fill(data);
+        d.setTemplate(tpl.id);
+      } catch { d.error.textContent = t('Не удалось загрузить шаблон'); d.error.hidden = false; }
+    }));
+    foot.firstElementChild!.append(tb);
+  }
+  const placeholder = h('div', { class: 'b24-taskform__chat' },
+    h('div', { class: 'b24-card b24-taskform__chatcard' },
+      h('div', { class: 'b24-taskform__chattitle' }, t('Здесь будет чат задачи')),
+      h('ul', { class: 'b24-taskform__chatlist' },
+        ...([['chat', 'Обсуждайте задачу с исполнителем'], ['image', 'Обменивайтесь фото и файлами'], ['checkCircle', 'Отмечайте пункты и результат работы'], ['clock', 'Следите за изменениями в задаче']] as Array<[Parameters<typeof icon>[0], string]>)
+          .map(([ic, text]) => h('li', {}, html(icon(ic, { size: 16 })), h('span', {}, t(text)))))));
+  const left = h('div', { class: 'b24-task__left' },
+    h('div', { class: 'b24-task__header b24-taskform__header' }, d.titleIn, d.fire),
+    h('div', { class: 'b24-task__scroll' }, h('div', { class: 'b24-entity__main' },
+      card('b24-taskform__desccard', d.descIn, descTools),
+      card('b24-taskform__info', h('div', { class: 'b24-quicktask__rows' }, ...(authorEl ? [row(t('Постановщик'), authorEl)] : []), row(t('Исполнитель'), d.whoBtn), row(t('Крайний срок'), d.dlBtn), d.payBox)),
+      d.listBox,
+      d.chips,
+      d.error)),
+    foot);
+  const side = h('div', { class: 'b24-task__side b24-taskform__side' }, options.side ?? placeholder);
+  const root = h('div', { class: 'b24-task b24-taskform' }, left, side);
+  return new Promise((resolve) => {
+    let result: TaskFormData | null = null;
+    const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { document.removeEventListener('mousedown', onDown, true); d.destroy(); resolve(result); } });
+    panel.element.classList.add('b24-task-panel', 'b24-sidepanel--full-mobile');
+    panel.element.setAttribute('aria-label', editing ? t('Задача') : t('Новая задача'));
+    let busy = false;
+    submitBtn.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      const data = await d.submit(submitBtn);
+      busy = false;
+      if (data) { result = data; void panel.close(); }
+    });
+    cancelBtn.addEventListener('click', () => void panel.close());
+    d.titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); d.descIn.focus(); } });
+    const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; const p = d.hasPop(); if (p && panel.element.contains(tg) && !p.anchor.contains(tg)) d.closePop(); };
+    document.addEventListener('mousedown', onDown, true);
+    queueMicrotask(() => { if (!editing) d.titleIn.focus(); d.fitDesc(400); });
   });
 }

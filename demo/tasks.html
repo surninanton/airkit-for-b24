@@ -38,8 +38,8 @@
     title: 'Мои задачи',
     create: {
       label: 'Новая задача',
-      onClick: () => { window.__task_calls.push('create'); window.__newTask(); },
-      menu: [{ label: 'Из шаблона…', onClick: () => { window.__task_calls.push('create'); window.__newTask(); } }, { label: 'Новый шаблон…', onClick: () => { window.__task_calls.push('template'); window.__newTemplate(); } }],
+      onClick: () => { window.__task_calls.push('create'); window.__fullTask(); },
+      menu: [{ label: 'Быстрая задача', onClick: () => { window.__task_calls.push('quick'); window.__quickTask(); } }, { label: 'Новый шаблон…', onClick: () => { window.__task_calls.push('template'); window.__newTemplate(); } }],
     },
     selectors: [roleSelect],
     counters: [{ label: 'Просрочены', value: 'overdue', count: overdue(), tone: 'danger' }],

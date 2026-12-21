@@ -92,9 +92,9 @@ test('панель 390: футер в один ряд, оглавление в �
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, '/kb.html');
   await page.locator('#open-article').click();
-  const tops = await page.locator('.b24-sidepanel__footer > :visible').evaluateAll((els) => [...new Set(els.map((e) => (e as HTMLElement).offsetTop))]);
-  expect(tops.length).toBe(1);
+  // сворачивание в «Ещё» срабатывает после разметки панели — ждём, а не читаем сразу
   await expect(page.locator('[data-b24-more]')).toBeVisible();
+  await expect.poll(() => page.locator('.b24-sidepanel__footer > :visible').evaluateAll((els) => new Set(els.map((e) => (e as HTMLElement).offsetTop)).size)).toBe(1);
 });
 
 test('дерево на узком экране: подпись не уходит под значок', async ({ page }) => {
