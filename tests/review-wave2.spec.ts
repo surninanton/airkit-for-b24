@@ -67,3 +67,26 @@ test('dropdown: ↓ на кнопке открывает меню и фокус�
   await expect(page.locator('#dd-btn')).toHaveAttribute('aria-expanded', 'false');
   expect(errors()).toEqual([]);
 });
+
+test('системное сообщение с jump: ссылка «Перейти к сообщению» прокручивает к сообщению с подсветкой; action — своё действие', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div');
+    host.id = 'sys-feed'; host.style.cssText = 'position:fixed;left:0;top:0;width:420px;height:260px;z-index:99999;background:#fff;overflow:hidden';
+    document.body.append(host);
+    (window as any).__sys = [];
+    const msgs = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, dir: i % 2 ? 'out' : 'in', author: 'Иван Примеров', text: `Сообщение ${i}`, time: new Date(2026, 2, 10, 10, i) }));
+    msgs.push({ id: 'sys1', dir: 'system', text: 'Мария Образцова открепила сообщение: «Сообщение 3»', jump: 'm3', time: new Date(2026, 2, 10, 11) } as any);
+    msgs.push({ id: 'sys2', dir: 'system', text: 'Нужно действие', action: { label: 'Сделать', onClick: () => (window as any).__sys.push('act') }, time: new Date(2026, 2, 10, 11, 1) } as any);
+    (window as any).__sysFeed = B.createChatFeed(host, { messages: msgs });
+  });
+  const feed = page.locator('#sys-feed');
+  const sys = feed.locator('.b24-chat-system[data-id="sys1"]');
+  await expect(sys).toContainText('открепила сообщение');
+  await sys.getByRole('button', { name: 'Перейти к сообщению' }).click();
+  await expect(feed.locator('.b24-chat-msg[data-id="m3"]')).toHaveClass(/is-flash/);
+  await feed.locator('.b24-chat-system[data-id="sys2"]').getByRole('button', { name: 'Сделать' }).click();
+  expect(await page.evaluate(() => (window as any).__sys)).toEqual(['act']);
+  expect(errors()).toEqual([]);
+});

@@ -144,6 +144,9 @@
 }
 .b24-chat-date > span { font-weight: var(--b24-font-weight-medium); }
 .b24-chat-system > span { font-style: italic; background: transparent; }
+/* действие системной строки: «Перейти к сообщению» справа от текста */
+.b24-chat-system__action { margin-left: 8px; height: auto; padding: 0; font-style: normal; font-size: inherit; vertical-align: baseline; white-space: nowrap; }
+.b24-chat-system.has-action > span { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 0; }
 /* системное сообщение с тоном: плашка с цветной полосой слева */
 .b24-chat-system[class*='b24-chat-system--'] { justify-content: flex-start; padding: 0 12px; }
 .b24-chat-system[class*='b24-chat-system--'] > span {
