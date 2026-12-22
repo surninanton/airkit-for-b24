@@ -83,6 +83,8 @@ export interface ExtPanelOptions {
   onOpen?: (item: ExtItem) => void;
   /** ширина окна, px (340) */
   width?: number;
+  /** панель скруглённой карточкой (радиус 16, тень) на светлой подложке с отступом 8px — углы окна читаются, даже если браузер рисует popup прямоугольным; host === document.body получает класс b24-ext-host */
+  frame?: boolean;
 }
 
 export interface ExtPanelHandle extends Destroyable {
@@ -106,8 +108,9 @@ export interface ExtPanelHandle extends Destroyable {
 export function createExtPanel(host: HTMLElement, options: ExtPanelOptions): ExtPanelHandle {
   let items = options.items.map((i) => ({ ...i, actions: i.actions?.map((a) => ({ ...a })) }));
   let query = '';
-  const root = h('section', { class: 'b24-ext', 'aria-label': options.title ?? t('Пароли'), 'data-b24-ready': true });
-  if (options.width) root.style.width = `${options.width}px`;
+  const root = h('section', { class: `b24-ext${options.frame ? ' b24-ext--framed' : ''}`, 'aria-label': options.title ?? t('Пароли'), 'data-b24-ready': true });
+  if (options.width) root.style.setProperty('--b24-ext-width', `${options.width}px`);
+  if (options.frame && host === document.body) document.body.classList.add('b24-ext-host');
   let portal = options.portal ?? null;
   let role = options.role ?? null;
   const meta = h('span', { class: 'b24-ext__meta' });

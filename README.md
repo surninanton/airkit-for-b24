@@ -341,6 +341,7 @@ folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
 
 ```js
 const panel = createExtPanel(document.body, {
+  frame: true,   // скруглённая карточка на светлой подложке: углы окна как у меню расширений Chrome
   portal: 'stage.pizzairoll.ru', role: 'Администратор',
   items: [{ id: 'avito', title: 'Авито', login: 'mv@pizzairoll.ru', actions: [{ id: 'totp', label: 'Код 2FA', icon: 'clock' }, { id: 'backup', label: 'Резервный', icon: 'lock', count: 2 }, { id: 'sms', label: 'SMS', icon: 'sms' }] }],
   status: 'Проверка SMS через 6 с', onRefresh: () => poll(),

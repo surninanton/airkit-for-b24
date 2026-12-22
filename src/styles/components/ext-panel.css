@@ -3,9 +3,13 @@
  * В popup расширения: <body class="b24-root"> и корень на всю ширину (.b24-ext { width: 100% }).
  */
 .b24-ext {
-  box-sizing: border-box; width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;
+  box-sizing: border-box; width: var(--b24-ext-width, 340px); max-width: 100%; display: flex; flex-direction: column; gap: 10px;
   padding: 14px 14px 10px; color: var(--b24-text-primary); background: var(--b24-bg-surface); font-size: var(--b24-font-size-md);
 }
+/* frame: true — скруглённая карточка на светлой подложке: углы читаются и в прямоугольном окне popup */
+.b24-ext--framed { border-radius: 16px; box-shadow: var(--b24-shadow-popup); border: 1px solid var(--b24-divider); }
+body.b24-ext-host { width: max-content; margin: 0; padding: 8px; background: var(--b24-bg-surface-2); }
+.b24-ext-host > .b24-ext--framed { max-width: none; }
 .b24-ext__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
 .b24-ext__title { margin: 0; font-size: var(--b24-font-size-xl); font-weight: var(--b24-font-weight-semibold); line-height: 1.2; }
 .b24-ext__meta[hidden] { display: none; }
@@ -15,7 +19,7 @@
 .b24-ext__list { display: flex; flex-direction: column; gap: 8px; }
 
 /* карточка записи */
-.b24-ext__item { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--b24-divider); border-radius: var(--b24-radius-lg); background: var(--b24-bg-surface); transition: border-color var(--b24-duration-fast), box-shadow var(--b24-duration-fast); }
+.b24-ext__item { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--b24-divider); border-radius: 12px; background: var(--b24-bg-surface); transition: border-color var(--b24-duration-fast), box-shadow var(--b24-duration-fast); }
 .b24-ext__item:hover { border-color: var(--b24-divider-accent); box-shadow: var(--b24-shadow-2xs); }
 .b24-ext__item.is-busy { opacity: 0.75; }
 .b24-ext__row { display: flex; align-items: center; gap: 10px; min-width: 0; }

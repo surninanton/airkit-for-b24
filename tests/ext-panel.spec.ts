@@ -14,6 +14,8 @@ test('ext-panel: запись с чипами, Заполнить (busy), коп
   await expect(item.locator('.b24-ext__login-text')).toHaveText('mv@pizzairoll.ru');
   await expect(item.locator('.b24-ext__chip')).toHaveText(['Код 2FA', 'Резервный· 2', 'SMS· только что']);
   await expect(item.locator('.b24-ext__chip').nth(1).locator('.b24-ext__count')).toHaveText('· 2');
+  await expect(p).toHaveClass(/b24-ext--framed/);
+  expect(await p.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('16px');
   const w = await p.evaluate((el) => el.getBoundingClientRect().width);
   if (!isMobile(page)) expect(Math.round(w)).toBe(340); else expect(w).toBeLessThanOrEqual(340); // на телефоне — не шире контейнера
   // «Заполнить»: busy на время запроса, событие
