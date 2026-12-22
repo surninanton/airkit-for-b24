@@ -195,6 +195,17 @@
 .b24-chat-att > svg { flex: 0 0 auto; width: 20px; height: 20px; color: var(--b24-color-primary); }
 .b24-chat-att--photo { display: block; margin: -3px -6px 0; }
 .b24-chat-att--photo img { display: block; width: auto; max-width: min(320px, 100%); height: auto; max-height: 320px; object-fit: cover; border-radius: 10px; background: var(--b24-bg-surface-3); }
+/* коллаж (альбом): 2+ фото или видео с превью подряд в одном сообщении; ширина пузыря (до 400px), сетка 6 колонок, ряды и пропорции задаёт кит инлайном */
+.b24-chat-album { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; width: 400px; max-width: calc(100% + 12px); margin: -3px -6px 0; overflow: hidden; border-radius: 10px; background: var(--b24-bg-surface-3); }
+.b24-chat-album--3 { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 3 / 2; }
+.b24-chat-album--3 .b24-chat-album__tile:first-child { grid-row: span 2; }
+.b24-chat-album__tile { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; color: #fff; background: var(--b24-bg-surface-3); }
+.b24-chat-album__tile img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.b24-chat-album__tile:hover img { filter: brightness(0.92); }
+.b24-chat-album__tile:focus-visible { z-index: 1; outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
+.b24-chat-album__tile .b24-chat-att__play { width: 40px; height: 40px; }
+.b24-chat-album__tile.is-video:hover .b24-chat-att__play { background: rgba(0, 0, 0, 0.75); }
+.b24-chat-album__more { position: absolute; inset: 0; display: grid; place-items: center; font-size: 22px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.45); }
 .b24-chat-att--file, .b24-chat-att--geo { padding: 8px 10px; background: color-mix(in srgb, var(--b24-text-subtle) 8%, transparent); border-radius: 10px; }
 .b24-chat-att--file:hover, .b24-chat-att--geo:hover { background: color-mix(in srgb, var(--b24-text-subtle) 14%, transparent); }
 .b24-chat-att__body { display: flex; flex-direction: column; min-width: 0; }

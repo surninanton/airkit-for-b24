@@ -694,6 +694,8 @@ export interface ChatFeedOptions {
   onVideoExpand?: (attachment: ChatAttachment & { type: 'video' }, message: ChatMessage) => void;
   /** фото тоже открываются встроенным лайтбоксом вместе с видео (если нет своего onPhotoClick) */
   lightbox?: boolean;
+  /** 2+ фото (и видео-файла с превью) подряд в одном сообщении — коллаж `.b24-chat-album` шириной пузыря (до 400px): 2 в ряд, 3 — большое и два, 4 — 2×2, дальше ряды по 2–3, больше 9 — плитка «+N». false — каждое вложение отдельно (по умолчанию true) */
+  photoGrid?: boolean;
   /** опрос: проголосовали (индексы вариантов; у одиночного — один). Обновите цифры через feed.update(id, { attachments }) */
   onPollVote?: (messageId: string, optionIdx: number[], message: ChatMessage) => void;
   /** «Отменить голос» */
@@ -963,6 +965,70 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     return box;
   };
 
+  /** вложение для коллажа: фото с адресом или видео-файл (src) с превью, не «обрабатывается»; видео с плеером (player / url) играет в пузыре — оно отдельно */
+  type Tile = ChatAttachment & ({ type: 'photo' } | { type: 'video' });
+  const tileable = (a: ChatAttachment): a is Tile =>
+    (a.type === 'photo' && !!(a.url || a.thumb)) || (a.type === 'video' && !!a.src && !!(a.poster ?? a.thumb) && !a.processing);
+  const ALBUM_MAX = 9;
+  /** раскладка коллажа: сколько плиток в каждом ряду (3 — отдельно: одна большая и две) */
+  const albumRows = (n: number): number[] => n <= 2 ? [n] : n === 4 ? [2, 2] : n === 5 ? [2, 3] : n === 6 ? [3, 3] : n === 7 ? [2, 2, 3] : n === 8 ? [2, 3, 3] : [3, 3, 3];
+  /** коллаж (альбом): сетка 6 колонок, ряды по albumRows, пропорции рядов — по width/height вложений (иначе квадраты) */
+  const album = (items: Tile[], m: ChatMessage): HTMLElement => {
+    const n = items.length;
+    const shown = items.slice(0, ALBUM_MAX);
+    const hidden = n - shown.length;
+    const el = h('div', { class: `b24-chat-album${shown.length === 3 ? ' b24-chat-album--3' : ''}`, role: 'group', 'aria-label': t('Альбом: {n} фото', { n }) });
+    const tile = (a: Tile, i: number): HTMLElement => {
+      const isVideo = a.type === 'video';
+      const src = isVideo ? (a.poster ?? a.thumb)! : (a.thumb ?? a.url);
+      const label = a.name ?? (isVideo ? t('Видео') : t('Фото'));
+      const href = isVideo ? (a.url ?? a.src!) : (a.url || a.thumb);
+      const tl = h('a', { class: `b24-chat-album__tile${isVideo ? ' is-video' : ''}`, href, target: '_blank', rel: 'noopener', 'aria-label': `${label}, ${i + 1} ${t('из')} ${n}`, title: a.name || undefined },
+        h('img', { src, alt: '', loading: 'lazy', draggable: 'false' }));
+      if (isVideo) tl.append(h('span', { class: 'b24-chat-att__play', 'aria-hidden': 'true' }, html(icon('play', { size: 24 }))), ...(a.duration != null ? [h('span', { class: 'b24-chat-att__dur' }, fmtDur(a.duration))] : []));
+      if (hidden && i === shown.length - 1) tl.append(h('span', { class: 'b24-chat-album__more' }, `+${hidden}`));
+      tl.addEventListener('click', (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        if (a.type === 'video') { e.preventDefault(); if (options.onVideoExpand) options.onVideoExpand(a, m); else openMedia(a); }
+        else if (options.onPhotoClick) { e.preventDefault(); options.onPhotoClick(a, m); }
+        else if (options.lightbox) { e.preventDefault(); openMedia(a); }
+      });
+      return tl;
+    };
+    if (shown.length === 3) { shown.forEach((a, i) => el.append(tile(a, i))); return el; }
+    const rows = albumRows(shown.length);
+    // пропорция плитки: по width/height, в разумных пределах; чем больше рядов, тем ближе к квадрату, чтобы альбом не вытягивался в столб
+    const lo = rows.length >= 3 ? 1 : rows.length === 2 ? 0.8 : 0.67;
+    const ratio = (a: Tile) => a.width && a.height ? Math.min(1.5, Math.max(lo, a.width / a.height)) : 1;
+    const heights: number[] = [];
+    let i = 0;
+    for (const k of rows) {
+      const slice = shown.slice(i, i + k);
+      const r = slice.reduce((s, a) => s + ratio(a), 0) / k;
+      heights.push(1 / k / r); // высота ряда в долях ширины альбома
+      slice.forEach((a, j) => { const tl = tile(a, i + j); tl.style.gridColumn = `span ${6 / k}`; el.append(tl); });
+      i += k;
+    }
+    const total = heights.reduce((s, x) => s + x, 0);
+    el.style.gridTemplateRows = heights.map((x) => `${Math.round(x * 1000)}fr`).join(' ');
+    el.style.aspectRatio = `1000 / ${Math.round(total * 1000)}`;
+    return el;
+  };
+  /** вложения сообщения: подряд идущие фото/видео с превью (2+) — коллажем, остальное — по одному */
+  const renderAtts = (m: ChatMessage): HTMLElement[] => {
+    const list = m.attachments ?? [];
+    if (options.photoGrid === false) return list.map((a) => attachment(a, m));
+    const out: HTMLElement[] = [];
+    for (let i = 0; i < list.length;) {
+      let j = i;
+      while (j < list.length && tileable(list[j])) j++;
+      if (j - i >= 2) { out.push(album(list.slice(i, j) as Tile[], m)); i = j; continue; }
+      out.push(attachment(list[i], m));
+      i++;
+    }
+    return out;
+  };
+
   const attachment = (a: ChatAttachment, m: ChatMessage): HTMLElement => {
     switch (a.type) {
       case 'poll': return pollCard(a, m);
@@ -1170,7 +1236,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     else {
       if (m.forwarded) bubble.append(h('div', { class: 'b24-chat-msg__fwd' }, html(icon('forward', { size: 12 })), h('span', {}, t('Переслано от {from}', { from: m.forwarded.from }))));
       if (m.replyTo) bubble.append(replyBlock(m));
-      if (m.attachments?.length) bubble.append(h('div', { class: 'b24-chat-msg__atts' }, ...m.attachments.map((a) => attachment(a, m))));
+      if (m.attachments?.length) bubble.append(h('div', { class: 'b24-chat-msg__atts' }, ...renderAtts(m)));
       if (m.text) bubble.append(h('div', { class: 'b24-chat-msg__text' }, options.formatting ? renderMarkup(m.text) : richText(m.text)));
       const ak = m.important?.acked;
       if (ak) {

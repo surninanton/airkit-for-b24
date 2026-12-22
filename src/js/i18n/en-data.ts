@@ -379,6 +379,7 @@ export const enData: Record<string, string> = {
   'Очистить': 'Clear',
   'В избранное': 'Save to Favorites',
   'Видео обрабатывается…': 'Processing video…',
+  'Альбом: {n} фото': 'Album: {n} photos',
   'Просмотр изображения': 'Image viewer',
   'Предыдущее': 'Previous',
   'Следующее': 'Next',
