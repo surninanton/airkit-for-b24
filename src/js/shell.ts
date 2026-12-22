@@ -9,7 +9,7 @@
  *   setTopNav(nav, items)           — пересобрать меню раздела (.b24-topnav); «Ещё ▾» пересчитывается само
  */
 import { icon, type IconName } from '../icons';
-import { h, html, pushLayer } from './dom';
+import { h, html, onOutside, pushLayer } from './dom';
 import { t } from './i18n';
 import { initTopnavMore } from './topnav-more';
 import { formatCount99 } from './format';
@@ -38,7 +38,8 @@ export function initShellSearch(el: HTMLElement): ShellSearchHandle {
     el.classList.add('is-open');
     toggle!.setAttribute('aria-expanded', 'true');
     toggle!.innerHTML = icon('close');
-    document.addEventListener('pointerdown', onDown, true);
+    // курсор в фильтре открывает его попап вне шапки: клики в попапах и календарях — «внутри»
+    offOutside = onOutside([el, '.b24-popup, .b24-datepicker-popup, .b24-overlay'], close);
     // слой раньше фокуса: фокус в фильтре открывает его параметры (свой слой) — они должны лежать выше, и Esc закрывает их первыми
     release.fn = pushLayer(() => { close(); toggle!.focus(); });
     field?.querySelector<HTMLElement>('input, textarea')?.focus();
@@ -48,11 +49,10 @@ export function initShellSearch(el: HTMLElement): ShellSearchHandle {
     el.classList.remove('is-open');
     toggle!.setAttribute('aria-expanded', 'false');
     toggle!.innerHTML = icon('search');
-    document.removeEventListener('pointerdown', onDown, true);
+    offOutside();
     release.fn();
   };
-  // курсор в фильтре открывает его попап вне шапки: клики в попапах и календарях — «внутри»
-  const onDown = (e: Event) => { const t = e.target as HTMLElement; if (!el.contains(t) && !t.closest('.b24-popup, .b24-datepicker-popup, .b24-overlay')) close(); };
+  let offOutside = () => {};
   toggle.addEventListener('click', () => (el.classList.contains('is-open') ? close() : open()));
   // Esc, закрывший параметры фильтра внутри поля, сворачивает и само поле: одного Esc достаточно
   el.addEventListener('b24:filter-esc', () => { close(); toggle!.focus(); });

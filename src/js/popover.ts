@@ -1,5 +1,5 @@
 import { icon, type IconName } from '../icons';
-import { bringToFront, h, html, pushLayer } from './dom';
+import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { intlLocale, t as tr, plural } from './i18n';
 import { showFloat } from './float';
 import { openContextMenu, type ContextMenuItem } from './context-menu';
@@ -63,26 +63,23 @@ export function popover(anchor: HTMLElement, options: PopoverOptions): PopoverHa
     const gap = 12;
     let pl = o.placement ?? 'bottom';
     // нет места — на противоположную сторону
-    if (pl === 'bottom' && r.bottom + gap + hgt > innerHeight && r.top - gap - hgt > 0) pl = 'top';
-    if (pl === 'top' && r.top - gap - hgt < 0) pl = 'bottom';
     if (pl === 'right' && r.right + gap + w > innerWidth) pl = 'left';
     if (pl === 'left' && r.left - gap - w < 0) pl = 'right';
-    let top: number; let left: number;
     if (pl === 'bottom' || pl === 'top') {
-      top = pl === 'bottom' ? r.bottom + gap : r.top - gap - hgt;
-      left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-      const ax = Math.min(Math.max(14, r.left + r.width / 2 - left - 6), w - 26);
-      Object.assign(arrow.style, { left: `${ax}px`, top: pl === 'bottom' ? '-6px' : '', bottom: pl === 'top' ? '-6px' : '' });
+      // общий расчёт с переворотом и учётом фрейма; стрелка — к центру якоря
+      const p = placeNear(anchor, el, { side: pl, align: 'center', gap });
+      const ax = Math.min(Math.max(14, r.left + r.width / 2 - p.left - 6), w - 26);
+      Object.assign(arrow.style, { left: `${ax}px`, top: p.side === 'bottom' ? '-6px' : '', bottom: p.side === 'top' ? '-6px' : '', right: '' });
     } else {
-      left = pl === 'right' ? r.right + gap : r.left - gap - w;
-      top = Math.min(Math.max(8, r.top + r.height / 2 - hgt / 2), innerHeight - hgt - 8);
+      const left = pl === 'right' ? r.right + gap : r.left - gap - w;
+      const top = Math.min(Math.max(8, r.top + r.height / 2 - hgt / 2), innerHeight - hgt - 8);
       const ay = Math.min(Math.max(14, r.top + r.height / 2 - top - 6), hgt - 26);
       Object.assign(arrow.style, { top: `${ay}px`, left: pl === 'right' ? '-6px' : '', right: pl === 'left' ? '-6px' : '', bottom: '' });
+      el.style.top = `${top + scrollY}px`;
+      el.style.left = `${left + scrollX}px`;
     }
-    el.style.top = `${top + scrollY}px`;
-    el.style.left = `${left + scrollX}px`;
   };
-  const onDown = (e: MouseEvent) => { if (o.closeOnOutside !== false && !el.contains(e.target as Node) && !anchor.contains(e.target as Node)) handle.close(); };
+  const offOutside = o.closeOnOutside !== false ? onOutside([el, anchor], () => handle.close()) : () => {};
   const release = pushLayer(() => handle.close());
   let closed = false;
   const handle: PopoverHandle = {
@@ -92,14 +89,13 @@ export function popover(anchor: HTMLElement, options: PopoverOptions): PopoverHa
       if (closed) return;
       closed = true;
       release();
-      document.removeEventListener('mousedown', onDown, true);
+      offOutside();
       removeEventListener('resize', place);
       el.remove();
       o.onClose?.();
     },
   };
   place();
-  document.addEventListener('mousedown', onDown, true);
   addEventListener('resize', place);
   (el.querySelector<HTMLElement>('.b24-btn--primary') ?? el.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
   return handle;

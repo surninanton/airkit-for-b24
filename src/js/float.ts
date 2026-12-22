@@ -2,7 +2,7 @@
  * Плавающая панель у кнопки: позиционирование в пределах окна, закрытие по клику мимо и Esc.
  * На ≤768px CSS (.b24-float--sheet) превращает её в нижний лист с затемнением.
  */
-import { bringToFront, h, pushLayer } from './dom';
+import { bringToFront, h, onOutside, placeNear, pushLayer } from './dom';
 
 export interface FloatOptions {
   /** откуда открыть: сверху или снизу от кнопки (по умолчанию — где больше места) */
@@ -24,32 +24,14 @@ export function showFloat(anchor: HTMLElement, panel: HTMLElement, options: Floa
   bringToFront(wrap);
   let closed = false;
 
-  const reposition = () => {
-    const r = anchor.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth;
-    const vh = window.innerHeight;
-    const w = wrap.offsetWidth;
-    const hh = wrap.offsetHeight;
-    const gap = 6;
-    const below = vh - r.bottom - gap;
-    const above = r.top - gap;
-    const place = options.placement ?? (below >= hh || below >= above ? 'bottom' : 'top');
-    let top = place === 'bottom' ? r.bottom + gap : r.top - gap - hh;
-    top = Math.max(8, Math.min(top, vh - hh - 8));
-    let left = (options.align ?? 'start') === 'end' ? r.right - w : r.left;
-    left = Math.max(8, Math.min(left, vw - w - 8));
-    wrap.style.top = `${Math.round(top)}px`;
-    wrap.style.left = `${Math.round(left)}px`;
-  };
+  const reposition = () => { placeNear(anchor, wrap, { side: options.placement ?? 'auto', align: options.align, fixed: true }); };
   reposition();
 
-  const onDown = (e: Event) => {
-    const t = e.target as Node;
-    if (!wrap.contains(t) && !anchor.contains(t)) close();
-  };
   const onResize = () => reposition();
   const releaseLayer = pushLayer(() => { close(); anchor.focus?.({ preventScroll: true }); });
-  const subscribe = setTimeout(() => { if (!closed) document.addEventListener('pointerdown', onDown, true); }, 0);
+  let offOutside = () => {};
+  // подписка после текущего клика: иначе открывающий клик тут же закроет панель
+  const subscribe = setTimeout(() => { if (!closed) offOutside = onOutside([wrap, anchor], close); }, 0);
   window.addEventListener('resize', onResize);
 
   function close() {
@@ -57,7 +39,7 @@ export function showFloat(anchor: HTMLElement, panel: HTMLElement, options: Floa
     closed = true;
     clearTimeout(subscribe);
     releaseLayer();
-    document.removeEventListener('pointerdown', onDown, true);
+    offOutside();
     window.removeEventListener('resize', onResize);
     wrap.remove();
     backdrop.remove();

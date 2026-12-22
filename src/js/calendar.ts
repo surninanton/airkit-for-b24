@@ -3,7 +3,7 @@ import {
   months, weekdays, addMonths, formatDate, inRange, isDisabled, isSameDay, isWeekend, monthGrid, parseDate,
   startOfDay, toISODate, type DateRange,
 } from './date';
-import { bringToFront, viewportHeight, h, html, pushLayer } from './dom';
+import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { timepicker, type TimePickerHandle } from './timepicker';
 import { t } from './i18n';
 
@@ -42,6 +42,8 @@ export function createCalendar(container: HTMLElement, options: CalendarOptions 
 
   const root = h('div', { class: 'b24-calendar' });
   container.append(root);
+  const emitSelect = (v: Date | null) => { options.onSelect?.(v); root.dispatchEvent(new CustomEvent('b24:calendar-change', { detail: { value: v }, bubbles: true })); };
+  const emitRange = (r: DateRange) => { options.onRangeSelect?.(r); root.dispatchEvent(new CustomEvent('b24:calendar-change', { detail: { value: r }, bubbles: true })); };
 
   const render = () => {
     timeHandle?.destroy();
@@ -108,7 +110,7 @@ export function createCalendar(container: HTMLElement, options: CalendarOptions 
         const [hh, mm] = time.value.split(':').map(Number);
         const base = value ?? startOfDay(new Date());
         value = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hh || 0, mm || 0);
-        options.onSelect?.(value);
+        emitSelect(value);
       });
       root.append(h('div', { class: 'b24-calendar__time' }, t('Время'), time));
     }
@@ -119,12 +121,12 @@ export function createCalendar(container: HTMLElement, options: CalendarOptions 
       todayBtn.addEventListener('click', () => {
         const t = startOfDay(new Date());
         if (mode === 'single') selectSingle(t);
-        else { range = { from: t, to: t }; options.onRangeSelect?.(range); cursor = new Date(t.getFullYear(), t.getMonth(), 1); render(); }
+        else { range = { from: t, to: t }; emitRange(range); cursor = new Date(t.getFullYear(), t.getMonth(), 1); render(); }
       });
       const clear = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm' }, t('Очистить'));
       clear.addEventListener('click', () => {
-        if (mode === 'single') { value = null; options.onSelect?.(null); }
-        else { range = { from: null, to: null }; options.onRangeSelect?.(range); }
+        if (mode === 'single') { value = null; emitSelect(null); }
+        else { range = { from: null, to: null }; emitRange(range); }
         render();
       });
       f.append(todayBtn, clear);
@@ -137,7 +139,7 @@ export function createCalendar(container: HTMLElement, options: CalendarOptions 
     value = withT;
     cursor = new Date(day.getFullYear(), day.getMonth(), 1);
     render();
-    options.onSelect?.(value);
+    emitSelect(value);
   };
 
   root.addEventListener('click', (e) => {
@@ -149,7 +151,7 @@ export function createCalendar(container: HTMLElement, options: CalendarOptions 
     else range = day < range.from ? { from: day, to: range.from } : { from: range.from, to: day };
     hover = null;
     render();
-    options.onRangeSelect?.(range);
+    emitRange(range);
   });
   root.addEventListener('mouseover', (e) => {
     if (mode !== 'range' || !range.from || range.to) return;
@@ -228,21 +230,8 @@ export function datepicker(input: HTMLInputElement, options: DatePickerOptions =
     options.onChange?.(mode === 'single' ? parseDate(input.value) : readRange());
   };
 
-  const position = () => {
-    const anchor = input.closest('.b24-input-group') ?? input;
-    const r = anchor.getBoundingClientRect();
-    const ph = popup.offsetHeight;
-    let top = r.bottom + 6;
-    if (top + ph > viewportHeight() && r.top - ph - 6 > 0) top = r.top - ph - 6;
-    const left = Math.min(Math.max(8, r.left), innerWidth - popup.offsetWidth - 8);
-    popup.style.top = `${top + scrollY}px`;
-    popup.style.left = `${left + scrollX}px`;
-  };
-
-  const onDocDown = (e: MouseEvent) => {
-    const t = e.target as Node;
-    if (!popup.contains(t) && t !== input && t !== inputTo && !(input.closest('.b24-datepicker')?.contains(t)) && !(t as HTMLElement).closest?.('.b24-timepicker-popup')) close();
-  };
+  const position = () => { placeNear(input.closest('.b24-input-group') ?? input, popup); };
+  let offOutside = () => {};
 
   function open() {
     if (opened || input.disabled) return;
@@ -268,7 +257,8 @@ export function datepicker(input: HTMLInputElement, options: DatePickerOptions =
     popup.hidden = false;
     bringToFront(popup);
     position();
-    document.addEventListener('mousedown', onDocDown);
+    // поле «до», обёртка .b24-datepicker и попап времени (режим с временем) — «свои»
+    offOutside = onOutside([popup, input, inputTo, input.closest('.b24-datepicker'), '.b24-timepicker-popup'], close);
     addEventListener('resize', position);
     addEventListener('scroll', position, true);
     releaseLayer = pushLayer(() => { close(); suppressOpen = true; input.focus(); suppressOpen = false; });
@@ -280,7 +270,7 @@ export function datepicker(input: HTMLInputElement, options: DatePickerOptions =
     popup.hidden = true;
     cal?.destroy();
     cal = null;
-    document.removeEventListener('mousedown', onDocDown);
+    offOutside();
     removeEventListener('resize', position);
     removeEventListener('scroll', position, true);
     releaseLayer();

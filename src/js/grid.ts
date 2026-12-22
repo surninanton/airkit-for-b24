@@ -4,7 +4,7 @@ import { h, html } from './dom';
 import { dropdown, type DropdownHandle } from './dropdown';
 import {
   applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, layoutWidths, loadGridState, measureColumn, normalizeGridState,
-  reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
+  pageWindow, reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
 } from './grid-core';
 import { confirm } from './modal';
 import { datepicker, type DatePickerHandle } from './calendar';
@@ -550,13 +550,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         };
         nav.append(item('‹', p.page > 1 ? p.page - 1 : null, false, t('Назад')));
         if (pages) {
-          // 1 … p-1 p p+1 … N
-          const set = new Set([1, pages, p.page - 1, p.page, p.page + 1].filter((n) => n >= 1 && n <= pages));
-          let prev = 0;
-          for (const n of [...set].sort((a, b) => a - b)) {
-            if (n - prev > 1) nav.append(h('span', { class: 'b24-pagination__gap' }, '…'));
-            nav.append(item(n, n === p.page ? null : n, n === p.page));
-            prev = n;
+          for (const n of pageWindow(p.page, pages)) {
+            if (n === '…') nav.append(h('span', { class: 'b24-pagination__gap', 'aria-hidden': 'true' }, '…'));
+            else nav.append(item(n, n === p.page ? null : n, n === p.page));
           }
         } else nav.append(item(p.page, null, true));
         const hasNext = pages ? p.page < pages : p.hasMore !== false && pageRows() >= p.pageSize;

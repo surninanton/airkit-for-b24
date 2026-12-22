@@ -36,7 +36,8 @@ export interface MultiValueOptions {
 export interface MultiValueHandle {
   element: HTMLElement;
   getValues(): string[];
-  setValues(values: string[], emit?: boolean): void;
+  /** без второго аргумента — тихо; `{ emit: true }` (или true) — с onChange и b24:multi-change */
+  setValues(values: string[], emit?: boolean | { emit?: boolean }): void;
   add(value: string): boolean;
   remove(value: string): void;
   destroy(): void;
@@ -220,7 +221,7 @@ export function multiValue(container: HTMLElement, options: MultiValueOptions = 
       values = [];
       next.forEach((v) => add(v));
       render();
-      if (doEmit) emit();
+      if (typeof doEmit === 'object' ? doEmit.emit : doEmit) emit();
     },
     add(v) { const ok = add(v); if (ok) { render(); emit(); } return ok; },
     remove(v) { const i = values.indexOf(v); if (i >= 0) removeAt(i); },

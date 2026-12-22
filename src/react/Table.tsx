@@ -9,7 +9,7 @@ import { cx } from './utils';
 import type { IconName } from '../icons';
 import {
   applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, enableStickyHead, layoutWidths, loadGridState, measureColumn, normalizeGridState,
-  reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
+  pageWindow, reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
 } from '../js/grid-core';
 import { formatDate, parseDate } from '../js/date';
 import { DatePicker } from './DatePicker';
@@ -858,16 +858,12 @@ export interface PaginationProps {
 }
 export function Pagination({ page, pages, onChange }: PaginationProps) {
   if (pages <= 1) return null;
-  const list: Array<number | '…'> = [];
-  for (let p = 1; p <= pages; p++) {
-    if (p === 1 || p === pages || Math.abs(p - page) <= 1) list.push(p);
-    else if (list[list.length - 1] !== '…') list.push('…');
-  }
+  const list = pageWindow(page, pages);
   return (
     <nav className="b24-pagination" aria-label={t('Страницы')}>
       <button type="button" className="b24-pagination__item" disabled={page <= 1} onClick={() => onChange(page - 1)} aria-label={t('Назад')}><Icon name="chevronLeft" size={16} /></button>
       {list.map((p, i) =>
-        p === '…' ? <span key={`e${i}`} className="b24-pagination__item" aria-hidden>…</span> : (
+        p === '…' ? <span key={`e${i}`} className="b24-pagination__gap" aria-hidden>…</span> : (
           <button key={p} type="button" className="b24-pagination__item" aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)}>{p}</button>
         ),
       )}

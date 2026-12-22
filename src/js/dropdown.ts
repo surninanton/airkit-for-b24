@@ -1,4 +1,4 @@
-import { bringToFront, viewportHeight, pushLayer } from './dom';
+import { bringToFront, onOutside, placeNear, pushLayer } from './dom';
 
 export interface DropdownOptions {
   placement?: 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
@@ -34,23 +34,10 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
   trigger.setAttribute('aria-controls', popup.id);
 
   const position = () => {
-    const r = trigger.getBoundingClientRect();
-    const pw = popup.offsetWidth;
-    const ph = popup.offsetHeight;
     const [side, align] = placement.split('-') as ['bottom' | 'top', 'start' | 'end'];
-    let top = side === 'bottom' ? r.bottom + offset : r.top - ph - offset;
-    if (side === 'bottom' && top + ph > viewportHeight() && r.top - ph - offset > 0) top = r.top - ph - offset;
-    if (side === 'top' && top < 0) top = r.bottom + offset;
-    let left = align === 'start' ? r.left : r.right - pw;
-    left = Math.min(Math.max(8, left), window.innerWidth - pw - 8);
-    popup.style.top = `${top + window.scrollY}px`;
-    popup.style.left = `${left + window.scrollX}px`;
+    placeNear(trigger, popup, { side, align, gap: offset });
   };
-
-  const onDocDown = (e: MouseEvent) => {
-    const t = e.target as Node;
-    if (!popup.contains(t) && !trigger.contains(t)) close();
-  };
+  let offOutside = () => {};
   const onPopupClick = (e: MouseEvent) => {
     if (closeOnSelect && (e.target as HTMLElement).closest('.b24-menu__item')) close();
   };
@@ -82,7 +69,7 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
     bringToFront(popup);
     position();
     trigger.setAttribute('aria-expanded', 'true');
-    document.addEventListener('mousedown', onDocDown);
+    offOutside = onOutside([popup, trigger], close);
     window.addEventListener('resize', onReflow);
     window.addEventListener('scroll', onReflow, true);
     releaseLayer = pushLayer(() => { close(); trigger.focus(); });
@@ -94,7 +81,7 @@ export function dropdown(trigger: HTMLElement, popup: HTMLElement, options: Drop
     popup.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
     if (popup.contains(document.activeElement)) trigger.focus({ preventScroll: true }); // фокус не теряется в скрытом меню
-    document.removeEventListener('mousedown', onDocDown);
+    offOutside();
     window.removeEventListener('resize', onReflow);
     window.removeEventListener('scroll', onReflow, true);
     releaseLayer();

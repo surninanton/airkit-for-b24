@@ -12,6 +12,7 @@
  */
 
 import { h, destroyable, type Destroyable } from './dom';
+import { dragGesture } from './drag';
 import { t } from './i18n';
 import { readableTextColor } from './color';
 
@@ -73,7 +74,6 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
   // опции читаются при каждом событии — их можно заменить повторным вызовом
   const mutateDomOf = () => state.options.mutateDom ?? true;
 
-  let pending: { card: HTMLElement; x: number; y: number; pointerId: number; type: string; timer?: ReturnType<typeof setTimeout> } | null = null;
   let drag: {
     card: HTMLElement;
     ghost: HTMLElement;
@@ -90,8 +90,6 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
     bar: HTMLElement | null;
     zone: string | null;
   } | null = null;
-
-  const preventTouchScroll = (e: TouchEvent) => { if (drag) e.preventDefault(); };
 
   function start(card: HTMLElement, x: number, y: number) {
     const rect = card.getBoundingClientRect();
@@ -120,7 +118,6 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
     card.classList.add('is-drag-source');
     fromColumn.classList.add('is-drop-target');
     document.body.classList.add('b24-dragging');
-    document.addEventListener('touchmove', preventTouchScroll, { passive: false });
     drag.raf = requestAnimationFrame(tick);
   }
 
@@ -211,7 +208,6 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
     d.card.classList.remove('is-drag-source');
     board.querySelectorAll('.is-drop-target').forEach((c) => c.classList.remove('is-drop-target'));
     document.body.classList.remove('b24-dragging');
-    document.removeEventListener('touchmove', preventTouchScroll);
   }
 
   async function finish(cancel: boolean) {
@@ -256,67 +252,22 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
     }
   }
 
-  const onDown = (e: PointerEvent) => {
-    if (e.button !== 0 || drag) return;
-    const target = e.target as HTMLElement;
-    const card = target.closest<HTMLElement>(CARD);
-    if (!card || !board.contains(card) || target.closest(INTERACTIVE)) return;
-    pending = { card, x: e.clientX, y: e.clientY, pointerId: e.pointerId, type: e.pointerType };
-    if (e.pointerType === 'touch') {
-      pending.timer = setTimeout(() => {
-        if (!pending) return;
-        const p = pending;
-        pending = null;
-        navigator.vibrate?.(10);
-        start(p.card, p.x, p.y);
-      }, state.options.touchDelay ?? 250);
-    }
-  };
-
-  const onMove = (e: PointerEvent) => {
-    if (drag) {
-      drag.x = e.clientX;
-      drag.y = e.clientY;
-      follow();
-      return;
-    }
-    if (!pending || e.pointerId !== pending.pointerId) return;
-    const dist = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
-    if (pending.type === 'touch') {
-      if (dist > 8) { clearTimeout(pending.timer); pending = null; } // это скролл, не drag
-      return;
-    }
-    if (dist > 5) {
-      const p = pending;
-      pending = null;
-      start(p.card, p.x, p.y);
-      drag!.x = e.clientX;
-      drag!.y = e.clientY;
-      follow();
-    }
-  };
-
-  const onUp = () => {
-    if (pending) { clearTimeout(pending.timer); pending = null; }
-    if (drag) void finish(false);
-  };
-  const onCancel = () => {
-    if (pending) { clearTimeout(pending.timer); pending = null; }
-    if (drag) void finish(true);
-  };
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && drag) { e.stopPropagation(); void finish(true); }
-  };
-  // Клик после перетаскивания не должен открывать карточку
-  let suppressClick = false;
-  const onClickCapture = (e: MouseEvent) => {
-    if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
-  };
-  const markDragged = () => {
-    if (!drag) return;
-    suppressClick = true;
-    setTimeout(() => { suppressClick = false; }, 0);
-  };
+  // Жест: мышь и перо — после сдвига на 5px, палец — долгое касание (touchDelay); клик после перетаскивания не открывает карточку
+  const gesture = dragGesture<HTMLElement>({
+    root: board,
+    target(e) {
+      const target = e.target as HTMLElement;
+      const card = target.closest<HTMLElement>(CARD);
+      return card && board.contains(card) && !target.closest(INTERACTIVE) ? card : null;
+    },
+    touchDelay: () => state.options.touchDelay ?? 250,
+    lockTouchScroll: true,
+    suppressClick: true,
+    onStart(card, s) { start(card, s.x, s.y); },
+    onMove(_, e) { if (!drag) return; drag.x = e.clientX; drag.y = e.clientY; follow(); },
+    onEnd() { void finish(false); },
+    onCancel() { void finish(true); },
+  });
 
   // Клавиатура: Alt+←/→ — в соседнюю колонку, Alt+↑/↓ — сдвиг внутри колонки
   const onCardKey = async (e: KeyboardEvent) => {
@@ -356,27 +307,11 @@ export function enableKanbanDnd(board: HTMLElement, opts?: KanbanDndOptions): De
     if (!mutateDomOf()) requestAnimationFrame(() => board.querySelector<HTMLElement>(`${CARD}[data-id="${CSS.escape(move.id)}"]`)?.focus());
   };
 
-  board.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', markDragged, true);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onCancel);
-  document.addEventListener('keydown', onKey, true);
-  board.addEventListener('click', onClickCapture, true);
   board.addEventListener('keydown', onCardKey);
 
   state.off = () => {
     if (instances.get(board) === state) instances.delete(board);
-    if (pending?.timer) clearTimeout(pending.timer);
-    pending = null;
-    if (drag) void finish(true);
-    board.removeEventListener('pointerdown', onDown);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', markDragged, true);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onCancel);
-    document.removeEventListener('keydown', onKey, true);
-    board.removeEventListener('click', onClickCapture, true);
+    gesture.destroy(); // снимает слушатели и отменяет текущий жест (finish(true))
     board.removeEventListener('keydown', onCardKey);
   };
   return destroyable(state.off);

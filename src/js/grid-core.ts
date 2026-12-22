@@ -43,6 +43,7 @@ export const MAX_AUTOFIT_WIDTH = 600;
 
 import { storageGet, storageSet } from './storage';
 import { destroyable, type Destroyable } from './dom';
+import { dragGesture } from './drag';
 
 export function loadGridState(key: string | undefined): Partial<GridState> | null {
   if (!key) return null;
@@ -219,6 +220,16 @@ export interface ReorderOptions {
   onReorder: (key: string, beforeKey: string | null) => void;
 }
 
+/** Окно пагинации «1 … p-1 p p+1 … N»: номера страниц и «…» между разрывами. Общее для vanilla-грида и React <Pagination>. */
+export function pageWindow(page: number, pages: number): Array<number | '…'> {
+  const out: Array<number | '…'> = [];
+  for (let p = 1; p <= pages; p++) {
+    if (p === 1 || p === pages || Math.abs(p - page) <= 1) out.push(p);
+    else if (out[out.length - 1] !== '…') out.push('…');
+  }
+  return out;
+}
+
 const INTERACTIVE = 'a,button,input,select,textarea,label,.b24-table__resizer,[data-no-drag]';
 
 /**
@@ -226,7 +237,6 @@ const INTERACTIVE = 'a,button,input,select,textarea,label,.b24-table__resizer,[d
  * Во время перетаскивания рисуются «призрак» заголовка и вертикальная линия места вставки.
  */
 export function enableColumnReorder(headRow: HTMLTableRowElement, opts: ReorderOptions): Destroyable {
-  let pending: { th: HTMLElement; x: number; y: number; id: number } | null = null;
   let drag: { th: HTMLElement; key: string; ghost: HTMLElement; line: HTMLElement; offsetX: number; beforeKey: string | null | undefined } | null = null;
 
   const draggable = () => Array.from(headRow.querySelectorAll<HTMLElement>('th[data-key]:not([data-fixed])')).filter((th) => th.offsetParent !== null);
@@ -285,50 +295,21 @@ export function enableColumnReorder(headRow: HTMLTableRowElement, opts: ReorderO
     opts.onReorder(d.key, d.beforeKey);
   }
 
-  const onDown = (e: PointerEvent) => {
-    if (e.button !== 0 || drag) return;
-    const t = e.target as HTMLElement;
-    const th = t.closest<HTMLElement>('th[data-key]:not([data-fixed])');
-    if (!th || !headRow.contains(th) || t.closest(INTERACTIVE)) return;
-    pending = { th, x: e.clientX, y: e.clientY, id: e.pointerId };
-  };
-  const onMove = (e: PointerEvent) => {
-    if (drag) { locate(e.clientX); return; }
-    if (!pending || e.pointerId !== pending.id) return;
-    if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 5) {
-      const p = pending;
-      pending = null;
-      start(p.th, p.x);
-      locate(e.clientX);
-    }
-  };
-  const onUp = () => {
-    const wasDragging = !!drag;
-    pending = null;
-    finish(false);
-    if (wasDragging) {
-      // клик после перетаскивания не должен сортировать столбец
-      const stop = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
-      headRow.addEventListener('click', stop, { capture: true, once: true });
-      setTimeout(() => headRow.removeEventListener('click', stop, true), 0);
-    }
-  };
-  const onCancel = () => { pending = null; finish(true); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && drag) { e.stopPropagation(); finish(true); } };
-
-  headRow.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove);
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onCancel);
-  document.addEventListener('keydown', onKey, true);
-  return destroyable(() => {
-    finish(true);
-    headRow.removeEventListener('pointerdown', onDown);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onCancel);
-    document.removeEventListener('keydown', onKey, true);
+  // мышь, перо и палец — после сдвига на 5px; клик после перетаскивания не сортирует столбец
+  const gesture = dragGesture<HTMLElement>({
+    root: headRow,
+    target(e) {
+      const t = e.target as HTMLElement;
+      const th = t.closest<HTMLElement>('th[data-key]:not([data-fixed])');
+      return th && headRow.contains(th) && !t.closest(INTERACTIVE) ? th : null;
+    },
+    suppressClick: true,
+    onStart(th, s) { start(th, s.x); },
+    onMove(_, e) { locate(e.clientX); },
+    onEnd() { finish(false); },
+    onCancel() { finish(true); },
   });
+  return destroyable(() => gesture.destroy());
 }
 
 /**

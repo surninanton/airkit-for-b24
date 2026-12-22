@@ -1,6 +1,6 @@
 import { icon, type IconName } from '../icons';
 import { avatarHtml } from './avatar';
-import { bringToFront, viewportHeight, escapeHtml, h, html, pushLayer, type Content } from './dom';
+import { bringToFront, escapeHtml, h, html, onOutside, placeNear, pushLayer, type Content } from './dom';
 import { t } from './i18n';
 
 export interface DialogItem {
@@ -311,20 +311,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     }
   });
 
-  const position = () => {
-    const r = anchor.getBoundingClientRect();
-    const ph = root.offsetHeight;
-    let top = r.bottom + 6;
-    if (top + ph > viewportHeight() && r.top - ph - 6 > 0) top = r.top - ph - 6;
-    let left = placement === 'bottom-end' ? r.right - root.offsetWidth : r.left;
-    left = Math.min(Math.max(8, left), innerWidth - root.offsetWidth - 8);
-    root.style.top = `${top + scrollY}px`;
-    root.style.left = `${left + scrollX}px`;
-  };
-  const onDocDown = (e: MouseEvent) => {
-    const t = e.target as Node;
-    if (!root.contains(t) && !anchor.contains(t)) handle.close();
-  };
+  const position = () => { placeNear(anchor, root, { align: placement === 'bottom-end' ? 'end' : 'start' }); };
 
   const releaseLayer = pushLayer(() => { handle.close(); anchor.focus?.(); });
   const handle: EntityDialogHandle = {
@@ -338,7 +325,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       abort?.abort();
       clearTimeout(timer);
       releaseLayer();
-      document.removeEventListener('mousedown', onDocDown, true);
+      offOutside();
       removeEventListener('resize', position);
       removeEventListener('scroll', onScroll, true);
       root.remove();
@@ -354,7 +341,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
   reload();
   position();
   requestAnimationFrame(position);
-  document.addEventListener('mousedown', onDocDown, true);
+  const offOutside = onOutside([root, anchor], () => handle.close());
   addEventListener('resize', position);
   addEventListener('scroll', onScroll, true);
   if (searchable) search.focus({ preventScroll: true });

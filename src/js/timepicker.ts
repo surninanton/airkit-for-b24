@@ -1,4 +1,4 @@
-import { bringToFront, viewportHeight, h, pushLayer } from './dom';
+import { bringToFront, h, onOutside, placeNear, pushLayer } from './dom';
 import { t } from './i18n';
 import { pad2 } from './format';
 
@@ -44,7 +44,8 @@ export interface TimePickerHandle {
   getValue(): string;
   /** сменить диапазон без пересоздания (HH:MM; пустое — без границы); значение в поле не меняется, список перерисовывается */
   setRange(min?: string | null, max?: string | null): void;
-  setValue(value: string, emit?: boolean): void;
+  /** без второго аргумента — тихо; `{ emit: true }` (или true) — с onChange и событиями */
+  setValue(value: string, emit?: boolean | { emit?: boolean }): void;
   /** сменить подписи и выключенные времена (функция или карта HH:MM → слот); null — убрать */
   setSlots(slots: TimeSlots | null): void;
   destroy(): void;
@@ -183,23 +184,8 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     }
   }
 
-  function position() {
-    const r = input.getBoundingClientRect();
-    const ph = popup.offsetHeight;
-    const pw = popup.offsetWidth;
-    // Во фрейме портала viewportHeight() — высота фрейма, поэтому переворот вверх не даёт обрезаться у низа фрейма
-    let top = r.bottom + 6;
-    if (top + ph > viewportHeight() - 4 && r.top - ph - 6 >= 0) top = r.top - ph - 6;
-    top = Math.max(4, top);
-    const left = Math.min(Math.max(8, r.left), innerWidth - pw - 8);
-    popup.style.top = `${top + scrollY}px`;
-    popup.style.left = `${left + scrollX}px`;
-  }
-
-  const onDocDown = (e: MouseEvent) => {
-    const t = e.target as Node;
-    if (!popup.contains(t) && t !== input) close();
-  };
+  function position() { placeNear(input, popup); }
+  let offOutside = () => {};
 
   function open() {
     if (opened || input.disabled || input.readOnly) return;
@@ -210,7 +196,7 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     render();
     position();
     input.setAttribute('aria-expanded', 'true');
-    document.addEventListener('mousedown', onDocDown, true);
+    offOutside = onOutside([popup, input], close);
     addEventListener('resize', position);
     addEventListener('scroll', position, true);
     releaseLayer = pushLayer(() => close());
@@ -221,7 +207,7 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     opened = false;
     popup.hidden = true;
     input.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('mousedown', onDocDown, true);
+    offOutside();
     removeEventListener('resize', position);
     removeEventListener('scroll', position, true);
     releaseLayer();
@@ -303,7 +289,7 @@ export function timepicker(input: HTMLInputElement, options: TimePickerOptions =
     },
     setValue(value, emit = false) {
       const n = normalize(value) ?? '';
-      if (emit) commit(n); else { committed = n; input.value = n; }
+      if (typeof emit === 'object' ? emit.emit : emit) commit(n); else { committed = n; input.value = n; }
       if (opened) render();
     },
     destroy() {

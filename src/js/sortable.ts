@@ -12,6 +12,7 @@
  */
 import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
+import { dragGesture } from './drag';
 import { t } from './i18n';
 
 export interface SortableItem {
@@ -160,9 +161,13 @@ export function createSortable(host: HTMLElement, options: SortableOptions): Sor
     live.textContent = `${byId(id)?.title ?? id}: ${t('позиция')} ${i + 1} ${t('из')} ${items.length}`;
   };
 
+  const emitReorder = (move: { id: string; from: number; to: number }) => {
+    options.onReorder?.(order(), move);
+    root.dispatchEvent(new CustomEvent('b24:sortable-change', { detail: { value: order(), ...move }, bubbles: true }));
+  };
+
   /* ── перетаскивание ── */
   let drag: { li: HTMLElement; id: string; grab: number; from: number; before: string[]; y: number } | null = null;
-  let press: { li: HTMLElement; x: number; y: number; timer: number; pointerId: number; handle: boolean } | null = null;
   let raf = 0;
 
   const flip = (skip: HTMLElement, mutate: () => void) => {
@@ -231,51 +236,29 @@ export function createSortable(host: HTMLElement, options: SortableOptions): Sor
     document.body.classList.remove('b24-sorting');
     syncItemsOrder();
     const to = order().indexOf(id);
-    if (!cancel && to !== from) { announce(id); options.onReorder?.(order(), { id, from, to }); }
+    if (!cancel && to !== from) { announce(id); emitReorder({ id, from, to }); }
   };
 
-  const onMove = (e: PointerEvent) => {
-    if (drag) { drag.y = e.clientY; place(); e.preventDefault(); return; }
-    if (!press || e.pointerId !== press.pointerId) return;
-    const dist = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-    if (press.handle) { if (dist > 3) { const p = press; press = null; startDrag(p.li, e.clientY); drag!.y = e.clientY; place(); } }
-    else if (dist > 8) { clearTimeout(press.timer); press = null; }      // пользователь листает страницу
-  };
-  const onUp = (e: PointerEvent) => {
-    if (press && e.pointerId === press.pointerId) { clearTimeout(press.timer); press = null; }
-    if (drag) finish(e.type === 'pointercancel');
-  };
-  const onTouchMove = (e: TouchEvent) => { if (drag && e.cancelable) e.preventDefault(); };
-  const onDocKey = (e: KeyboardEvent) => { if (drag && e.key === 'Escape') { e.stopPropagation(); finish(true); } };
-  document.addEventListener('pointermove', onMove, { passive: false });
-  document.addEventListener('pointerup', onUp);
-  document.addEventListener('pointercancel', onUp);
-  document.addEventListener('touchmove', onTouchMove, { passive: false });
-  document.addEventListener('keydown', onDocKey, true);
-
-  root.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || drag) return;
-    const target = e.target as HTMLElement;
-    const li = target.closest<HTMLElement>('.b24-sortable__item');
-    if (!li || li.parentElement !== root || li.classList.contains('is-fixed')) return;
-    const onHandle = !!target.closest('.b24-sortable__handle');
-    if (!onHandle) {
-      // долгое касание по строке — только для пальца и не по элементам управления
-      if (e.pointerType !== 'touch' || target.closest('button, a, input, label, select, textarea, .b24-sortable__body')) return;
-      const x = e.clientX, y = e.clientY;
-      const timer = window.setTimeout(() => {
-        if (!press) return;
-        const p = press; press = null;
-        startDrag(p.li, y);
-        navigator.vibrate?.(10);
-      }, LONG_PRESS);
-      press = { li, x, y, timer, pointerId: e.pointerId, handle: false };
-      return;
-    }
-    // ручка: мышь и перо — после сдвига на 3px, палец — сразу (у ручки touch-action: none)
-    if (e.pointerType === 'touch') { e.preventDefault(); startDrag(li, e.clientY); return; }
-    press = { li, x: e.clientX, y: e.clientY, timer: 0, pointerId: e.pointerId, handle: true };
-    e.preventDefault();
+  // Ручка: мышь и перо — после сдвига на 3px, палец — сразу (у ручки touch-action: none).
+  // По строке — только долгое касание пальцем и не по элементам управления.
+  const gesture = dragGesture<{ li: HTMLElement; handle: boolean }>({
+    root,
+    target(e) {
+      const target = e.target as HTMLElement;
+      const li = target.closest<HTMLElement>('.b24-sortable__item');
+      if (!li || li.parentElement !== root || li.classList.contains('is-fixed')) return null;
+      const handle = !!target.closest('.b24-sortable__handle');
+      if (!handle && (e.pointerType !== 'touch' || target.closest('button, a, input, label, select, textarea, .b24-sortable__body'))) return null;
+      return { li, handle };
+    },
+    onDown(ctx, e) { if (ctx.handle) e.preventDefault(); },
+    threshold: 3,
+    touchDelay: (ctx) => (ctx.handle ? 0 : LONG_PRESS),
+    lockTouchScroll: true,
+    onStart(ctx, s) { startDrag(ctx.li, s.y); },
+    onMove(_, e) { if (!drag) return; drag.y = e.clientY; place(); e.preventDefault(); },
+    onEnd() { finish(false); },
+    onCancel() { finish(true); },
   });
 
   root.addEventListener('click', (e) => {
@@ -299,7 +282,7 @@ export function createSortable(host: HTMLElement, options: SortableOptions): Sor
       handle.focus();
       syncItemsOrder();
       announce(id);
-      options.onReorder?.(order(), { id, from, to: order().indexOf(id) });
+      emitReorder({ id, from, to: order().indexOf(id) });
     } else if (!e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       const sib = (e.key === 'ArrowUp' ? li.previousElementSibling : li.nextElementSibling) as HTMLElement | null;
@@ -332,11 +315,7 @@ export function createSortable(host: HTMLElement, options: SortableOptions): Sor
     contentOf: (id) => lis.get(id)?.querySelector<HTMLElement>('.b24-sortable__content') ?? null,
     bodyOf: (id) => lis.get(id)?.querySelector<HTMLElement>('.b24-sortable__body') ?? null,
     destroy() {
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      document.removeEventListener('touchmove', onTouchMove);
-      document.removeEventListener('keydown', onDocKey, true);
+      gesture.destroy();
       cleanups.forEach((fn) => fn());
       root.remove();
       live.remove();

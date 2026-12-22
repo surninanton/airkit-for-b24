@@ -9,7 +9,7 @@
  * content: узел или функция — вызывается при первом раскрытии (refresh() вызывает её снова).
  */
 import { icon } from '../icons';
-import { h, html, pushLayer } from './dom';
+import { h, html, onOutside, pushLayer } from './dom';
 
 export interface DisclosureOptions {
   label: string;
@@ -59,7 +59,7 @@ export function createDisclosure(host: HTMLElement, options: DisclosureOptions):
     panel.replaceChildren(node);
     built = true;
   };
-  const onOutside = (e: Event) => { if (!root.contains(e.target as Node)) handle.close(); };
+  let offOutside = () => {};
   const set = (open: boolean, focus = false) => {
     if (open === isOpen) return;
     isOpen = open;
@@ -69,10 +69,10 @@ export function createDisclosure(host: HTMLElement, options: DisclosureOptions):
     button.setAttribute('aria-expanded', String(open));
     if (options.overlay) {
       if (open) {
-        document.addEventListener('pointerdown', onOutside, true);
+        offOutside = onOutside([root], () => handle.close());
         release = pushLayer(() => { set(false, true); });
       } else {
-        document.removeEventListener('pointerdown', onOutside, true);
+        offOutside();
         release();
         release = () => {};
       }
@@ -94,7 +94,7 @@ export function createDisclosure(host: HTMLElement, options: DisclosureOptions):
     setCount,
     refresh() { if (typeof options.content === 'function' && (built || isOpen)) build(); },
     destroy() {
-      document.removeEventListener('pointerdown', onOutside, true);
+      offOutside();
       release();
       root.remove();
     },

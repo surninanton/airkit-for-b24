@@ -69,7 +69,8 @@ export function createTagSelector(container: HTMLElement, options: TagSelectorOp
     dialog?.setSelected(selected);
     if (emit) {
       options.onChange?.(selected);
-      root.dispatchEvent(new CustomEvent('b24:select', { detail: { selected }, bubbles: true }));
+      root.dispatchEvent(new CustomEvent('b24:tags-change', { detail: { value: selected }, bubbles: true }));
+      root.dispatchEvent(new CustomEvent('b24:select', { detail: { selected }, bubbles: true })); // устаревшее имя, оставлено для совместимости
     }
   }
 

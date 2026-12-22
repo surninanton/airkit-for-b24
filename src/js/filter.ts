@@ -1,7 +1,7 @@
 import { icon } from '../icons';
 import { datepicker, type DatePickerHandle } from './calendar';
 import { PERIOD_OPTIONS, type PeriodType, type PeriodValue } from './date';
-import { bringToFront, h, html, pushLayer } from './dom';
+import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { modal } from './modal';
 import {
   chips, cleanValues, countActive, countText, optionText, toBitrixFilter, toQuery, type FilterCounts,
@@ -32,7 +32,8 @@ export interface FilterOptions {
 
 export interface FilterHandle {
   getState(): FilterState;
-  setState(state: Partial<FilterState>, apply?: boolean): void;
+  /** без второго аргумента — только перерисовать фишки; `{ apply: true }` (или true) — применить (onApply, b24:filter-apply) */
+  setState(state: Partial<FilterState>, apply?: boolean | { apply?: boolean }): void;
   /** открыть параметры; { focus: false } — не переносить фокус в первое поле (по умолчанию переносится) */
   open(options?: { focus?: boolean }): void;
   close(): void;
@@ -247,17 +248,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     fieldsEl.append(links);
   };
 
-  const position = () => {
-    const r = bar.getBoundingClientRect();
-    const left = Math.min(Math.max(8, r.left), innerWidth - popup.offsetWidth - 8);
-    popup.style.top = `${r.bottom + 6 + scrollY}px`;
-    popup.style.left = `${left + scrollX}px`;
-  };
-  const onDocDown = (e: MouseEvent) => {
-    const t = e.target as HTMLElement;
-    // клики в попапах календаря считаем «внутри»
-    if (!popup.contains(t) && !bar.contains(t) && !t.closest('.b24-datepicker-popup, .b24-overlay')) close();
-  };
+  const position = () => { placeNear(bar, popup); };
+  let offOutside = () => {};
 
   function open(opts: { focus?: boolean } = {}) {
     if (opened) return;
@@ -272,7 +264,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     bar.classList.add('is-open');
     filterBtn.setAttribute('aria-expanded', 'true');
     position();
-    document.addEventListener('mousedown', onDocDown);
+    // клики в попапах календаря и в окнах считаем «внутри»
+    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay'], () => close());
     addEventListener('resize', position);
     releaseLayer = pushLayer(() => { close(); container.dispatchEvent(new CustomEvent('b24:filter-esc', { bubbles: true })); });
     if (opts.focus !== false) popup.querySelector<HTMLElement>('input,select')?.focus();
@@ -284,7 +277,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     pickers.splice(0).forEach((p) => p.destroy());
     bar.classList.remove('is-open');
     filterBtn.setAttribute('aria-expanded', 'false');
-    document.removeEventListener('mousedown', onDocDown);
+    offOutside();
     removeEventListener('resize', position);
     releaseLayer();
   }
@@ -304,10 +297,10 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     options.onApply?.(state, rest);
   }
 
-  function setState(next: Partial<FilterState>, doApply = false) {
+  function setState(next: Partial<FilterState>, doApply: boolean | { apply?: boolean } = false) {
     state = { ...state, ...next };
     renderBar();
-    if (doApply) apply();
+    if (typeof doApply === 'object' ? doApply.apply : doApply) apply();
   }
 
   applyBtn.addEventListener('click', () => {

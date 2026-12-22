@@ -115,6 +115,7 @@ export function createColors(host: HTMLElement, options: ColorsOptions): ColorsH
     if (t.type !== 'radio' || !t.checked || !t.value) return;
     value = t.value;
     options.onChange?.(value);
+    root.dispatchEvent(new CustomEvent('b24:colors-change', { detail: { value }, bubbles: true }));
   };
   root.addEventListener('change', onChange);
   return {
@@ -148,7 +149,7 @@ export function createSegmented(host: HTMLElement, options: SegmentedOptions): S
     root.append(label);
   }
   host.append(root);
-  root.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.checked) { value = t.value; options.onChange?.(value); } });
+  root.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.checked) { value = t.value; options.onChange?.(value); root.dispatchEvent(new CustomEvent('b24:segmented-change', { detail: { value }, bubbles: true })); } });
   return {
     element: root,
     getValue: () => value,

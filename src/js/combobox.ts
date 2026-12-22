@@ -207,8 +207,10 @@ export interface CreateComboboxOptions {
   size?: 'sm' | 'md';
   disabled?: boolean;
   invalid?: boolean;
-  /** имя скрытого поля формы (при multiple — значения через запятую) */
+  /** имя скрытого поля формы; при multiple — по скрытому полю `name[]` на значение (как у multi-value и tag-selector) */
   name?: string;
+  /** при multiple: 'csv' — одно скрытое поле `name` со значениями через запятую (старое поведение) */
+  nameFormat?: 'list' | 'csv';
   id?: string;
   ariaLabel?: string;
   emptyText?: string;
@@ -240,9 +242,13 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     role: 'combobox', tabindex: o.disabled ? '-1' : '0', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
     id: o.id, 'aria-label': o.ariaLabel,
   });
-  const hidden = o.name ? h('input', { type: 'hidden', name: o.name }) as HTMLInputElement : null;
+  const fieldName = (o.name ?? '').replace(/\[\]$/, '');
+  const asList = !!fieldName && !!o.multiple && o.nameFormat !== 'csv';
+  const hidden = fieldName && !asList ? h('input', { type: 'hidden', name: fieldName }) as HTMLInputElement : null;
+  const hiddenList = asList ? h('span', { class: 'b24-combobox__values', hidden: '' }) : null;
   host.append(trigger);
   if (hidden) host.append(hidden);
+  if (hiddenList) host.append(hiddenList);
 
   const byValue = (v: string) => items.find((i) => i.value === v) ?? known.get(v);
   const label = (v: string) => byValue(v)?.label ?? v;
@@ -256,6 +262,7 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     trigger.tabIndex = o.disabled ? -1 : 0;
     if (o.invalid) trigger.setAttribute('aria-invalid', 'true'); else trigger.removeAttribute('aria-invalid');
     if (hidden) hidden.value = values.join(',');
+    if (hiddenList) hiddenList.replaceChildren(...values.map((v) => h('input', { type: 'hidden', name: `${fieldName}[]`, value: v })));
     if (!values.length) { trigger.append(h('span', { class: 'b24-combobox__placeholder' }, o.placeholder ?? t('Не выбрано'))); return; }
     if (!o.multiple && o.display === 'chip') {
       const v = values[0];
@@ -347,7 +354,7 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     setDisabled(d) { o.disabled = d; if (d) dialog?.close(); render(); },
     setInvalid(i) { o.invalid = i; render(); },
     open,
-    destroy() { dialog?.close(); trigger.remove(); hidden?.remove(); },
+    destroy() { dialog?.close(); trigger.remove(); hidden?.remove(); hiddenList?.remove(); },
   };
 }
 

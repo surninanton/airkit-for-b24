@@ -290,6 +290,7 @@ export function createTree(host: HTMLElement, options: TreeOptions): TreeHandle 
       if (cb) cb.checked = on;
     });
     o.onSelect?.([...selected], item);
+    root.dispatchEvent(new CustomEvent('b24:tree-select', { detail: { value: [...selected], item }, bubbles: true }));
   };
   const openActions = (id: string, anchor: HTMLElement) => {
     const item = byId.get(id);

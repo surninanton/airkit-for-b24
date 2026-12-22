@@ -190,3 +190,74 @@ export function viewportHeight(): number {
   const ch = typeof document !== 'undefined' ? document.documentElement.clientHeight : 0;
   return Math.min(...[window.innerHeight, vv, ch].filter((v): v is number => typeof v === 'number' && v > 0));
 }
+
+/* ── Всплывашки: клик снаружи и место у якоря ────────────────
+ * Один способ для меню, календаря, времени, фильтра, подсказки и плавающей панели.
+ */
+
+/** «Свои» узлы для onOutside: узел, селектор (через closest) или функция, отдающая узлы на момент клика (вложенные меню). */
+export type OutsideTarget = Node | string | null | undefined | (() => Array<Node | null | undefined>);
+
+/**
+ * Закрытие по клику снаружи. Слушает pointerdown в фазе перехвата: stopPropagation на странице (ручки перетаскивания,
+ * свои виджеты) не помешает, а на таче закрытие происходит при касании, не после отпускания. Возвращает функцию снятия.
+ */
+export function onOutside(targets: OutsideTarget[], handler: (e: PointerEvent) => void): () => void {
+  const inside = (t: Node): boolean => targets.some((x) => {
+    if (!x) return false;
+    if (typeof x === 'string') return !!((t as Element).closest?.(x) ?? t.parentElement?.closest(x));
+    if (typeof x === 'function') return x().some((n) => n?.contains(t));
+    return x.contains(t);
+  });
+  const fn = (e: PointerEvent) => {
+    const t = e.target as Node | null;
+    if (!t || inside(t)) return;
+    handler(e);
+  };
+  document.addEventListener('pointerdown', fn, true);
+  return () => document.removeEventListener('pointerdown', fn, true);
+}
+
+export interface PlaceNearOptions {
+  /** снизу от якоря (по умолчанию), сверху или где больше места; если не помещается — переворот на другую сторону */
+  side?: 'bottom' | 'top' | 'auto';
+  /** выравнивание по горизонтали: левый край, правый край или по центру якоря */
+  align?: 'start' | 'end' | 'center';
+  /** зазор до якоря, px (6) */
+  gap?: number;
+  /** отступ от краёв окна, px (8) */
+  margin?: number;
+  /** элемент с position: fixed — без прибавления прокрутки (плавающая панель); иначе absolute в <body> */
+  fixed?: boolean;
+}
+export interface Placement { top: number; left: number; side: 'bottom' | 'top' }
+
+/**
+ * Ставит el (уже в <body>, видимый, с размерами) у якоря: под ним или над ним, в пределах окна.
+ * Высота окна — viewportHeight(): во фрейме портала и при экранной клавиатуре переворот вверх не даёт обрезаться.
+ * Возвращает координаты окна (без прокрутки) и сторону — для стрелки подсказки.
+ */
+export function placeNear(anchor: Element, el: HTMLElement, o: PlaceNearOptions = {}): Placement {
+  const r = anchor.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const hgt = el.offsetHeight;
+  const gap = o.gap ?? 6;
+  const m = o.margin ?? 8;
+  const vh = viewportHeight();
+  const vw = document.documentElement.clientWidth;
+  const below = vh - r.bottom - gap - m;
+  const above = r.top - gap - m;
+  let side: 'bottom' | 'top' = o.side === 'top' ? 'top' : 'bottom';
+  if (o.side === 'auto') side = below >= hgt || below >= above ? 'bottom' : 'top';
+  else if (side === 'bottom' && hgt > below && above >= hgt) side = 'top';
+  else if (side === 'top' && hgt > above && below >= hgt) side = 'bottom';
+  let top = side === 'bottom' ? r.bottom + gap : r.top - gap - hgt;
+  top = Math.max(m, Math.min(top, vh - hgt - m));
+  let left = o.align === 'end' ? r.right - w : o.align === 'center' ? r.left + r.width / 2 - w / 2 : r.left;
+  left = Math.max(m, Math.min(left, vw - w - m));
+  const dy = o.fixed ? 0 : window.scrollY;
+  const dx = o.fixed ? 0 : window.scrollX;
+  el.style.top = `${Math.round(top + dy)}px`;
+  el.style.left = `${Math.round(left + dx)}px`;
+  return { top, left, side };
+}

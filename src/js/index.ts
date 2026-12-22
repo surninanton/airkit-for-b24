@@ -83,7 +83,7 @@ export { chatMarkup } from './chat-markup';
 export { pickWallpaper, type WallpaperItem, type WallpaperCategory, type WallpaperPickerOptions } from './wallpaper';
 export { createDisclosure, type DisclosureOptions, type DisclosureHandle } from './disclosure';
 export { setStorage, getStorage, type B24Storage } from './storage';
-export { loadGridState, saveGridState, clearGridState, normalizeGridState, moveColumn, measureColumn, startColumnResize, enableColumnReorder, type GridState } from './grid-core';
+export { loadGridState, saveGridState, clearGridState, normalizeGridState, moveColumn, measureColumn, startColumnResize, enableColumnReorder, pageWindow, type GridState } from './grid-core';
 export { createChart, sparkline, chartColor, type ChartOptions, type ChartSeries, type ChartType, type ChartHandle } from './chart';
 export { initSettings, initWizard, type SettingsHandle, type WizardHandle } from './screens';
 export {
@@ -98,6 +98,7 @@ export { t, setLocale, getLocale, addMessages, intlLocale, type Messages } from 
 export { init, delegateGlobalEvents, getAuto, destroyAuto } from './auto';
 export { setAirWallpaper, clearAirWallpaper, scrimFor, type WallpaperOptions, type WallpaperAnalysis } from './air-wallpaper';
 export { setTheme, getTheme, setAirPreset, type Theme, type AirPreset } from './theme';
-export { escapeHtml, h, html, safeHref, debounce, destroyable, type Destroyable } from './dom';
+export { escapeHtml, h, html, safeHref, debounce, destroyable, onOutside, placeNear, type Destroyable, type OutsideTarget, type PlaceNearOptions, type Placement } from './dom';
+export { dragGesture, type DragGestureOptions, type DragGestureHandle, type DragStart } from './drag';
 export * as bx24 from './bx24';
 export { icon, iconNames, type IconName } from '../icons';

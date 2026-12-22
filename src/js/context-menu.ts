@@ -13,7 +13,7 @@
  * (`ignoreOutsideMs`, `suppressClickMs`). Esc, клик мимо, прокрутка и смена размера закрывают.
  */
 import { icon, type IconName } from '../icons';
-import { bringToFront, h, html, pushLayer } from './dom';
+import { bringToFront, h, html, onOutside, pushLayer } from './dom';
 
 function swatchEl(color: string): HTMLElement {
   const e = h('span', { class: 'b24-menu__swatch', 'aria-hidden': 'true' });
@@ -173,7 +173,7 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
   const openedAt = Date.now();
   const ignore = options.ignoreOutsideMs ?? 400;
   const inside = (n: Node) => menu.contains(n) || subs.some((x) => x?.el.contains(n));
-  const onDown = (e: Event) => { if (Date.now() - openedAt < ignore) return; if (!inside(e.target as Node)) close(); };
+  const offOutside = onOutside([() => [menu, ...subs.map((x) => x?.el)]], () => { if (Date.now() - openedAt >= ignore) close(); });
   // прокрутка закрывает меню, но не сразу после открытия: страница могла доезжать до цели (scrollIntoView)
   const onScroll = (e: Event) => { if (Date.now() - openedAt < 250) return; if (!inside(e.target as Node)) close(); };
   const onKey = (e: KeyboardEvent) => {
@@ -185,7 +185,6 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
     else if (e.key === 'End') { e.preventDefault(); enabled[enabled.length - 1]?.focus(); }
     else if (e.key === 'Tab') { e.preventDefault(); close(); }
   };
-  document.addEventListener('pointerdown', onDown, true);
   document.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', close);
   menu.addEventListener('keydown', onKey);
@@ -197,7 +196,7 @@ export function openContextMenu(x: number, y: number, items: ContextMenuItem[], 
     closed = true;
     closeSubs();
     releaseLayer();
-    document.removeEventListener('pointerdown', onDown, true);
+    offOutside();
     document.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', close);
     ro?.disconnect();
