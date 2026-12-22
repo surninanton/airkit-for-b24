@@ -2,6 +2,15 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.120.0
+
+- **2FA — новые компоненты** (`src/js/otp.ts`, React `Otp.tsx`). По заказу pizzairoll.
+  - **Таймер периода** `createCountdown(host, { period, left, size: 'sm' | 'md', variant: 'ring' | 'bar', label, warnAt, onCycle, onTick })` / `<Countdown>`: кольцо (SVG, как в Apple Passwords) или полоса; `left` задаётся извне (серверное время), дальше тикает по `performance.now()` на `requestAnimationFrame` — не уплывает, после возвращения на вкладку догоняет; последние `warnAt` секунд (5) — красным; `onCycle` и событие `b24:countdown-cycle` на границе периода. Handle: `getLeft`, `setLeft`, `pause`, `resume`, `paused`.
+  - **Поле «Считать QR»** `initQrInput(host, { onResult, paste, manual, decoder, accept, otpOnly })` / `<QrInput>`: кнопка «Загрузить картинку с QR», перетаскивание файла, вставка скриншота Ctrl/⌘+V (на поле всегда, `paste: true` — на всей странице, если фокус не в поле ввода), ручной ввод `otpauth://` или секрета. Распознаёт `BarcodeDetector` (Chrome, Edge, Android, macOS); без него — `decoder(canvas)` (подключите jsQR, ~40 КБ, если нужен Firefox/Safari) или понятная подсказка «Браузер не распознаёт QR — вставьте ссылку otpauth:// или секрет вручную» (встраивать свой декодер в кит не стали: это ещё ~30 КБ кода в каждую сборку ради редкого сценария). `parseOtpAuth(text)` → `{ type, label, issuer, account, secret, algorithm, digits, period, counter } | null`. Событие `b24:qr-result { text, otp, source }`. Handle: `decode(image)`, `canDecode()`, `setError`.
+  - **Одноразовые коды** `createCodeList(host, { items, left, total, threshold, onReveal, onTake, onMark, history, group })` / `<CodeList>`: «Осталось N из M» бейджем (warning при ≤ `threshold`, danger при 0, с подсказкой «создайте новый набор»), свободные коды маской с «Показать» (`onReveal`), «Взять» (`onTake`) и «Использован» (`onMark`), использованные зачёркнуты с «кем · когда · как», отменённые наборы — свёрнутый `details` в стиле аккордеона. `groupDigits('12345678')` → «1234 5678». Handle: `setItems(items, { left, total })`, `update(id, patch)`, `setHistory`, `reveal(id, code)`.
+- **Секретное значение для одноразовых кодов:** `expiresIn` — секунды до скрытия по внешнему времени (вместо `autoHide` от момента показа), `setExpiresIn(n | null)` на новый код; `group: 'digits'` — «123 456» / «1234 5678» на экране, копируется без пробелов, маска той же длины (`mask: 6`).
+- Демо `passwords.html`: карточка «Двухфакторная аутентификация» (код TOTP с кольцом и полосой, поле QR) и «Одноразовые коды».
+
 ## 0.119.1
 
 - **`.b24-folders-layout`:** колонки не растягиваются содержимым (`min-width: 0`), грид в правой колонке прокручивается внутри своего `.b24-table-wrap`, страница не уезжает. По замечанию pizzairoll.

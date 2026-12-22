@@ -333,6 +333,33 @@ const folders = createFolderList(host, {
 folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
 ```
 
+Двухфакторная аутентификация (`src/js/otp.ts`):
+
+```js
+import { createCountdown, initQrInput, parseOtpAuth, createCodeList } from 'airkit-for-b24';
+
+// кольцо (как в Apple Passwords) или полоса до смены кода; left — с сервера, дальше тикает по performance.now()
+const ring = createCountdown(host, { period: 30, left: 12.4, size: 'sm', variant: 'ring', label: 'Коды сменятся через {n} с', onCycle: () => refreshCode() });
+ring.setLeft(serverLeft); ring.pause(); ring.resume();
+// код TOTP группами «123 456», скрывается в момент смены кода, а не через N с от показа
+const code = createSecretValue(cell, { onReveal: () => api.totp(id), group: 'digits', mask: 6, expiresIn: serverLeft });
+code.setExpiresIn(30);   // новый код — новый срок
+
+// «Загрузить картинку с QR» + вставка скриншота (Ctrl/⌘+V) + ручной ввод; BarcodeDetector, иначе decoder (например, jsQR) или подсказка
+initQrInput(host, { paste: true, onResult: (text, { otp, source }) => { if (otp) setup(otp.secret, otp.issuer, otp.period); }, decoder: (canvas) => jsQR(...)?.data ?? null });
+parseOtpAuth('otpauth://totp/Example:user@example.com?secret=JBSW…&issuer=Example&period=30'); // → { type, label, issuer, account, secret, digits, period }
+
+// одноразовые коды: «Осталось 3 из 10» (warning при ≤ threshold), использованные зачёркнуты с «кем · когда · как», отменённые наборы свёрнуты
+const list = createCodeList(host, {
+  items: [{ id: 'c1', label: '№1', state: 'used', usedBy: 'Анна Выдумкина', usedAt: new Date(), usedHow: 'вход с телефона' }, { id: 'c3', label: '№3', state: 'free' }],
+  threshold: 2, onReveal: (id) => api.revealCode(id), onTake: (id) => api.takeCode(id), onMark: (id) => api.markCode(id),
+  history: [{ id: 's1', label: 'Набор от 12.03.2026', revokedAt: '…', revokedBy: 'Иван Примеров', items: [...] }],
+});
+list.update('c3', { state: 'used', usedBy: 'Вы', usedAt: new Date() }); list.reveal('c4', '4471 0928'); list.setItems(items, { left, total });
+```
+
+React: `<Countdown period left variant size onCycle>`, `<QrInput onResult paste decoder>`, `<CodeList items history onReveal onTake onMark threshold>`. События: `b24:countdown-cycle`, `b24:qr-result { text, otp, source }`.
+
 Раскладка «папки слева от грида»: `<section class="b24-folders-layout"><div id="folders"></div><div class="b24-table-wrap">…</div></section>` — колонки не растягиваются содержимым (грид прокручивается внутри своего `.b24-table-wrap`), на ≤768px одна колонка, список папок сворачивается в `<select>`. Клавиатура: Tab — по пунктам и их ☰, ↑/↓ и Home/End — между пунктами, Enter/пробел — выбрать, ☰ открывает меню (↑/↓ по пунктам меню, Esc закрывает). У ☰ `aria-label` «Действия с папкой {label}», у активного пункта `aria-current="true"`. React: `<PasswordInput generate strength value onChange>`, `<SecretValue onReveal onCopy autoHide>`, `<AccessEditor subjects levels value onChange inherited>`, `<FolderList items active onSelect actions onAdd>`. События: `b24:password-generate { value }`, `b24:access-change { value }`, `b24:folder-select { id, item }`.
 
 Хранилище состояния. Грид (`b24-grid:<id>`, размер страницы `b24-grid:<id>:pageSize`), «частые» эмодзи (`b24-emoji-recent`), тема (`b24-theme`) и принятое уведомление о cookie пишут через общее хранилище; по умолчанию это localStorage. `B24UI.setStorage({ get(key): string | null, set(key, value: string | null) })` подменяет его, например серверным по пользователю: `get` синхронный (данные отдайте в страницу заранее), `set(key, null)` — удалить ключ, запись может быть fire-and-forget; вызывайте до `init()` / `initGrid`. `setStorage(null)` возвращает localStorage, `getStorage()` — текущее. Порядок запуска: автоинициализация при классическом `<script defer>` ждёт `DOMContentLoaded`, а модуль (`type=module`) инициализирует сразу, поэтому `setStorage` из следующего defer-скрипта успевает; надёжнее задать хранилище до кита — `window.B24UI_CONFIG = { storage: { get, set } }` отдельным скриптом перед китом или `<script src="b24ui.js" data-b24-storage="PirPrefs.storage">` (путь к объекту в `window`). Ошибки `set` в консоль, компонент не падает. Состояние грида — JSON `{ order: string[], widths: Record<string, number> (px), hidden: string[], pinned: string[] }` (ключи — `data-key` столбцов; неизвестные ключи отбрасываются, новые столбцы встают в конец). Что изменилось — `onChange(state)` в `initGrid` (в React — `onGridStateChange`) и событие `b24:grid-change { state }` на таблице. Начальное состояние, главнее хранилища: `initGrid(table, { id, state })`, в React `<Table initialGridState>`.

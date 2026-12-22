@@ -196,6 +196,10 @@ export interface SecretValueOptions {
   onCopy?: () => Promise<string | null> | string | null;
   /** автоскрытие через N секунд после показа (30); 0 — не скрывать */
   autoHide?: number;
+  /** одноразовый код: действителен ещё N секунд по внешнему (серверному) времени — скрыть в этот момент, а не через autoHide от показа; обновлять — setExpiresIn */
+  expiresIn?: number;
+  /** 'digits' — цифры группами «123 456» / «1234 5678» (копируется без пробелов), маска той же длины */
+  group?: 'digits';
   /** очистить буфер обмена через N секунд после копирования, если в нём всё ещё наше значение (0 — нет) */
   clearClipboard?: number;
   /** многострочное значение (заметка) */
@@ -222,6 +226,8 @@ export interface SecretValueHandle extends Destroyable {
   isRevealed(): boolean;
   /** значение уже известно приложению (например, только что создано) — показать без onReveal */
   setValue(value: string | null): void;
+  /** одноразовый код: действителен ещё N секунд (новый код — новый срок); null — вернуться к autoHide */
+  setExpiresIn(seconds: number | null): void;
 }
 
 /**
@@ -231,7 +237,13 @@ export interface SecretValueHandle extends Destroyable {
  */
 export function createSecretValue(host: HTMLElement, options: SecretValueOptions): SecretValueHandle {
   const { autoHide = 30, clearClipboard = 0, multiline = false, copy = true } = options;
-  const maskText = typeof options.mask === 'string' ? options.mask : '•'.repeat(options.mask ?? 10);
+  const grouped = (s: string) => {
+    if (options.group !== 'digits') return s;
+    const n = s.length % 4 === 0 ? 4 : s.length % 3 === 0 ? 3 : 4;
+    return s.length >= 6 ? s.replace(new RegExp(`(.{${n}})(?=.)`, 'g'), '$1 ') : s;
+  };
+  const maskText = typeof options.mask === 'string' ? options.mask : grouped('•'.repeat(options.mask ?? (options.group === 'digits' ? 6 : 10)));
+  let expiresAt: number | null = options.expiresIn != null ? Date.now() + options.expiresIn * 1000 : null;
   const root = h('div', { class: `b24-secret-value${multiline ? ' b24-secret-value--multiline' : ''}`, 'data-b24-ready': true });
   const text = h(multiline ? 'pre' : 'span', { class: 'b24-secret-value__text', 'aria-label': options.label }, maskText);
   const actions = h('span', { class: 'b24-secret-value__actions' });
@@ -261,7 +273,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
   };
   const paint = () => {
     root.classList.toggle('is-revealed', revealed);
-    text.textContent = revealed && value != null ? value : maskText;
+    text.textContent = revealed && value != null ? grouped(value) : maskText;
     revealBtn.setAttribute('aria-pressed', String(revealed));
     revealBtn.replaceChildren(html(icon(revealed ? 'eyeOff' : 'eye', { size: 16 })), h('span', {}, revealed ? options.hideLabel ?? t('Скрыть') : options.revealLabel ?? t('Показать')));
   };
@@ -286,7 +298,8 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     root.classList.remove('is-error');
     paint();
     stopTimer();
-    if (autoHide > 0) { until = Date.now() + autoHide * 1000; tick(); timer = setInterval(tick, 1000); } else say('');
+    if (expiresAt != null) { until = expiresAt; tick(); if (revealed) timer = setInterval(tick, 1000); }
+    else if (autoHide > 0) { until = Date.now() + autoHide * 1000; tick(); timer = setInterval(tick, 1000); } else say('');
     options.onShow?.();
   };
   function hide() {
@@ -356,6 +369,10 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     copy: doCopy,
     isRevealed: () => revealed,
     setValue(v: string | null) { if (v == null) hide(); else show(v); },
+    setExpiresIn(seconds: number | null) {
+      expiresAt = seconds == null ? null : Date.now() + seconds * 1000;
+      if (revealed) { stopTimer(); if (expiresAt != null) { until = expiresAt; tick(); if (revealed) timer = setInterval(tick, 1000); } else if (autoHide > 0) { until = Date.now() + autoHide * 1000; tick(); timer = setInterval(tick, 1000); } else say(''); }
+    },
   });
 }
 

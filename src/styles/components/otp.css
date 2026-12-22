@@ -1,0 +1,64 @@
+/* ── 2FA: таймер периода, поле «Считать QR», одноразовые коды ─────
+ * createCountdown · initQrInput · createCodeList (src/js/otp.ts)
+ */
+
+/* таймер: кольцо или полоса */
+.b24-countdown { display: inline-flex; align-items: center; gap: 8px; color: var(--b24-text-secondary); font-size: var(--b24-font-size-sm); font-variant-numeric: tabular-nums; --_c: var(--b24-color-primary); }
+.b24-countdown.is-warning { --_c: var(--b24-color-danger); }
+.b24-countdown--ring { position: relative; }
+.b24-countdown__svg { width: 36px; height: 36px; flex: 0 0 auto; transform: rotate(-90deg); }
+.b24-countdown--sm .b24-countdown__svg { width: 24px; height: 24px; }
+.b24-countdown--ring .b24-countdown__track { fill: none; stroke: var(--b24-divider-accent); stroke-width: 3; }
+.b24-countdown--ring .b24-countdown__value { fill: none; stroke: var(--_c); stroke-width: 3; stroke-linecap: round; transition: stroke var(--b24-duration-fast); }
+.b24-countdown--ring .b24-countdown__num { position: absolute; left: 0; width: 36px; text-align: center; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-semibold); color: var(--_c); }
+.b24-countdown--ring.b24-countdown--sm .b24-countdown__num { width: 24px; font-size: 10px; }
+.b24-countdown--bar { flex-wrap: wrap; }
+.b24-countdown--bar .b24-countdown__track { display: block; flex: 1 1 120px; min-width: 80px; height: 6px; overflow: hidden; background: var(--b24-divider-accent); border-radius: 3px; }
+.b24-countdown--bar.b24-countdown--sm .b24-countdown__track { height: 4px; }
+.b24-countdown--bar .b24-countdown__fill { display: block; height: 100%; background: var(--_c); border-radius: inherit; transition: background-color var(--b24-duration-fast); }
+.b24-countdown--bar .b24-countdown__num { font-weight: var(--b24-font-weight-semibold); color: var(--_c); min-width: 2ch; text-align: right; }
+.b24-countdown__label { white-space: nowrap; }
+.b24-countdown--bar .b24-countdown__label { flex-basis: 100%; }
+
+/* поле «Считать QR» */
+.b24-qr-input { display: flex; flex-direction: column; gap: 8px; outline: none; }
+.b24-qr-input__drop {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px;
+  border: 1px dashed var(--b24-border-strong); border-radius: var(--b24-radius-md); background: var(--b24-bg-surface-2);
+  transition: border-color var(--b24-duration-fast), background-color var(--b24-duration-fast);
+}
+.b24-qr-input:focus-visible .b24-qr-input__drop, .b24-qr-input.is-dragover .b24-qr-input__drop { border-color: var(--b24-color-primary); background: var(--b24-color-soft-blue-3); }
+.b24-qr-input__hint { font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
+.b24-qr-input.is-nodecoder .b24-qr-input__hint { color: var(--b24-text-secondary); }
+.b24-qr-input__status { font-size: var(--b24-font-size-sm); color: var(--b24-color-success-active, var(--b24-color-success)); }
+.b24-qr-input__status:empty { display: none; }
+.b24-qr-input.is-error .b24-qr-input__status { color: var(--b24-color-danger); }
+.b24-qr-input.is-busy .b24-qr-input__status { color: var(--b24-text-subtle); }
+.b24-qr-input.is-busy .b24-qr-input__btn { opacity: 0.6; pointer-events: none; }
+.b24-qr-input__manual { display: flex; gap: 8px; }
+.b24-qr-input__manual > .b24-input { flex: 1 1 auto; min-width: 0; font-family: var(--b24-font-family-mono); }
+
+/* одноразовые коды */
+.b24-codes { display: flex; flex-direction: column; gap: 10px; }
+.b24-codes__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.b24-codes__title { font-weight: var(--b24-font-weight-medium); }
+.b24-codes__warn { display: inline-flex; align-items: center; gap: 4px; font-size: var(--b24-font-size-sm); color: var(--b24-color-soft-text-orange, var(--b24-color-warning)); }
+.b24-codes.is-empty .b24-codes__warn { color: var(--b24-color-danger); }
+.b24-codes__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
+.b24-codes__item { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; padding: 2px 0; }
+.b24-codes__label { flex: 0 0 auto; min-width: 2.5em; font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
+.b24-codes__value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; min-width: 0; }
+.b24-codes__value .b24-btn--plain { height: 26px; padding: 0 6px; color: var(--b24-color-link); }
+.b24-codes__code { font-family: var(--b24-font-family-mono); font-size: var(--b24-font-size-md); letter-spacing: 0.06em; color: var(--b24-text-primary); font-variant-numeric: tabular-nums; }
+.b24-codes__code.is-masked { color: var(--b24-text-secondary); user-select: none; }
+.b24-codes__code.is-error { font-family: inherit; font-size: var(--b24-font-size-xs); color: var(--b24-color-danger); letter-spacing: 0; }
+.b24-codes__item.is-used .b24-codes__code, .b24-codes__item.is-revoked .b24-codes__code { text-decoration: line-through; color: var(--b24-text-disabled); }
+.b24-codes__meta { flex-basis: 100%; padding-left: calc(2.5em + 10px); font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-codes__none { grid-column: 1 / -1; color: var(--b24-text-subtle); font-size: var(--b24-font-size-sm); }
+.b24-codes__sets { border-top: 1px solid var(--b24-divider); }
+.b24-codes__sets > .b24-accordion__head { padding-left: 0; padding-right: 0; }
+.b24-codes__sets > .b24-accordion__body { padding: 4px 0 8px; }
+.b24-codes__set + .b24-codes__set { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--b24-divider); }
+.b24-codes__set-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin-bottom: 4px; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-codes__set-head .b24-codes__meta { flex-basis: auto; padding: 0; }
+.b24-codes__list--revoked .b24-codes__item { min-height: 26px; }
