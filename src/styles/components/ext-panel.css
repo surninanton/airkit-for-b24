@@ -1,0 +1,52 @@
+/* ── Всплывающее окно расширения: createExtPanel (src/js/ext-panel.ts) ─────
+ * Самостоятельное окно ~340px на белом: заголовок, карточки записей, чипы действий, статус, подвал.
+ * В popup расширения: <body class="b24-root"> и корень на всю ширину (.b24-ext { width: 100% }).
+ */
+.b24-ext {
+  box-sizing: border-box; width: 340px; max-width: 100%; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 14px 10px; color: var(--b24-text-primary); background: var(--b24-bg-surface); font-size: var(--b24-font-size-md);
+}
+.b24-ext__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
+.b24-ext__title { margin: 0; font-size: var(--b24-font-size-xl); font-weight: var(--b24-font-weight-semibold); line-height: 1.2; }
+.b24-ext__meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-ext__search[hidden] { display: none; }
+.b24-ext__search .b24-input-group { display: flex; height: var(--b24-size-sm, 32px); }
+.b24-ext__list { display: flex; flex-direction: column; gap: 8px; }
+
+/* карточка записи */
+.b24-ext__item { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1px solid var(--b24-divider); border-radius: var(--b24-radius-lg); background: var(--b24-bg-surface); transition: border-color var(--b24-duration-fast), box-shadow var(--b24-duration-fast); }
+.b24-ext__item:hover { border-color: var(--b24-divider-accent); box-shadow: var(--b24-shadow-2xs); }
+.b24-ext__item.is-busy { opacity: 0.75; }
+.b24-ext__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.b24-ext__row > .b24-avatar { flex: 0 0 auto; --_s: 32px; font-size: var(--b24-font-size-xs); }
+.b24-ext__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.b24-ext__name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.b24-ext__name { font-weight: var(--b24-font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-ext__name--link { margin: 0; padding: 0; font: inherit; font-weight: var(--b24-font-weight-semibold); color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+.b24-ext__name--link:hover { color: var(--b24-color-primary); }
+.b24-ext__login { display: inline-flex; align-items: center; gap: 2px; min-width: 0; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-ext__login-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-ext__login .b24-copy-btn { width: 22px; height: 22px; opacity: 0.7; }
+.b24-ext__url { font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-ext__fill { flex: 0 0 auto; height: 34px; padding: 0 14px; }
+.b24-ext__fill.is-loading { pointer-events: none; }
+
+/* чипы действий: Код 2FA · Резервный · 2 · SMS */
+.b24-ext__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.b24-ext__chip { gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; font-weight: var(--b24-font-weight-medium); }
+.b24-ext__chip svg { width: 16px; height: 16px; }
+.b24-ext__count { color: currentColor; opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+/* статус и подвал */
+.b24-ext__status { display: flex; align-items: center; gap: 4px; min-height: 22px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-ext__status[hidden], .b24-ext__foot[hidden] { display: none; }
+.b24-ext__refresh { width: 22px; height: 22px; color: var(--b24-text-subtle); }
+.b24-ext__refresh.is-spinning svg { animation: b24-spin 0.8s linear infinite; }
+.b24-ext__foot { display: flex; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--b24-divider); font-size: var(--b24-font-size-sm); }
+.b24-ext__spacer { flex: 1 1 auto; }
+.b24-ext__link { display: inline-flex; align-items: center; gap: 4px; padding: 0; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-color-link); background: none; border: 0; text-decoration: none; cursor: pointer; }
+.b24-ext__link:hover { text-decoration: underline; }
+.b24-ext__empty { padding: 18px 8px 8px; gap: 6px; }
+.b24-ext__empty .b24-empty__icon { width: 44px; height: 44px; }
+.b24-ext__empty .b24-empty__icon svg { width: 20px; height: 20px; }
+.b24-ext__empty .b24-empty__text { margin: 0 0 4px; font-size: var(--b24-font-size-sm); }

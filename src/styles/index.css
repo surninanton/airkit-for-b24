@@ -46,6 +46,7 @@
 @import "./components/controls.css";
 @import "./components/passwords.css";
 @import "./components/otp.css";
+@import "./components/ext-panel.css";
 @import "./components/scheduler.css";
 @import "./components/lock.css";
 @import "./components/site.css";

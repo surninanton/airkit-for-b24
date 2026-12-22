@@ -337,6 +337,19 @@ folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
 
 Подсветка строк карточки: `.b24-props.b24-props--rows.b24-props--hover` — при наведении строка (название, значение, иконки) подсвечивается `--b24-bg-hover` до краёв карточки (`--b24-props-bleed`, по умолчанию отступ `.b24-card__body`), иконки копирования и «показать» приглушены и проявляются при наведении на строку и при фокусе; на тач-устройствах подсветки нет.
 
+Окно браузерного расширения (`createExtPanel`): панель 340px для popup — записи для текущего сайта с «Заполнить» и чипами действий, статус, подвал.
+
+```js
+const panel = createExtPanel(document.body, {
+  portal: 'stage.pizzairoll.ru', role: 'Администратор',
+  items: [{ id: 'avito', title: 'Авито', login: 'mv@pizzairoll.ru', actions: [{ id: 'totp', label: 'Код 2FA', icon: 'clock' }, { id: 'backup', label: 'Резервный', icon: 'lock', count: 2 }, { id: 'sms', label: 'SMS', icon: 'sms' }] }],
+  status: 'Проверка SMS через 6 с', onRefresh: () => poll(),
+  links: [{ label: 'Открыть раздел', href: portalUrl, icon: 'externalLink' }, { label: 'Настройки', onClick: openSettings }],
+  onFill: (item) => fill(item), onAction: (id, item) => run(id, item), onOpen: (item) => openCard(item), onCreate: () => create(),
+});
+panel.setStatus('Код из SMS получен'); panel.setAction('avito', 'backup', { count: 1 }); panel.setBusy('avito', true);
+```
+
 Двухфакторная аутентификация (`src/js/otp.ts`):
 
 ```js
