@@ -204,6 +204,13 @@ body.b24-col-resizing, body.b24-col-resizing * { cursor: col-resize !important; 
 .b24-grid-settings__pin.is-pinned { color: var(--b24-color-primary); background: var(--b24-color-soft-blue-2); }
 .b24-grid-settings__pin svg { width: 14px; height: 14px; }
 
+/* пустое состояние: initGrid({ empty }) — одна ячейка на всю ширину */
+.b24-datagrid__empty > td { padding: 0 !important; border-bottom: 0; }
+.b24-datagrid__empty-box { padding: var(--b24-space-4xl) var(--b24-space-lg); }
+.b24-datagrid__empty-box .b24-empty__icon { width: 56px; height: 56px; }
+.b24-datagrid__empty-box .b24-empty__icon svg { width: 26px; height: 26px; }
+.b24-datagrid__empty-box .b24-empty__title { font-size: var(--b24-font-size-lg); }
+
 /* итоги в tfoot: грид размечает их как строки (служебные ячейки, data-col, порядок, скрытие, ширины) */
 .b24-datagrid tfoot td { font-weight: var(--b24-font-weight-semibold); background: var(--b24-bg-surface-2); border-bottom: 0; }
 .b24-datagrid tfoot td.b24-col-pinned { background: var(--b24-bg-surface-2); }

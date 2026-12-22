@@ -106,6 +106,8 @@ export interface GridOptions {
   selectable?: boolean;
   /** раскрываемые строки: tr[data-parent="id"] скрыты, у родителя ▸ в первом столбце (по умолчанию включено); false — строки с data-parent не трогать */
   tree?: boolean;
+  /** пустое состояние: когда в tbody нет строк (и после replaceRows([])) грид рисует .b24-empty на всю ширину; action — кнопка (onClick или событие b24:empty-action) */
+  empty?: { text: string; title?: string; icon?: IconName; action?: { label: string; onClick?: () => void } };
   /** меню ☰ у строки; какие пункты показывать конкретной строке — tr[data-actions="edit,delete"]; tr[data-actions=""] — без меню (ячейка пустая) */
   rowActions?: GridRowAction[];
   groupActions?: GridGroupAction[];
@@ -357,16 +359,22 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     const visibleKeys = state.order.filter((k) => !hidden.has(k));
     // начальные ширины th[data-width]: авто-раскладка их не гарантирует (браузер ужимает столбцы, когда им тесно),
     // поэтому до первого изменения ширины пользователем считаем раскладку сами: заданные — в px, остальные делят остаток поровну
-    const seeded = !hasWidths && visibleKeys.some((k) => defaultWidths[k] != null);
-    table.classList.toggle('b24-datagrid--fixed', hasWidths || seeded);
     const cols = Array.from(colgroup?.querySelectorAll<HTMLTableColElement>('col') ?? []);
+    const serviceW = (col: HTMLTableColElement) => { const svc = col.dataset.service as keyof typeof SERVICE_WIDTH | 'other' | undefined; return svc ? Number(col.dataset.w) || (svc === 'other' ? 44 : SERVICE_WIDTH[svc]) : 0; };
+    let seeded = !hasWidths && visibleKeys.some((k) => defaultWidths[k] != null);
+    if (seeded) {
+      // контейнеру тесно (свободным столбцам досталось бы меньше 100px) — остаёмся в авто-раскладке, как без data-width
+      const freeN = visibleKeys.filter((k) => defaultWidths[k] == null).length;
+      const fixedSum = visibleKeys.reduce((s, k) => s + (defaultWidths[k] ?? 0), 0);
+      const room = wrap.clientWidth - cols.reduce((s, c) => s + serviceW(c), 0) - fixedSum;
+      if (wrap.clientWidth <= 0 || room < freeN * 100) seeded = false;
+    }
+    table.classList.toggle('b24-datagrid--fixed', hasWidths || seeded);
     if (hasWidths || seeded) {
       let serviceTotal = 0;
       for (const col of cols) {
-        const svc = col.dataset.service as keyof typeof SERVICE_WIDTH | 'other' | undefined;
-        if (!svc) continue;
-        // фактическая ширина, снятая при «заморозке», иначе — стандартная
-        const w = Number(col.dataset.w) || (svc === 'other' ? 44 : SERVICE_WIDTH[svc]);
+        if (!col.dataset.service) continue;
+        const w = serviceW(col); // фактическая ширина, снятая при «заморозке», иначе — стандартная
         col.style.width = `${w}px`;
         serviceTotal += w;
       }
@@ -558,7 +566,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   }
   const selectedIds = () => Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:checked'))
     .map((cb) => cb.closest('tr')?.dataset.id).filter((x): x is string => !!x);
-  const pageRows = () => table.tBodies[0]?.querySelectorAll('tr[data-id]:not([data-parent])').length ?? 0;
+  const pageRows = () => table.tBodies[0]?.querySelectorAll('tr[data-id]:not([data-parent]):not(.b24-datagrid__empty)').length ?? 0;
   initTableSelection(table); // «выбрать все» и b24:selection — общие с initSortableTable
   const syncCheckAll = () => { syncTableSelection(table); };
   const clearSelection = () => {
@@ -566,6 +574,28 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     syncCheckAll();
   };
   let updatePanel = () => {};
+  /* ── Пустое состояние ── */
+  let emptyRow: HTMLTableRowElement | null = null;
+  const syncEmpty = () => {
+    if (!options.empty) return;
+    const body = table.tBodies[0];
+    if (!body) return;
+    const hasRows = Array.from(body.rows).some((r) => r !== emptyRow);
+    if (hasRows) { emptyRow?.remove(); emptyRow = null; return; }
+    if (emptyRow?.isConnected) { emptyRow.cells[0].colSpan = headRow.cells.length; return; }
+    const e = options.empty;
+    const box = h('div', { class: 'b24-empty b24-datagrid__empty-box' },
+      ...(e.icon ? [h('div', { class: 'b24-empty__icon' }, html(icon(e.icon)))] : []),
+      ...(e.title ? [h('p', { class: 'b24-empty__title' }, e.title)] : []),
+      h('p', { class: 'b24-empty__text' }, e.text));
+    if (e.action) {
+      const btn = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm' }, e.action.label);
+      btn.addEventListener('click', () => { e.action!.onClick?.(); table.dispatchEvent(new CustomEvent('b24:empty-action', { bubbles: true })); });
+      box.append(btn);
+    }
+    emptyRow = h('tr', { class: 'b24-datagrid__empty', 'data-b24-grid-row': '1' }, h('td', { colspan: String(headRow.cells.length) }, box));
+    body.append(emptyRow);
+  };
   /** вставить строки (HTML <tr>… или tr[]) — заменой или в конец; разметка, «выбрать все» и подвал обновляются */
   const putRows = async (rows: string | HTMLTableRowElement[], replace: boolean, meta: { hasMore?: boolean; total?: number | null; page?: number } = {}) => {
     const body = table.tBodies[0];
@@ -578,6 +608,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     if ('total' in meta) total = meta.total ?? null;
     await new Promise((r) => setTimeout(r, 0)); // строки размечает MutationObserver
     if (dead) return;
+    syncEmpty();
     syncCheckAll();
     updatePanel();
   };
@@ -922,6 +953,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     if (row.cells.length === 1 && row.cells[0].colSpan > 1) row.cells[0].colSpan += extra;
   }
   apply();
+  syncEmpty();
   if (Object.keys(editable).length) markEditable();
   if (reorderable) {
     headRow.querySelectorAll('th[data-key]').forEach((th) => th.classList.add('b24-datagrid__draggable'));
@@ -954,10 +986,14 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
 
   const mo = new MutationObserver((records) => {
     let changed = false;
-    for (const r of records) r.addedNodes.forEach((n) => {
-      if (n instanceof HTMLTableRowElement && !n.dataset.b24GridRow) { markRow(n); changed = true; }
-    });
+    let removed = false;
+    for (const r of records) {
+      r.addedNodes.forEach((n) => { if (n instanceof HTMLTableRowElement && !n.dataset.b24GridRow) { markRow(n); changed = true; } });
+      if (r.removedNodes.length) removed = true;
+    }
+    if (changed || removed) syncEmpty();
     if (changed) { apply(); if (Object.keys(editable).length) markEditable(); updatePanel(); }
+    else if (removed) updatePanel();
   });
   for (const part of [...Array.from(table.tBodies), ...(table.tFoot ? [table.tFoot] : [])]) mo.observe(part, { childList: true });
   cleanups.push(() => mo.disconnect());
@@ -975,6 +1011,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     refresh() {
       for (const row of [...bodyRows(), ...footRows()]) markRow(row);
       apply();
+      syncEmpty();
       updatePanel();
     },
     getSelectedIds: selectedIds,

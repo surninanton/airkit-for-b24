@@ -44,6 +44,7 @@
 @import "./components/screens.css";
 @import "./components/editors.css";
 @import "./components/controls.css";
+@import "./components/passwords.css";
 @import "./components/scheduler.css";
 @import "./components/lock.css";
 @import "./components/site.css";

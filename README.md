@@ -290,6 +290,49 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, slots, onCh
 </div>
 ```
 
+Пустое состояние: `initGrid({ empty: { text, title?, icon?, action?: { label, onClick? } } })` (в JSON-конфиге `data-b24-grid` — то же без `onClick`): когда в `tbody` нет строк, в том числе после `replaceRows([])`, грид рисует `.b24-empty` на всю ширину; кнопка вызывает `onClick` или событие `b24:empty-action`.
+
+### Менеджер паролей: поле пароля, секрет в карточке, доступ, папки
+
+```html
+<input class="b24-input" name="password" data-b24-password data-generate data-length="20">   <!-- глаз, «сгенерировать», стойкость -->
+```
+
+```js
+import { initPasswordField, createSecretValue, createAccessEditor, createFolderList } from 'airkit-for-b24';
+
+const pw = initPasswordField(input, { generate: { length: 20, symbols: true }, strength: true, onChange: (value, strength) => {} });
+pw.generate(); pw.getStrength(); // { score: 0–3, label: 'Слабый' | 'Средний' | 'Надёжный', bits }
+
+// значение знает только приложение: оно ходит на сервер и пишет журнал
+const secret = createSecretValue(cell, {
+  onReveal: () => api.reveal(id), onCopy: () => api.copy(id),   // Promise<string>; reject(message) — текст ошибки у значения
+  autoHide: 30,            // «скроется через N с»; 0 — не скрывать само
+  clearClipboard: 60,      // очистить буфер через 60 с, если в нём всё ещё наше значение (когда браузер даёт прочитать буфер)
+  multiline: false, mask: 10, label: 'Пароль',
+});
+panel.onClose = () => secret.hide();   // при уходе со страницы прячется сам
+
+const access = createAccessEditor(host, {
+  subjects: [{ value: 'u1', label: 'Анна Выдумкина', hint: 'Поддержка' }, { value: 'd1', label: 'Отдел продаж', hint: 'Отдел' }],
+  levels: [{ value: 'fill', label: 'Только заполнение', hint: 'Подставляет пароль, не показывая' }, { value: 'view', label: 'Просмотр' }, { value: 'edit', label: 'Правка' }],
+  value: [{ subject: 'd1', level: 'fill' }],
+  inherited: [{ subject: 'u1', level: 'edit', from: 'папка «Общие»' }],   // только для чтения, с пометкой
+  name: 'access',           // скрытые поля access[0][subject] / access[0][level]
+  onChange: (rows) => {},   // субъект не повторяется: занятые пропадают из выбора
+});
+
+const folders = createFolderList(host, {
+  items: [{ id: 'all', label: 'Все пароли', icon: 'lock', count: 12, locked: true }, { id: 'buh', label: 'Бухгалтерия', count: 3, group: 'Папки' }],
+  active: 'all', onSelect: (id, item) => load(id),
+  actions: (item) => [{ label: 'Переименовать', icon: 'edit', onClick: () => rename(item) }, { label: 'Удалить', icon: 'trash', danger: true, onClick: () => remove(item) }],
+  onAdd: () => createFolder(),
+});
+folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
+```
+
+Раскладка «папки слева от грида»: `<section class="b24-folders-layout"><div id="folders"></div><div class="b24-table-wrap">…</div></section>` — на ≤768px одна колонка, список папок сворачивается в `<select>`. React: `<PasswordInput generate strength value onChange>`, `<SecretValue onReveal onCopy autoHide>`, `<AccessEditor subjects levels value onChange inherited>`, `<FolderList items active onSelect actions onAdd>`. События: `b24:password-generate { value }`, `b24:access-change { value }`, `b24:folder-select { id, item }`.
+
 Хранилище состояния. Грид (`b24-grid:<id>`, размер страницы `b24-grid:<id>:pageSize`), «частые» эмодзи (`b24-emoji-recent`), тема (`b24-theme`) и принятое уведомление о cookie пишут через общее хранилище; по умолчанию это localStorage. `B24UI.setStorage({ get(key): string | null, set(key, value: string | null) })` подменяет его, например серверным по пользователю: `get` синхронный (данные отдайте в страницу заранее), `set(key, null)` — удалить ключ, запись может быть fire-and-forget; вызывайте до `init()` / `initGrid`. `setStorage(null)` возвращает localStorage, `getStorage()` — текущее. Порядок запуска: автоинициализация при классическом `<script defer>` ждёт `DOMContentLoaded`, а модуль (`type=module`) инициализирует сразу, поэтому `setStorage` из следующего defer-скрипта успевает; надёжнее задать хранилище до кита — `window.B24UI_CONFIG = { storage: { get, set } }` отдельным скриптом перед китом или `<script src="b24ui.js" data-b24-storage="PirPrefs.storage">` (путь к объекту в `window`). Ошибки `set` в консоль, компонент не падает. Состояние грида — JSON `{ order: string[], widths: Record<string, number> (px), hidden: string[], pinned: string[] }` (ключи — `data-key` столбцов; неизвестные ключи отбрасываются, новые столбцы встают в конец). Что изменилось — `onChange(state)` в `initGrid` (в React — `onGridStateChange`) и событие `b24:grid-change { state }` на таблице. Начальное состояние, главнее хранилища: `initGrid(table, { id, state })`, в React `<Table initialGridState>`.
 
 Сохранение ячейки на сервер (vanilla): слушайте `b24:cell-edit`, вызовите `e.preventDefault()`, затем `e.detail.resolve('что показать')` или `e.detail.reject('текст ошибки')`. Пока идёт запрос, в ячейке крутится индикатор. При ошибке поле остаётся открытым, текст ошибки виден под ним. Enter сохраняет, Esc отменяет, Tab переходит к следующей редактируемой ячейке строки. Можно и через опцию `onCellEdit` в `initGrid`. Возврат (`resolve(x)` / `return x`) — текст ячейки, он экранируется; готовую разметку — только `{ html: '…' }` (тип `CellEditDisplay`).

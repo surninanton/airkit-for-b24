@@ -22,6 +22,7 @@ import { initSettings, initWizard } from './screens';
 import { initRepeater } from './repeater';
 import { initEmbed, initShellSearch } from './shell';
 import { initCheckGroup, initColors, initRange, initSecret } from './controls';
+import { initPasswordField } from './passwords';
 import { copyText } from './logs';
 import { initAnchorNav, initCookieNotice, initGallery, initSiteHeader, initThemeSwitch, initToc, initTopnav, initVideo } from './site';
 import { t } from './i18n';
@@ -75,6 +76,7 @@ import { watchShellScroll } from './grid-core';
  *   input.b24-range[data-b24-range], .b24-range-pair[data-b24-range] — закраска дорожки и значение рядом
  *   .b24-colors[data-b24-colors]   — палитра со своим цветом (input[type=color])
  *   .b24-secret[data-b24-secret]   — поле секрета с «глазом»; data-saved — значение уже сохранено
+ *   input[data-b24-password]       — поле пароля: «глаз», data-generate (data-length, data-symbols="false"), стойкость (data-strength="false")
  *   [data-b24-repeater]            — повторяющиеся строки серверной формы: <template> строки, [data-b24-repeater-add],
  *                                    [data-b24-repeater-remove]; имена rows[0][key] перенумеровываются; data-max
  *   select[data-b24-combobox][data-creatable][data-counter] — свободный ввод и счётчик «N из M»
@@ -346,6 +348,14 @@ export function init(root: ParentNode = document): void {
   once('[data-b24-range]', initRange);
   once('.b24-colors[data-b24-colors]', initColors);
   once('.b24-secret[data-b24-secret]', initSecret);
+  once('input[data-b24-password]', (el) => {
+    const input = el as HTMLInputElement;
+    const d = input.dataset;
+    return initPasswordField(input, {
+      generate: d.generate !== undefined ? { length: Number(d.length) || undefined, symbols: d.symbols !== 'false' } : false,
+      strength: d.strength !== 'false',
+    });
+  });
   root.querySelectorAll<HTMLElement>('[data-b24-repeater]').forEach((el) => {
     if (el.dataset.b24Ready) return;
     el.dataset.b24Ready = '1';

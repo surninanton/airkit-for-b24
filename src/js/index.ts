@@ -90,6 +90,7 @@ export {
   initCheckGroup, initRange, initColors, createColors, createSegmented, initSecret, createTree, popover, startTour, plural, formatCount, crmEntityUrl, applyServerErrors, clearServerErrors,
   type SegmentedItem, type SegmentedOptions, type SegmentedHandle, type ColorsOptions, type ColorsHandle, type TreeItem, type TreeAction, type TreeMove, type TreeBadge, type TreeValueOption, type TreeOptions, type TreeHandle, type PopoverOptions, type PopoverAction, type PopoverHandle, type TourStep, type TourHandle, type CrmEntityType,
 } from './controls';
+export { initPasswordField, passwordStrength, generatePassword, createSecretValue, createAccessEditor, createFolderList, type PasswordFieldOptions, type PasswordFieldHandle, type PasswordStrength, type GenerateOptions, type SecretValueOptions, type SecretValueHandle, type AccessSubject, type AccessLevel, type AccessRow, type AccessInheritedRow, type AccessEditorOptions, type AccessEditorHandle, type FolderItem, type FolderListOptions, type FolderListHandle } from './passwords';
 export { createRating, getRating, type RatingOptions, type RatingHandle } from './rating';
 export { createLockScreen, openPinSetup, idleLock, type LockUser, type LockScreenOptions, type LockScreenHandle, type PinSetupOptions, type IdleLockOptions } from './lock-screen';
 export { createLogViewer, jsonHtml, codeHtml, traceHtml, copyText, type LogEntry, type LogLevel, type LogPage, type LogViewerOptions, type LogViewerHandle, type CodeTone } from './logs';

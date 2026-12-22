@@ -57,6 +57,8 @@ export type { IconName } from '../icons';
 export { ChatLayout, ChatHeader, ChatRail, ChatList, ChatFeed, ChatComposer, MessengerBar, ChatDock, MemberList, type MemberListProps, type ChatRailProps, type ChatLayoutProps, type ChatListProps, type ChatFeedProps, type ChatComposerProps, type MessengerBarProps, type ChatDockProps } from './Chat';
 export { notifySound, desktopNotify, requestNotifyPermission, claimNotify } from '../js/notify';
 export { openEmojiPicker, searchEmoji, getRecentEmoji, type EmojiPickerOptions } from '../js/emoji';
+export { PasswordInput, SecretValue, AccessEditor, FolderList, type PasswordInputProps, type SecretValueProps, type AccessEditorProps, type FolderListProps } from './Passwords';
+export { passwordStrength, generatePassword, type PasswordStrength, type GenerateOptions, type AccessSubject, type AccessLevel, type AccessRow, type AccessInheritedRow, type FolderItem, type SecretValueHandle, type AccessEditorHandle, type FolderListHandle, type PasswordFieldHandle } from '../js/passwords';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from '../js/chat-templates';
 export { createChatReadonlyBar, createChatChannelCatalog, type ChatReadonlyBarOptions, type ChatReadonlyBarHandle, type ChatChannelCatalogItem, type ChatChannelCatalogOptions, type ChatChannelCatalogHandle } from '../js/chat-channel';
 export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type SendTimeResult } from '../js/send-time';
