@@ -91,7 +91,7 @@ export {
   type SegmentedItem, type SegmentedOptions, type SegmentedHandle, type ColorsOptions, type ColorsHandle, type TreeItem, type TreeAction, type TreeMove, type TreeBadge, type TreeValueOption, type TreeOptions, type TreeHandle, type PopoverOptions, type PopoverAction, type PopoverHandle, type TourStep, type TourHandle, type CrmEntityType,
 } from './controls';
 export { initPasswordField, passwordStrength, generatePassword, copyButton, createSecretValue, type CopyButtonOptions, createAccessEditor, createFolderList, type PasswordFieldOptions, type PasswordFieldHandle, type PasswordStrength, type GenerateOptions, type SecretValueOptions, type SecretValueHandle, type AccessSubject, type AccessLevel, type AccessRow, type AccessInheritedRow, type AccessEditorOptions, type AccessEditorHandle, type FolderItem, type FolderListOptions, type FolderListHandle } from './passwords';
-export { createExtPanel, type ExtPanelOptions, type ExtPanelHandle, type ExtItem, type ExtAction, type ExtLink } from './ext-panel';
+export { createExtPanel, type ExtPanelOptions, type ExtPanelHandle, type ExtItem, type ExtAction, type ExtLink, type ExtNote, type ExtStatus, type ExtState, type ExtStateOptions } from './ext-panel';
 export { createCountdown, initQrInput, parseOtpAuth, createCodeList, groupDigits, type CountdownOptions, type CountdownHandle, type OtpAuth, type QrInputOptions, type QrInputHandle, type OneTimeCode, type CodeSet, type CodeListOptions, type CodeListHandle } from './otp';
 export { createRating, getRating, type RatingOptions, type RatingHandle } from './rating';
 export { createLockScreen, openPinSetup, idleLock, type LockUser, type LockScreenOptions, type LockScreenHandle, type PinSetupOptions, type IdleLockOptions } from './lock-screen';

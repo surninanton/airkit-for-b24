@@ -347,7 +347,11 @@ const panel = createExtPanel(document.body, {
   links: [{ label: 'Открыть раздел', href: portalUrl, icon: 'externalLink' }, { label: 'Настройки', onClick: openSettings }],
   onFill: (item) => fill(item), onAction: (id, item) => run(id, item), onOpen: (item) => openCard(item), onCreate: () => create(),
 });
-panel.setStatus('Код из SMS получен'); panel.setAction('avito', 'backup', { count: 1 }); panel.setBusy('avito', true);
+panel.setStatus({ text: 'Проверка SMS через {n} с', countdown: 6 });   // число тикает само
+panel.setNote('avito', { text: 'Код будет помечен использованным', tone: 'warning', actions: [{ label: 'Взять', primary: true, onClick: take }, { label: 'Отмена', onClick: () => panel.setNote('avito', null) }] });
+panel.setState('auth', { text: 'Войдите в раздел сотрудников', action: { label: 'Войти', onClick: login } });   // 'loading' — скелет, 'error' — с «Повторить», null — список
+panel.setItems(items, { emptyText: 'Для avito.ru записей нет', emptyExtra: smsBlock }); panel.setRole('Иван Примеров'); panel.setPortal('stage.pizzairoll.ru');
+panel.setAction('avito', 'backup', { count: 1, hint: 'только что', dot: 'warning' }); panel.setBusy('avito', true);
 ```
 
 Двухфакторная аутентификация (`src/js/otp.ts`):

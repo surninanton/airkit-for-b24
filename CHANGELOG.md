@@ -2,6 +2,10 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.123.0
+
+- **Окно расширения** — по замечаниям pizzairoll: `setNote(itemId, { text, tone: 'success' | 'danger' | 'warning' | 'info', actions: [{ label, primary, onClick }] } | null)` и `item.note` — строка результата или подтверждения под записью («Заполнен логин…», «Не удалось: поле не найдено» + [Скопировать], «Код будет помечен использованным» + [Взять] [Отмена]), переживает `setItems`; `setState('auth' | 'error' | 'loading' | null, { text, action })` — состояние всей панели вместо списка («Войдите…» + [Войти], ошибка + [Повторить], скелет загрузки); `setItems(items, { emptyText, emptyExtra })` — свой пустой текст и доп. блок; у чипов `count` (приглушённое «· 2»), `hint` (видимый текст «· только что»), `dot: 'warning' | …` (точка новизны), всплывающая подсказка теперь `title`; `status: { text: '… через {n} с', countdown: 6 }` — число тикает внутри без перерисовки строки; `setRole(text)`, `setPortal(text)`.
+
 ## 0.122.0
 
 - **Окно браузерного расширения** `createExtPanel(host, { title, portal, role, items, status, onRefresh, links, onFill, onAction, onOpen, onCreate, search, width })` (`src/js/ext-panel.ts`, `.b24-ext`): компактная панель 340px на белом — заголовок «Пароли» с порталом и ролью, карточки найденных записей (аватар с инициалами, название → карточка, логин с иконкой копирования, синяя «Заполнить»), чипы действий `b24-btn--tinted` с иконкой и счётчиком («Код 2FA · Резервный · 2 · SMS»; `primary`, `disabled`, `hint`), строка статуса «Проверка SMS через 6 с» с «обновить», подвал со ссылками (первая слева, остальные справа), поиск при 4+ записях, пустое состояние «Для этого сайта записей нет» + «Создать». Handle: `setItems`, `setStatus`, `setAction(itemId, actionId, patch)`, `setBusy(itemId)`; события `b24:ext-fill { item }`, `b24:ext-action { action, item }`. В popup расширения: `<body class="b24-root">`, `.b24-ext { width: 100% }`. По макету владельца для расширения pizzairoll; демо — `passwords.html`, «Окно расширения».

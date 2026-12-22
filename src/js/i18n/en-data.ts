@@ -458,6 +458,8 @@ export const enData: Record<string, string> = {
   'Заполнить': 'Fill',
   'Для этого сайта записей нет': 'No records for this site',
   'Обновить': 'Refresh',
+  'Войдите в раздел, чтобы видеть пароли': 'Sign in to the section to see passwords',
+  'Не удалось загрузить записи': 'Could not load records',
   'Отменён': 'Revoked',
   'Одноразовые коды': 'One-time codes',
   'Осталось {n} из {m}': '{n} of {m} left',
