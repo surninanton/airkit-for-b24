@@ -297,7 +297,7 @@
   color: var(--b24-glass-text);
 }
 .b24-hero:has(.b24-hero__media) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
-@media (max-width: 960px) { .b24-hero:has(.b24-hero__media) { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1024px) { .b24-hero:has(.b24-hero__media) { grid-template-columns: minmax(0, 1fr); } }
 .b24-hero__content { max-width: 760px; }
 .b24-hero__eyebrow { margin: 0 0 12px; font-size: var(--b24-font-size-sm); font-weight: var(--b24-font-weight-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--b24-glass-text-secondary); }
 .b24-hero__title {
@@ -475,4 +475,4 @@ a.b24-linklist__item:hover .b24-linklist__title { color: var(--b24-color-link); 
 /* ── Разметка страницы сайта ─────────────────────────────── */
 .b24-site-layout { display: grid; grid-template-columns: minmax(0, 1fr) var(--b24-site-aside, 320px); gap: var(--b24-space-md); align-items: start; }
 .b24-site-layout > * { display: flex; flex-direction: column; gap: var(--b24-space-md); min-width: 0; }
-@media (max-width: 920px) { .b24-site-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1024px) { .b24-site-layout { grid-template-columns: minmax(0, 1fr); } }

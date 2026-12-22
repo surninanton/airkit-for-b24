@@ -91,7 +91,7 @@
 .b24-breakdown__remove:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 @media (hover: none) { .b24-breakdown { --b24-bd-slot: 32px; } .b24-breakdown__remove { opacity: 1; height: 32px; } }
 
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .b24-breakdown__head { padding: 14px 12px; }
   .b24-breakdown__total { font-size: 28px; }
   .b24-breakdown__section-head { padding-right: 12px; }

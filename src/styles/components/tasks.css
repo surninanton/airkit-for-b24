@@ -98,7 +98,7 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task__composer:empty { display: none; }
 .b24-task__history { flex: 1 1 auto; min-height: 0; padding: 16px 20px; overflow-y: auto; background: var(--b24-bg-page); }
 .b24-task__empty { padding: 16px; }
-@media (max-width: 860px) {
+@media (max-width: 768px) {
   /* одна колонка: шапка, карточки, обсуждение; кнопки прижаты к низу экрана */
   .b24-task-panel .b24-sidepanel__body { overflow-y: auto; }
   .b24-task { display: flex; flex-direction: column; height: auto; min-height: 100%; background: var(--b24-bg-page); }
@@ -313,5 +313,5 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-taskform__chatlist { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; color: var(--b24-text-secondary); font-size: var(--b24-font-size-sm); }
 .b24-taskform__chatlist > li { display: flex; align-items: center; gap: 10px; }
 .b24-taskform__chatlist svg { flex: 0 0 auto; color: var(--b24-color-primary); opacity: 0.7; }
-@media (max-width: 860px) { .b24-taskform__side { display: none; } .b24-taskform__info .b24-quicktask__row { grid-template-columns: 120px minmax(0, 1fr); } }
+@media (max-width: 768px) { .b24-taskform__side { display: none; } .b24-taskform__info .b24-quicktask__row { grid-template-columns: 120px minmax(0, 1fr); } }
 

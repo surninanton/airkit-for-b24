@@ -145,7 +145,7 @@ export function initTopnav(nav: HTMLElement): () => void {
  *     <div class="b24-site-header__actions">…кнопки…</div>
  *   </div>
  * </header>
- * Без JS группы раскрываются кликом (details), пункты переносятся. С JS: на ≤960px — бургер,
+ * Без JS группы раскрываются кликом (details), пункты переносятся. С JS: на ≤1024px — бургер,
  * открытая группа закрывает остальные, Esc и клик мимо закрывают, при прокрутке — плотный фон.
  */
 export function initSiteHeader(header: HTMLElement): () => void {
@@ -188,7 +188,7 @@ export function initSiteHeader(header: HTMLElement): () => void {
     if (a && header.contains(a) && (a.closest('.b24-megamenu') || header.classList.contains('is-menu-open'))) { closeGroups(); setMenu(false); }
   };
   const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 4);
-  const mq = window.matchMedia('(max-width: 960px)');
+  const mq = window.matchMedia('(max-width: 1024px)');
   const onMq = () => { if (!mq.matches) setMenu(false); };
 
   // повторный клик по пункту меню не должен начинать выделение текста

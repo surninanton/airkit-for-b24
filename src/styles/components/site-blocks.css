@@ -253,7 +253,7 @@
 
 /* ── Контакты: реквизиты, каналы, карта-заглушка ─────── */
 .b24-contacts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--b24-space-md); align-items: stretch; }
-@media (max-width: 860px) { .b24-contacts { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 768px) { .b24-contacts { grid-template-columns: minmax(0, 1fr); } }
 .b24-channels { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .b24-channel {
   display: flex; align-items: center; gap: 12px;

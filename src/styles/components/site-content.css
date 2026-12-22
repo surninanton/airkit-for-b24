@@ -302,7 +302,7 @@
 .b24-app-intro__icon { flex: 0 0 auto; width: 72px; height: 72px; object-fit: cover; border-radius: var(--b24-radius-3xl); box-shadow: var(--b24-shadow-sm); }
 .b24-app-intro__body { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .b24-app-intro__text { margin: 0; font-size: var(--b24-font-size-2xl); line-height: 1.4; color: var(--b24-text-primary); text-wrap: pretty; }
-@media (max-width: 520px) { .b24-app-intro { align-items: flex-start; } .b24-app-intro__text { font-size: var(--b24-font-size-xl); } }
+@media (max-width: 480px) { .b24-app-intro { align-items: flex-start; } .b24-app-intro__text { font-size: var(--b24-font-size-xl); } }
 
 /* свойства колонками (реквизиты, контакты) */
 .b24-props--columns { grid-template-columns: repeat(auto-fit, minmax(var(--b24-props-min, 260px), 1fr)); gap: var(--b24-space-md) var(--b24-space-xl); }

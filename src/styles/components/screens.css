@@ -85,7 +85,7 @@
 .b24-savebar[hidden] { display: none; }
 .b24-savebar__text { margin-right: auto; font-size: var(--b24-font-size-md); }
 
-@media (max-width: 860px) {
+@media (max-width: 768px) {
   .b24-settings { grid-template-columns: minmax(0, 1fr); }
   .b24-settings__nav {
     position: static; flex-direction: row; overflow-x: auto; scrollbar-width: none;

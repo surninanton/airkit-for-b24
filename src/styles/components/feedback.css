@@ -122,7 +122,7 @@
 .b24-stage-mini__label { max-width: 100%; font-size: var(--b24-font-size-2xs); color: var(--b24-text-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Узкий экран: стадии не обрезаются, а прокручиваются по горизонтали; --fold — текущая крупно, остальные «точками» */
-@media (max-width: 560px) {
+@media (max-width: 640px) {
   .b24-stages { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
   .b24-stages::-webkit-scrollbar { display: none; }
   .b24-stages__item { flex: 0 0 auto; min-width: 84px; scroll-snap-align: center; }

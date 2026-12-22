@@ -241,7 +241,7 @@
 .b24-megamenu__footer-links a:hover { text-decoration: underline; }
 
 /* мобильная шапка: с JS — бургер и панель; без JS — пункты переносятся */
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .b24-site-header.is-enhanced .b24-site-header__burger { display: inline-flex; }
   .b24-site-header.is-enhanced .b24-site-nav,
   .b24-site-header.is-enhanced .b24-site-header__actions { display: none; }

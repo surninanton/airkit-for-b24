@@ -103,7 +103,7 @@
 .b24-entity__stats > .b24-card { padding: 12px 14px; }
 .b24-entity__cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--b24-space-md); align-items: start; }
 .b24-entity__main, .b24-entity__side { display: flex; flex-direction: column; gap: var(--b24-space-md); min-width: 0; }
-@media (max-width: 860px) { .b24-entity__cols { grid-template-columns: minmax(0, 1fr); } .b24-entity__amount { margin-left: 0; } }
+@media (max-width: 768px) { .b24-entity__cols { grid-template-columns: minmax(0, 1fr); } .b24-entity__amount { margin-left: 0; } }
 /* В панели прокручивается один раз — сама панель (.b24-sidepanel__body): колонки данных и таймлайн едут вместе. */
 
 /* Свойства строками «название — значение» */
