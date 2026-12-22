@@ -53,7 +53,8 @@
 .b24-codes__value .b24-btn--plain { height: 26px; padding: 0 6px; color: var(--b24-text-subtle); }
 .b24-codes__value .b24-btn--icon { width: 26px; padding: 0; }
 .b24-codes__value .b24-btn--plain:hover { color: var(--b24-color-primary); background: var(--b24-bg-hover); }
-.b24-codes__take { color: var(--b24-color-link) !important; }
+.b24-codes__take, .b24-codes__mark { color: var(--b24-color-link) !important; }
+.b24-codes__mark:hover { color: var(--b24-color-success-active, var(--b24-color-success)) !important; }
 .b24-codes__code { font-family: var(--b24-font-family-mono); font-size: var(--b24-font-size-md); letter-spacing: 0.06em; color: var(--b24-text-primary); font-variant-numeric: tabular-nums; }
 .b24-codes__code.is-masked { color: var(--b24-text-secondary); user-select: none; }
 .b24-codes__code.is-error { font-family: inherit; font-size: var(--b24-font-size-xs); color: var(--b24-color-danger); letter-spacing: 0; }

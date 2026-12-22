@@ -88,7 +88,7 @@ test('секретное значение: показать, обратный о
   await expect(api.locator('.b24-secret-value__copy')).toHaveCount(0);
   await api.locator('.b24-secret-value__reveal').click();
   await expect(api).toHaveClass(/is-error/);
-  await expect(api.locator('.b24-secret-value__status')).toHaveText('Нет прав: ключ видит только владелец');
+  await expect(api.locator('.b24-secret-value__error')).toHaveText('Нет прав: ключ видит только владелец');
   await expect(api.locator('.b24-secret-value__text')).toHaveText('••••••••••');
   // многострочное без автоскрытия
   const note = page.locator('#sv-note .b24-secret-value');
@@ -192,7 +192,7 @@ test('0.119.1: раскладка папок не растягивается г�
   const api = page.locator('#sv-api .b24-secret-value');
   await api.locator('.b24-secret-value__reveal').click();
   await expect(api).toHaveClass(/is-error/);
-  const pos = await api.evaluate((el) => ({ btn: el.querySelector('.b24-secret-value__reveal')!.getBoundingClientRect(), st: el.querySelector('.b24-secret-value__status')!.getBoundingClientRect(), txt: el.querySelector('.b24-secret-value__text')!.getBoundingClientRect() }));
+  const pos = await api.evaluate((el) => ({ btn: el.querySelector('.b24-secret-value__reveal')!.getBoundingClientRect(), st: el.querySelector('.b24-secret-value__error')!.getBoundingClientRect(), txt: el.querySelector('.b24-secret-value__text')!.getBoundingClientRect() }));
   expect(pos.st.top).toBeGreaterThanOrEqual(pos.btn.bottom - 1);
   expect(Math.abs(pos.btn.top - pos.txt.top)).toBeLessThan(pos.txt.height + 8);
   // пусто: onReveal → null
@@ -218,5 +218,27 @@ test('0.119.1: раскладка папок не растягивается г�
     await page.keyboard.press('Escape');
     await expect(page.locator('.b24-context-menu')).toHaveCount(0);
   }
+  expect(errors()).toEqual([]);
+});
+
+test('b24-props--hover: подсветка строки при наведении до краёв карточки, иконки проявляются; при фокусе — тоже', async ({ page }) => {
+  const { errors } = await open(page, '/passwords.html');
+  if (isMobile(page)) { expect(errors()).toEqual([]); return; } // на тач-эмуляции hover нет
+  const row = page.locator('#sec-record .b24-props--hover .b24-prop').nth(1); // Логин
+  const before = await row.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, op: getComputedStyle(el.querySelector('.b24-copy-btn')!).opacity }));
+  expect(before.op).toBe('0.55');
+  await row.hover();
+  await expect.poll(() => row.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before.bg);
+  await expect.poll(() => row.evaluate((el) => getComputedStyle(el.querySelector('.b24-copy-btn')!).opacity)).toBe('1');
+  // строка шире текста: выходит до краёв тела карточки
+  const geo = await row.evaluate((el) => ({ row: el.getBoundingClientRect(), body: el.closest('.b24-card__body')!.getBoundingClientRect() }));
+  expect(Math.abs(geo.row.left - geo.body.left)).toBeLessThan(1);
+  expect(Math.abs(geo.row.right - geo.body.right)).toBeLessThan(1);
+  // фокус внутри строки — подсветка и иконки без наведения
+  await page.mouse.move(0, 0);
+  const pw = page.locator('#sec-record .b24-props--hover .b24-prop').nth(2);
+  await pw.locator('.b24-secret-value__reveal').focus();
+  await expect.poll(() => pw.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(before.bg);
+  await expect.poll(() => pw.evaluate((el) => getComputedStyle(el.querySelector('.b24-secret-value__copy')!).opacity)).toBe('1');
   expect(errors()).toEqual([]);
 });

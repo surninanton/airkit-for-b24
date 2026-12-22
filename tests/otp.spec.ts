@@ -5,7 +5,7 @@ import { open } from './helpers';
 
 test('таймер: кольцо и полоса, setLeft, pause/resume, onCycle на границе периода', async ({ page }) => {
   const { errors } = await open(page, '/passwords.html');
-  const ring = page.locator('#totp-ring .b24-countdown--ring');
+  const ring = page.locator('#totp-code .b24-secret-value__addon .b24-countdown--ring'); // кольцо — addon секрета
   await expect(ring).toHaveClass(/b24-countdown--sm/);
   await expect(ring.locator('.b24-countdown__label')).toHaveCount(0);
   await expect(page.locator('#totp-bar .b24-countdown--bar .b24-countdown__label')).toHaveText(/Коды сменятся через \d+ с/);
@@ -139,8 +139,8 @@ test('одноразовые коды: счётчик и предупрежде�
   await expect(used.first().locator('.b24-codes__meta')).toContainText('вход с телефона');
   await expect(list.locator('[data-id="c5"] .b24-codes__code')).toHaveText('4471 0928'); // masked: false
   await expect(list.locator('[data-id="c3"] .b24-codes__code')).toHaveClass(/is-masked/);
-  await list.locator('[data-id="c3"]').getByRole('button', { name: 'Показать' }).click();
-  await expect(list.locator('[data-id="c3"] .b24-codes__code')).toHaveText(/^\d{4} \d{4}$/);
+  await expect(list.locator('[data-id="c3"]').getByRole('button', { name: 'Показать' })).toHaveCount(0); // revealFree: false — свободные без code не показываются
+  await expect(list.locator('.b24-codes__mark').first()).toHaveText('Использован');
   await list.locator('[data-id="c4"]').getByRole('button', { name: 'Использован' }).click();
   await expect(list.locator('[data-id="c4"]')).toHaveClass(/is-used/);
   await expect(list.locator('[data-id="c4"] .b24-codes__meta')).toContainText('Вы');

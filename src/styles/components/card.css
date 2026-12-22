@@ -112,6 +112,23 @@
 .b24-props--rows .b24-prop__label { flex: 0 0 132px; }
 .b24-props--rows .b24-prop__value { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 480px) { .b24-props--rows .b24-prop { flex-direction: column; gap: 2px; } .b24-props--rows .b24-prop__label { flex-basis: auto; } }
+/* Подсветка строки при наведении: .b24-props--rows.b24-props--hover. Строка выходит за текст на --b24-props-bleed (по умолчанию —
+ * до краёв карточки, т.е. на горизонтальный отступ .b24-card__body), подложка --b24-bg-hover со скруглением; на тач-устройствах
+ * не «залипает» (@media hover). Иконки copy/eye в строке приглушены и проявляются при наведении на строку и при фокусе. */
+.b24-props--hover { --b24-props-bleed: var(--b24-space-lg); }
+.b24-props--hover.b24-props--rows { gap: 0; }
+.b24-props--hover .b24-prop {
+  margin: 0 calc(-1 * var(--b24-props-bleed)); padding: 5px var(--b24-props-bleed);
+  border-radius: var(--b24-radius-sm); transition: background-color var(--b24-duration-fast);
+}
+.b24-props--hover .b24-prop:focus-within { background: var(--b24-bg-hover); }
+@media (hover: hover) {
+  .b24-props--hover .b24-prop:hover { background: var(--b24-bg-hover); }
+  .b24-props--hover .b24-prop .b24-copy-btn, .b24-props--hover .b24-prop .b24-secret-value__actions > .b24-btn { opacity: 0.55; transition: opacity var(--b24-duration-fast), background-color var(--b24-duration-fast), color var(--b24-duration-fast); }
+  .b24-props--hover .b24-prop:hover .b24-copy-btn, .b24-props--hover .b24-prop:hover .b24-secret-value__actions > .b24-btn,
+  .b24-props--hover .b24-prop:focus-within .b24-copy-btn, .b24-props--hover .b24-prop:focus-within .b24-secret-value__actions > .b24-btn,
+  .b24-props--hover .b24-prop .b24-btn:focus-visible, .b24-props--hover .b24-prop .b24-btn.is-copied, .b24-props--hover .b24-prop .b24-btn[aria-pressed="true"] { opacity: 1; }
+}
 .b24-entity__stats .b24-stat__value { font-size: var(--b24-font-size-3xl); }
 
 /* Имя / номер, ведущие в другую карточку: [data-b24-entity-open] */

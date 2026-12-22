@@ -335,6 +335,8 @@ const folders = createFolderList(host, {
 folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
 ```
 
+Подсветка строк карточки: `.b24-props.b24-props--rows.b24-props--hover` — при наведении строка (название, значение, иконки) подсвечивается `--b24-bg-hover` до краёв карточки (`--b24-props-bleed`, по умолчанию отступ `.b24-card__body`), иконки копирования и «показать» приглушены и проявляются при наведении на строку и при фокусе; на тач-устройствах подсветки нет.
+
 Двухфакторная аутентификация (`src/js/otp.ts`):
 
 ```js
@@ -344,7 +346,7 @@ import { createCountdown, initQrInput, parseOtpAuth, createCodeList } from 'airk
 const ring = createCountdown(host, { period: 30, left: 12.4, size: 'sm', variant: 'ring', label: 'Коды сменятся через {n} с', onCycle: () => refreshCode() });
 ring.setLeft(serverLeft); ring.pause(); ring.resume();
 // код TOTP группами «123 456», скрывается в момент смены кода, а не через N с от показа
-const code = createSecretValue(cell, { onReveal: () => api.totp(id), group: 'digits', mask: 6, countdown: ring });   // граница — из таймера: на смене периода код прячется до onCycle кольца
+const code = createSecretValue(cell, { onReveal: () => api.totp(id), group: 'digits', mask: 6, countdown: ring, addon: ring.element });   // кольцо — в строке секрета, между статусом и иконками   // граница — из таймера: на смене периода код прячется до onCycle кольца
 // без таймера: expiresIn: serverLeft (по performance.now()) и code.setExpiresIn(30) на новый код
 
 // «Загрузить картинку с QR» + вставка скриншота (Ctrl/⌘+V) + ручной ввод; BarcodeDetector, иначе decoder (например, jsQR) или подсказка
@@ -355,7 +357,7 @@ parseOtpAuth('otpauth://totp/Example:user@example.com?secret=JBSW…&issuer=Exam
 const list = createCodeList(host, {
   items: [{ id: 'c1', label: '№1', state: 'used', usedBy: 'Анна Выдумкина', usedAt: new Date(), usedHow: 'вход с телефона' }, { id: 'c3', label: '№3', state: 'free' }],
   threshold: 2, onReveal: (id) => api.revealCode(id), onTake: (id) => api.takeCode(id), onMark: (id) => api.markCode(id),
-  revealUsed: true,          // «Показать» и у использованных (просмотр с журналом); свободные без onReveal — без кнопки
+  revealUsed: true, revealFree: false,   // «Показать» у использованных (просмотр с журналом); у свободных — только если у item есть code
   takeMode: 'next',          // одна кнопка «Взять код» в шапке: onTake(null, null) → приложение само reveal(id, code) + update(id, { state: 'used' })
   history: [{ id: 's1', label: 'Набор от 12.03.2026', revokedAt: '…', revokedBy: 'Иван Примеров', items: [...] }],
 });

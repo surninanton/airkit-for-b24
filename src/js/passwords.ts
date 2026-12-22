@@ -252,6 +252,8 @@ export interface SecretValueOptions {
   copy?: boolean;
   /** текстовые подписи у кнопок («Показать», «Копировать»); по умолчанию только иконки с title */
   labels?: boolean;
+  /** свой узел в строке между статусом и иконками (например, кольцо createCountdown size 'sm') */
+  addon?: HTMLElement | null;
   revealLabel?: string;
   hideLabel?: string;
   copyLabel?: string;
@@ -300,8 +302,11 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
   revealBtn.setAttribute('aria-pressed', 'false');
   const copyBtn = copy ? iconBtn('b24-secret-value__copy b24-copy-btn', 'copy', options.copyLabel ?? t('Копировать')) : null;
   const status = h('span', { class: 'b24-secret-value__status', role: 'status', 'aria-live': 'polite' });
+  const error = h('span', { class: 'b24-secret-value__error', role: 'alert' });
   actions.append(revealBtn, ...(copyBtn ? [copyBtn] : []));
-  root.append(text, status, actions); // статус между значением и иконками: иконки прижаты к правому краю, статус — перед ними
+  // справа одной группой: статус («скроется через N с», «Скопировано») · addon (кольцо) · иконки; ошибка — отдельной строкой под всем
+  const side = h('span', { class: 'b24-secret-value__side' }, status, ...(options.addon ? [h('span', { class: 'b24-secret-value__addon' }, options.addon)] : []), actions);
+  root.append(text, side, error);
   host.append(root);
 
   let value: string | null = null;
@@ -342,6 +347,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     value = null;
     revealed = false;
     root.classList.remove('is-error');
+    error.textContent = '';
     root.classList.add('is-empty');
     text.textContent = options.emptyText ?? t('Пусто');
     revealBtn.hidden = true;
@@ -356,6 +362,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     value = v;
     revealed = true;
     root.classList.remove('is-error');
+    error.textContent = '';
     paint();
     startTimer();
     options.onShow?.();
@@ -372,7 +379,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
   }
   const fail = (err: unknown) => {
     root.classList.add('is-error');
-    say(typeof err === 'string' ? err : (err as Error)?.message || t('Не удалось получить значение'));
+    error.textContent = typeof err === 'string' ? err : (err as Error)?.message || t('Не удалось получить значение');
     options.onError?.(err);
   };
   const reveal = async () => {
@@ -390,6 +397,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
       const ok = await copyText(v);
       if (!ok) throw new Error(t('Не удалось скопировать'));
       root.classList.remove('is-error');
+      error.textContent = '';
       if (copyBtn) {
         copyBtn.classList.add('is-copied');
         setBtn(copyBtn, 'check', t('Скопировано'));

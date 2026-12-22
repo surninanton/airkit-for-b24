@@ -314,6 +314,8 @@ export interface CodeListOptions {
   onReveal?: (id: string, item: OneTimeCode) => Promise<string> | string;
   /** «Показать» и у использованных кодов (onReveal получит item со state 'used') */
   revealUsed?: boolean;
+  /** «Показать» у свободных кодов через onReveal (true); false — у свободных только если у item есть code (значения свободных в браузер не отдаются) */
+  revealFree?: boolean;
   /** «Взять»: приложение показывает код и помечает использованным само (reveal/update); в режиме takeMode 'next' — id null */
   onTake?: (id: string | null, item: OneTimeCode | null) => void | Promise<void>;
   /** 'row' — «Взять» у каждого свободного кода (по умолчанию); 'next' — одна кнопка «Взять код» в шапке */
@@ -371,7 +373,8 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
     const usedReveal = it.state === 'used' && !!options.revealUsed && !!(it.code || options.onReveal);
     if (!interactive || (it.state !== 'free' && !usedReveal)) return text;
     const wrap = h('span', { class: 'b24-codes__value' }, text);
-    if (!known && (it.code || options.onReveal)) {
+    const canReveal = it.code || (options.onReveal && (it.state !== 'free' || options.revealFree !== false));
+    if (!known && canReveal) {
       const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-btn--icon', 'aria-label': t('Показать'), title: t('Показать') }, html(icon('eye', { size: 16 })));
       b.addEventListener('click', async () => {
         b.disabled = true;
@@ -386,7 +389,8 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
       wrap.append(b);
     }
     if (options.onMark) {
-      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-btn--icon', 'aria-label': t('Использован'), title: t('Отметить использованным') }, html(icon('check', { size: 16 })));
+      // не иконкой: рядом с «глазом» одинаковые иконки путали; текстовая, как «Взять»
+      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-codes__mark', title: t('Отметить использованным') }, t('Использован'));
       b.addEventListener('click', async () => { b.disabled = true; try { await options.onMark!(it.id, it); } finally { b.disabled = false; } });
       wrap.append(b);
     }
