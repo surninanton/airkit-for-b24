@@ -33,8 +33,10 @@
 }
 .b24-chat__head-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .b24-chat__head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--b24-font-weight-medium); }
-.b24-chat__head-meta { display: flex; align-items: center; gap: 6px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-chat__head-meta { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-width: 0; overflow: hidden; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); }
+.b24-chat__head-meta > * { white-space: nowrap; }
 .b24-chat__head [data-b24-chat-back] { display: none; }
+.b24-chat__head > [data-b24-collapsed="1"] { display: none !important; } /* кнопка ушла в меню «⋯» (initChatLayout) */
 /* лента и поле можно создать в своих обёртках внутри __main: обёртка ленты растягивается, как сама лента */
 .b24-chat__main > :not(.b24-chat__head):has(> .b24-chat-feed) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .b24-chat__main > :not(.b24-chat__head):has(> .b24-chat-composer) { flex: 0 0 auto; display: flex; flex-direction: column; }

@@ -358,7 +358,8 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
   el.querySelectorAll<HTMLElement>('.b24-chat__head').forEach((head) => {
     const TITLE_MIN = 140;
     const more = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat__head-more', 'aria-haspopup': 'menu', 'aria-label': t('Ещё'), title: t('Ещё'), hidden: '' }, html(icon('more', { size: 20 }))) as HTMLButtonElement;
-    const actionsOf = () => Array.from(head.children).filter((c): c is HTMLButtonElement => c instanceof HTMLButtonElement && c !== more && !c.matches('[data-b24-chat-back], [data-b24-chat-aside]') && (!c.hidden || c.dataset.b24Collapsed === '1'));
+    // свёрнутые кнопки помечаются data-b24-collapsed (прячет CSS), атрибут hidden остаётся приложению: его «скрыто» кит не трогает
+    const actionsOf = () => Array.from(head.children).filter((c): c is HTMLButtonElement => c instanceof HTMLButtonElement && c !== more && !c.matches('[data-b24-chat-back], [data-b24-chat-aside]') && !c.hidden);
     const labelOf = (b: HTMLElement) => (b.textContent ?? '').trim() || b.getAttribute('aria-label') || b.title || '';
     let busy = false;
     const fitHead = () => {
@@ -366,7 +367,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
       busy = true;
       mo.disconnect();
       const acts = actionsOf();
-      acts.forEach((b) => { b.hidden = false; delete b.dataset.b24Collapsed; });
+      acts.forEach((b) => { delete b.dataset.b24Collapsed; });
       more.hidden = true;
       const title = head.querySelector<HTMLElement>('.b24-chat__head-title');
       if (title && head.clientWidth) {
@@ -374,7 +375,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
         if (squeezed()) {
           if (!more.parentElement) head.insertBefore(more, head.querySelector('[data-b24-chat-aside]'));
           more.hidden = false;
-          for (let i = acts.length - 1; i >= 0 && squeezed(); i--) { acts[i].hidden = true; acts[i].dataset.b24Collapsed = '1'; }
+          for (let i = acts.length - 1; i >= 0 && squeezed(); i--) acts[i].dataset.b24Collapsed = '1';
           if (!acts.some((b) => b.dataset.b24Collapsed === '1')) more.hidden = true;
         }
       }
@@ -391,7 +392,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
     ro?.observe(head);
     mo.observe(head, { childList: true });
     fitHead();
-    headCleanups.push(() => { cancelAnimationFrame(raf); ro?.disconnect(); mo.disconnect(); more.remove(); actionsOf().forEach((b) => { b.hidden = false; delete b.dataset.b24Collapsed; }); });
+    headCleanups.push(() => { cancelAnimationFrame(raf); ro?.disconnect(); mo.disconnect(); more.remove(); head.querySelectorAll<HTMLElement>('[data-b24-collapsed]').forEach((b) => { delete b.dataset.b24Collapsed; }); });
   });
   /* границы колонок: тянуть мышью или пальцем, ←/→ с клавиатуры, двойной клик — вернуть по умолчанию */
   const resizeCleanups: Array<() => void> = [];

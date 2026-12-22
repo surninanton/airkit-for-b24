@@ -423,7 +423,7 @@
     const overdue = B24UI.taskOverdue(tk);
     document.getElementById('chat-avatar').innerHTML = `<span class="b24-task-details__mark${overdue ? ' is-overdue' : ''}${B24UI.taskClosed(tk) ? ' is-closed' : ''}" style="width:36px;height:36px" aria-hidden="true">${B24UI.icon(overdue ? 'warning' : B24UI.taskClosed(tk) ? 'checkCircle' : 'tasks', { size: 18 })}</span>`;
     document.getElementById('chat-name').textContent = tk.title;
-    headMeta.replaceChildren(document.createTextNode('3 участника · '));
+    headMeta.replaceChildren(Object.assign(document.createElement('span'), { textContent: '3 участника ·' }));
     const link = document.createElement('button');
     link.type = 'button'; link.className = 'b24-btn b24-btn--link b24-btn--xs'; link.id = 'task-open'; link.style.cssText = 'padding:0;height:auto';
     link.innerHTML = `Открыть задачу ${B24UI.icon('chevronRight', { size: 14 })}`;
