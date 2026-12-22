@@ -188,10 +188,12 @@ export function initPasswordField(input: HTMLInputElement, options: PasswordFiel
 /* ── Секретное значение в карточке ────────────────────────── */
 
 export interface SecretValueOptions {
-  /** получить значение (приложение само ходит на сервер и пишет журнал) */
-  onReveal: () => Promise<string> | string;
+  /** получить значение (приложение само ходит на сервер и пишет журнал); null или '' — значения нет: показывается emptyText, «Копировать» прячется */
+  onReveal: () => Promise<string | null> | string | null;
+  /** подпись, когда значения нет («Пусто») */
+  emptyText?: string;
   /** получить значение для копирования; без него — onReveal */
-  onCopy?: () => Promise<string> | string;
+  onCopy?: () => Promise<string | null> | string | null;
   /** автоскрытие через N секунд после показа (30); 0 — не скрывать */
   autoHide?: number;
   /** очистить буфер обмена через N секунд после копирования, если в нём всё ещё наше значение (0 — нет) */
@@ -236,8 +238,8 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
   const revealBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-secret-value__reveal', 'aria-pressed': 'false' }, html(icon('eye', { size: 16 })), h('span', {}, options.revealLabel ?? t('Показать'))) as HTMLButtonElement;
   const copyBtn = copy ? h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-secret-value__copy' }, html(icon('copy', { size: 16 })), h('span', {}, options.copyLabel ?? t('Копировать'))) as HTMLButtonElement : null;
   const status = h('span', { class: 'b24-secret-value__status', role: 'status', 'aria-live': 'polite' });
-  actions.append(revealBtn, ...(copyBtn ? [copyBtn] : []), status);
-  root.append(text, actions);
+  actions.append(revealBtn, ...(copyBtn ? [copyBtn] : []));
+  root.append(text, actions, status);
   host.append(root);
 
   let value: string | null = null;
@@ -263,7 +265,22 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     revealBtn.setAttribute('aria-pressed', String(revealed));
     revealBtn.replaceChildren(html(icon(revealed ? 'eyeOff' : 'eye', { size: 16 })), h('span', {}, revealed ? options.hideLabel ?? t('Скрыть') : options.revealLabel ?? t('Показать')));
   };
-  const show = (v: string) => {
+  const setEmptyState = () => {
+    stopTimer();
+    value = null;
+    revealed = false;
+    root.classList.remove('is-error');
+    root.classList.add('is-empty');
+    text.textContent = options.emptyText ?? t('Пусто');
+    revealBtn.hidden = true;
+    if (copyBtn) copyBtn.hidden = true;
+    say('');
+  };
+  const show = (v: string | null) => {
+    if (v == null || v === '') { setEmptyState(); return; }
+    root.classList.remove('is-empty');
+    revealBtn.hidden = false;
+    if (copyBtn) copyBtn.hidden = false;
     value = v;
     revealed = true;
     root.classList.remove('is-error');
@@ -298,6 +315,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     if (copyBtn) copyBtn.disabled = true;
     try {
       const v = revealed && value != null && !options.onCopy ? value : await (options.onCopy ?? options.onReveal)();
+      if (v == null || v === '') { setEmptyState(); return false; }
       const ok = await copyText(v);
       if (!ok) throw new Error(t('Не удалось скопировать'));
       root.classList.remove('is-error');
@@ -547,7 +565,7 @@ export function createFolderList(host: HTMLElement, options: FolderListOptions):
       });
       const row = h('div', { class: 'b24-folders__row' }, el);
       if (options.actions && !it.locked) {
-        const menuBtn = h('button', { type: 'button', class: 'b24-folders__menu', 'aria-label': t('Действия с папкой «{name}»', { name: it.label }), 'aria-haspopup': 'menu' }, html(icon('moreVertical', { size: 16 })));
+        const menuBtn = h('button', { type: 'button', class: 'b24-folders__menu', 'aria-label': t('Действия с папкой {name}', { name: it.label }), 'aria-haspopup': 'menu' }, html(icon('moreVertical', { size: 16 })));
         menuBtn.addEventListener('click', (e) => {
           e.stopPropagation();
           const its = typeof options.actions === 'function' ? options.actions(it) : options.actions!;
@@ -569,6 +587,16 @@ export function createFolderList(host: HTMLElement, options: FolderListOptions):
     });
     if (select.value !== (active ?? '')) select.value = active ?? '';
   };
+  // клавиатура: ↑/↓ по пунктам, Home/End — первый/последний; Enter/пробел — выбрать (кнопка), Esc в ☰ закрывает меню
+  list.addEventListener('keydown', (e) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const els = Array.from(list.querySelectorAll<HTMLElement>('.b24-folders__item'));
+    const cur = els.indexOf((e.target as HTMLElement).closest<HTMLElement>('.b24-folders__item')!);
+    if (cur < 0) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? els.length - 1 : (cur + (e.key === 'ArrowDown' ? 1 : -1) + els.length) % els.length;
+    els[next]?.focus();
+  });
   select.addEventListener('change', () => {
     const it = items.find((i) => i.id === select.value);
     if (it?.href && !options.onSelect) { location.href = it.href; return; }

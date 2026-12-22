@@ -154,6 +154,8 @@ export interface GridHandle {
   clearSelection(): void;
   /** раскрыть / свернуть строку с дочерними tr[data-parent] (без второго аргумента — переключить) */
   toggleRow(id: string, expanded?: boolean): void;
+  /** сменить пустое состояние (например, «Ничего не найдено» по фильтру); null — не показывать */
+  setEmpty(empty: GridOptions['empty'] | null): void;
   setTotal(total: number | null): void;
   setPagination(next: Partial<GridPagination>): void;
   getPagination(): GridPagination | null;
@@ -576,14 +578,15 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   let updatePanel = () => {};
   /* ── Пустое состояние ── */
   let emptyRow: HTMLTableRowElement | null = null;
+  let emptyOpt: GridOptions['empty'] | null = options.empty ?? null;
   const syncEmpty = () => {
-    if (!options.empty) return;
     const body = table.tBodies[0];
     if (!body) return;
+    if (!emptyOpt) { emptyRow?.remove(); emptyRow = null; return; }
     const hasRows = Array.from(body.rows).some((r) => r !== emptyRow);
     if (hasRows) { emptyRow?.remove(); emptyRow = null; return; }
     if (emptyRow?.isConnected) { emptyRow.cells[0].colSpan = headRow.cells.length; return; }
-    const e = options.empty;
+    const e = emptyOpt;
     const box = h('div', { class: 'b24-empty b24-datagrid__empty-box' },
       ...(e.icon ? [h('div', { class: 'b24-empty__icon' }, html(icon(e.icon)))] : []),
       ...(e.title ? [h('p', { class: 'b24-empty__title' }, e.title)] : []),
@@ -1017,6 +1020,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     getSelectedIds: selectedIds,
     clearSelection,
     toggleRow(id, expanded) { const row = rowById(id); if (row) setExpanded(row, expanded ?? !isOpen(row)); },
+    setEmpty(empty) { emptyOpt = empty ?? null; emptyRow?.remove(); emptyRow = null; syncEmpty(); },
     setTotal(next) { total = next; updatePanel(); },
     setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; updatePanel(); },
     getPagination: () => (pagination ? { ...pagination } : null),

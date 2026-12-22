@@ -290,7 +290,7 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, slots, onCh
 </div>
 ```
 
-Пустое состояние: `initGrid({ empty: { text, title?, icon?, action?: { label, onClick? } } })` (в JSON-конфиге `data-b24-grid` — то же без `onClick`): когда в `tbody` нет строк, в том числе после `replaceRows([])`, грид рисует `.b24-empty` на всю ширину; кнопка вызывает `onClick` или событие `b24:empty-action`.
+Пустое состояние: `initGrid({ empty: { text, title?, icon?, action?: { label, onClick? } } })` (в JSON-конфиге `data-b24-grid` — то же без `onClick`): когда в `tbody` нет строк, в том числе после `replaceRows([])`, грид рисует `.b24-empty` на всю ширину; кнопка вызывает `onClick` или событие `b24:empty-action`. `grid.setEmpty({ … } | null)` — сменить текст по ситуации («Ничего не найдено» по фильтру, «Записей ещё нет» в новой папке).
 
 ### Менеджер паролей: поле пароля, секрет в карточке, доступ, папки
 
@@ -310,7 +310,9 @@ const secret = createSecretValue(cell, {
   autoHide: 30,            // «скроется через N с»; 0 — не скрывать само
   clearClipboard: 60,      // очистить буфер через 60 с, если в нём всё ещё наше значение (когда браузер даёт прочитать буфер)
   multiline: false, mask: 10, label: 'Пароль',
+  emptyText: 'SMS за 15 мин не было',   // onReveal вернул null или '' — подпись вместо маски, без «Копировать»
 });
+// ошибка (reject) — отдельной строкой под значением, кнопки остаются на месте
 panel.onClose = () => secret.hide();   // при уходе со страницы прячется сам
 
 const access = createAccessEditor(host, {
@@ -331,7 +333,7 @@ const folders = createFolderList(host, {
 folders.setCount('buh', 4); folders.setActive('buh', { emit: true });
 ```
 
-Раскладка «папки слева от грида»: `<section class="b24-folders-layout"><div id="folders"></div><div class="b24-table-wrap">…</div></section>` — на ≤768px одна колонка, список папок сворачивается в `<select>`. React: `<PasswordInput generate strength value onChange>`, `<SecretValue onReveal onCopy autoHide>`, `<AccessEditor subjects levels value onChange inherited>`, `<FolderList items active onSelect actions onAdd>`. События: `b24:password-generate { value }`, `b24:access-change { value }`, `b24:folder-select { id, item }`.
+Раскладка «папки слева от грида»: `<section class="b24-folders-layout"><div id="folders"></div><div class="b24-table-wrap">…</div></section>` — колонки не растягиваются содержимым (грид прокручивается внутри своего `.b24-table-wrap`), на ≤768px одна колонка, список папок сворачивается в `<select>`. Клавиатура: Tab — по пунктам и их ☰, ↑/↓ и Home/End — между пунктами, Enter/пробел — выбрать, ☰ открывает меню (↑/↓ по пунктам меню, Esc закрывает). У ☰ `aria-label` «Действия с папкой {label}», у активного пункта `aria-current="true"`. React: `<PasswordInput generate strength value onChange>`, `<SecretValue onReveal onCopy autoHide>`, `<AccessEditor subjects levels value onChange inherited>`, `<FolderList items active onSelect actions onAdd>`. События: `b24:password-generate { value }`, `b24:access-change { value }`, `b24:folder-select { id, item }`.
 
 Хранилище состояния. Грид (`b24-grid:<id>`, размер страницы `b24-grid:<id>:pageSize`), «частые» эмодзи (`b24-emoji-recent`), тема (`b24-theme`) и принятое уведомление о cookie пишут через общее хранилище; по умолчанию это localStorage. `B24UI.setStorage({ get(key): string | null, set(key, value: string | null) })` подменяет его, например серверным по пользователю: `get` синхронный (данные отдайте в страницу заранее), `set(key, null)` — удалить ключ, запись может быть fire-and-forget; вызывайте до `init()` / `initGrid`. `setStorage(null)` возвращает localStorage, `getStorage()` — текущее. Порядок запуска: автоинициализация при классическом `<script defer>` ждёт `DOMContentLoaded`, а модуль (`type=module`) инициализирует сразу, поэтому `setStorage` из следующего defer-скрипта успевает; надёжнее задать хранилище до кита — `window.B24UI_CONFIG = { storage: { get, set } }` отдельным скриптом перед китом или `<script src="b24ui.js" data-b24-storage="PirPrefs.storage">` (путь к объекту в `window`). Ошибки `set` в консоль, компонент не падает. Состояние грида — JSON `{ order: string[], widths: Record<string, number> (px), hidden: string[], pinned: string[] }` (ключи — `data-key` столбцов; неизвестные ключи отбрасываются, новые столбцы встают в конец). Что изменилось — `onChange(state)` в `initGrid` (в React — `onGridStateChange`) и событие `b24:grid-change { state }` на таблице. Начальное состояние, главнее хранилища: `initGrid(table, { id, state })`, в React `<Table initialGridState>`.
 

@@ -18,11 +18,9 @@ test('passwords.html: без ошибок и горизонтальной про
     await page.locator('.b24-folders__item', { hasText: 'Архив' }).click();
   }
   await expect(grid.locator('tbody tr[data-id]')).toHaveCount(0);
-  await expect(grid.locator('.b24-datagrid__empty .b24-empty__title')).toHaveText('В этой папке пусто');
+  await expect(grid.locator('.b24-datagrid__empty .b24-empty__title')).toHaveText('Архив пуст');
   await expect(grid.locator('.b24-datagrid__empty td')).toHaveAttribute('colspan', '7');
   await expect(page.locator('#vault-grid ~ .b24-grid-more + .b24-grid-panel .b24-grid-panel__selected, .b24-grid-panel__selected').first()).toHaveText('Отмечено: 0 / 0');
-  await grid.locator('.b24-datagrid__empty button').click();
-  await expect(page.locator('.b24-toast').last()).toContainText('Создать запись');
   if (!isMobile(page)) {
     await page.locator('.b24-folders__item', { hasText: 'Бухгалтерия' }).click();
     await expect(grid.locator('tbody tr[data-id]')).toHaveCount(2);
@@ -160,5 +158,62 @@ test('папки: setActive/setCount, событие b24:folder-select, select �
   expect(r.active).toContain('А');
   expect(r.items).toBe(2);
   expect(r.isLink).toBe('A');
+  expect(errors()).toEqual([]);
+});
+
+test('0.119.1: раскладка папок не растягивается гридом; setEmpty; ошибка секрета отдельной строкой; «пусто»; клавиатура и aria-label у папок', async ({ page }) => {
+  const { errors } = await open(page, '/passwords.html');
+  // правая колонка не шире своей дорожки, грид прокручивается внутри обёртки
+  const lay = await page.evaluate(() => {
+    const layout = document.querySelector('.b24-folders-layout')!;
+    const right = layout.children[1] as HTMLElement;
+    const wrap = right.querySelector('.b24-table-wrap')!;
+    return { layoutRight: layout.getBoundingClientRect().right, rightRight: right.getBoundingClientRect().right, wrapScroll: wrap.scrollWidth, wrapClient: wrap.clientWidth, pageOver: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  });
+  expect(lay.rightRight).toBeLessThanOrEqual(lay.layoutRight + 1);
+  expect(lay.pageOver).toBeLessThanOrEqual(0);
+  // setEmpty: у архива свой текст без кнопки
+  if (isMobile(page)) await page.locator('.b24-folders__select').selectOption('archive');
+  else await page.locator('.b24-folders__item', { hasText: 'Архив' }).click();
+  const grid = page.locator('#vault-grid');
+  await expect(grid.locator('.b24-datagrid__empty .b24-empty__title')).toHaveText('Архив пуст');
+  await expect(grid.locator('.b24-datagrid__empty button')).toHaveCount(0);
+  await page.evaluate(() => (window as any).B24UI.getGrid('#vault-grid').setEmpty({ text: 'Ничего не найдено', action: { label: 'Сбросить фильтр' } }));
+  await expect(grid.locator('.b24-datagrid__empty .b24-empty__text')).toHaveText('Ничего не найдено');
+  await expect(grid.locator('.b24-datagrid__empty button')).toHaveText('Сбросить фильтр');
+  await grid.locator('.b24-datagrid__empty button').click(); // кнопка без onClick — событие b24:empty-action
+  await expect(page.locator('.b24-toast').last()).toContainText('Создать запись');
+  await page.evaluate(() => (window as any).B24UI.getGrid('#vault-grid').setEmpty(null));
+  await expect(grid.locator('.b24-datagrid__empty')).toHaveCount(0);
+  // ошибка — под значением, кнопки на месте
+  const api = page.locator('#sv-api .b24-secret-value');
+  await api.locator('.b24-secret-value__reveal').click();
+  await expect(api).toHaveClass(/is-error/);
+  const pos = await api.evaluate((el) => ({ btn: el.querySelector('.b24-secret-value__reveal')!.getBoundingClientRect(), st: el.querySelector('.b24-secret-value__status')!.getBoundingClientRect(), txt: el.querySelector('.b24-secret-value__text')!.getBoundingClientRect() }));
+  expect(pos.st.top).toBeGreaterThanOrEqual(pos.btn.bottom - 1);
+  expect(Math.abs(pos.btn.top - pos.txt.top)).toBeLessThan(pos.txt.height + 8);
+  // пусто: onReveal → null
+  const sms = page.locator('#sv-sms .b24-secret-value');
+  await sms.locator('.b24-secret-value__reveal').click();
+  await expect(sms).toHaveClass(/is-empty/);
+  await expect(sms.locator('.b24-secret-value__text')).toHaveText('SMS за 15 мин не было');
+  await expect(sms.locator('.b24-secret-value__copy')).toBeHidden();
+  await expect(sms.locator('.b24-secret-value__reveal')).toBeHidden();
+  if (!isMobile(page)) {
+    // ☰ находится по роли; стрелки ходят по пунктам; Esc закрывает меню
+    const menuBtn = page.getByRole('button', { name: 'Действия с папкой Бухгалтерия' });
+    await expect(menuBtn).toHaveCount(1);
+    await page.locator('.b24-folders__item', { hasText: 'Все пароли' }).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.b24-folders__item', { hasText: 'Мои' })).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(page.locator('.b24-folders__item', { hasText: 'Архив' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('.b24-folders__item', { hasText: 'Все пароли' })).toBeFocused();
+    await menuBtn.click();
+    await expect(page.locator('.b24-context-menu')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.b24-context-menu')).toHaveCount(0);
+  }
   expect(errors()).toEqual([]);
 });
