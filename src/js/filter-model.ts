@@ -52,7 +52,7 @@ export interface FilterState {
 }
 
 export function isEmptyValue(field: FilterField, value: FilterValue): boolean {
-  if (value == null || value === '') return true;
+  if (value == null || value === '' || (typeof value === 'string' && !value.trim())) return true; // только пробелы — не фильтр
   switch (field.type) {
     case 'multiselect': return !(value as string[]).length;
     case 'number': { const v = value as NumberRange; return !v.from && !v.to; }
