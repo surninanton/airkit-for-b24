@@ -311,18 +311,30 @@ export interface ChatDockProps {
   onClose?: () => void;
   /** собеседник печатает: «печатает…» в шапке окна и строка в ленте; строка — свой текст («Анна печатает…») */
   typing?: boolean | string;
+  /** растягивать за край (не меньше размера по умолчанию); по умолчанию да */
+  resizable?: boolean;
+  /** кнопка «Открепить»: окно перемещается за шапку поверх всего; по умолчанию да */
+  detachable?: boolean;
+  /** откреплено (управляемо); без него — как запомнено */
+  detached?: boolean;
+  onDetach?: (detached: boolean) => void;
+  /** свой размер: применяется и при смене */
+  size?: { width: number; height: number };
+  /** запоминать размер и откреплённость в localStorage; по умолчанию да */
+  remember?: boolean;
 }
 /** Плавающее окно чата у правого края; несколько <ChatDock> — окна в ряд. Сам ничего не рендерит на месте */
-export function ChatDock({ id, name, avatar, status, meta, messages, hasMore, onLoadMore, onRetry, onSend, quickReplies, minimized, onMinimize, counter, onExpand, onClose, typing }: ChatDockProps) {
+export function ChatDock({ id, name, avatar, status, meta, messages, hasMore, onLoadMore, onRetry, onSend, quickReplies, minimized, onMinimize, counter, onExpand, onClose, typing, resizable, detachable, detached, onDetach, size, remember }: ChatDockProps) {
   const h = useRef<ChatDockHandle | null>(null);
-  const cbs = useRef({ onLoadMore, onRetry, onSend, onMinimize, onExpand, onClose });
-  cbs.current = { onLoadMore, onRetry, onSend, onMinimize, onExpand, onClose };
+  const cbs = useRef({ onLoadMore, onRetry, onSend, onMinimize, onExpand, onClose, onDetach });
+  cbs.current = { onLoadMore, onRetry, onSend, onMinimize, onExpand, onClose, onDetach };
   const closing = useRef(false);
   useEffect(() => {
     closing.current = false;
     h.current = openChatDock({
-      id, name, avatar, status, meta, minimized,
+      id, name, avatar, status, meta, minimized, resizable, detachable, detached, size, remember,
       onMinimize: (m) => cbs.current.onMinimize?.(m),
+      onDetach: (d) => cbs.current.onDetach?.(d),
       onExpand: onExpand ? () => cbs.current.onExpand?.() : undefined,
       onClose: () => { if (!closing.current) cbs.current.onClose?.(); },
       feed: { messages, hasMore, onLoadMore: onLoadMore ? () => cbs.current.onLoadMore?.() : undefined, onRetry: onRetry ? (m) => cbs.current.onRetry?.(m) : undefined },
@@ -338,6 +350,8 @@ export function ChatDock({ id, name, avatar, status, meta, messages, hasMore, on
   useEffect(() => { if (minimized == null || !h.current) return; if (minimized) h.current.minimize(); else h.current.restore(); }, [minimized]);
   useEffect(() => { h.current?.setCounter(counter ?? 0); }, [counter]);
   useEffect(() => { h.current?.setTyping(typing ? (typeof typing === 'string' ? typing : t('печатает…')) : null); }, [typing]);
+  useEffect(() => { if (detached == null || !h.current) return; if (detached) h.current.detach(); else h.current.attach(); }, [detached]);
+  useEffect(() => { if (size && h.current) h.current.setSize(size); }, [size?.width, size?.height]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 

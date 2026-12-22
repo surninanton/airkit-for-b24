@@ -8,7 +8,7 @@
 import { icon, type IconName } from '../icons';
 import { avatarHtml } from './avatar';
 import { openMenuUnder } from './context-menu';
-import { h, html } from './dom';
+import { h, html, bringToFront } from './dom';
 import { t } from './i18n';
 import { trackToastAvoid } from './toast';
 import { formatCount99 } from './format';
@@ -256,6 +256,17 @@ export interface ChatDockOptions {
   feed?: ChatFeedOptions;
   /** поле ответа: onSend обязателен, чтобы можно было ответить; без него — только чтение */
   composer?: Partial<ChatComposerOptions> & { onSend?: ChatComposerOptions['onSend'] };
+  /** растягивать окно за верх, левый край и угол (откреплённое — за любой край); меньше размера по умолчанию не станет. На телефоне нет */
+  resizable?: boolean;
+  /** кнопка «Открепить»: окно свободно перемещается за шапку и стоит поверх панелей и окон; на телефоне нет */
+  detachable?: boolean;
+  /** открыть сразу откреплённым (по умолчанию — как запомнено: remember) */
+  detached?: boolean;
+  onDetach?: (detached: boolean) => void;
+  /** свой начальный размер (не меньше размера по умолчанию) */
+  size?: { width: number; height: number };
+  /** запоминать размер, откреплённость и положение в localStorage (ключ b24-chat-dock) и применять ко всем окнам; false — не запоминать */
+  remember?: boolean;
 }
 export interface ChatDockHandle {
   id: string;
@@ -275,9 +286,38 @@ export interface ChatDockHandle {
   setTyping(text: string | null): void;
   focus(): void;
   close(): void;
+  /** открепить: окно само по себе, поверх панелей и других окон, перемещается за шапку; attach — обратно в ряд у правого края */
+  detach(): void;
+  attach(): void;
+  isDetached(): boolean;
+  /** размер окна; меньше размера по умолчанию не станет, больше экрана — тоже */
+  setSize(size: { width: number; height: number }): void;
+  getSize(): { width: number; height: number };
 }
 
 let dockHost: HTMLElement | null = null;
+/** слой откреплённых окон: без своего z-index, чтобы окна (bringToFront) вставали выше панелей и меню */
+let freeHost: HTMLElement | null = null;
+/** подгон откреплённых окон под экран при resize (и возврат в ряд на телефоне) */
+const freeClamps = new Map<string, () => void>();
+const isPhone = () => window.matchMedia('(max-width: 768px)').matches;
+const DOCK_STORE = 'b24-chat-dock';
+interface DockMemory { w?: number; h?: number; x?: number; y?: number; detached?: boolean }
+const readMemory = (): DockMemory => { try { return (JSON.parse(localStorage.getItem(DOCK_STORE) ?? 'null') as DockMemory | null) ?? {}; } catch { return {}; } };
+const writeMemory = (patch: DockMemory) => { try { localStorage.setItem(DOCK_STORE, JSON.stringify({ ...readMemory(), ...patch })); } catch { /* приватный режим */ } };
+const ensureDockHost = () => {
+  if (!dockHost) {
+    dockHost = h('div', { class: 'b24-chat-docks b24-root' });
+    document.body.append(dockHost);
+    window.addEventListener('resize', fitDocks);
+  }
+  return dockHost;
+};
+const dropHosts = () => {
+  dockHost?.remove(); dockHost = null; moreBtn = null;
+  freeHost?.remove(); freeHost = null;
+  window.removeEventListener('resize', fitDocks);
+};
 const docks = new Map<string, ChatDockHandle>();
 /** порядок «свежести»: последний — самый новый (открыт или развёрнут последним) */
 const dockOrder: string[] = [];
@@ -292,7 +332,9 @@ const fitDocks = () => {
   if (!dockHost || fitting) return;
   fitting = true;
   try {
-    const list = dockOrder.map((id) => docks.get(id)).filter((d): d is ChatDockHandle => !!d);
+    freeClamps.forEach((fn) => fn());
+    // откреплённые окна в ряду не стоят
+    const list = dockOrder.map((id) => docks.get(id)).filter((d): d is ChatDockHandle => !!d && !d.isDetached());
     list.forEach((d) => d.element.classList.remove('is-overflow'));
     if (window.matchMedia('(max-width: 768px)').matches) { moreBtn?.remove(); moreBtn = null; return; }
     const cs = getComputedStyle(dockHost);
@@ -300,9 +342,11 @@ const fitDocks = () => {
     const openW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--b24-chat-dock-width')) || 360;
     const MIN_W = 240, MORE_W = 56;
     const avail = window.innerWidth - (parseFloat(cs.right) || 12) - 12;
+    // развёрнутое окно могло быть растянуто (inline width)
+    const widthOf = (d: ChatDockHandle) => parseFloat(d.element.style.width) || openW;
     const width = (hidden: number) => {
       let sum = 0, n = 0;
-      list.forEach((d) => { if (d.element.classList.contains('is-overflow')) return; sum += (d.isMinimized() ? MIN_W : openW) + gap; n++; });
+      list.forEach((d) => { if (d.element.classList.contains('is-overflow')) return; sum += (d.isMinimized() ? MIN_W : widthOf(d)) + gap; n++; });
       return sum + (hidden ? MORE_W + gap : 0) - (n || hidden ? gap : 0);
     };
     // 1) сворачиваем старые развёрнутые, самое свежее оставляем
@@ -345,11 +389,7 @@ const fitDocks = () => {
 export function openChatDock(options: ChatDockOptions): ChatDockHandle {
   const existing = docks.get(options.id);
   if (existing) { existing.restore(); touchDock(options.id); existing.focus(); return existing; }
-  if (!dockHost) {
-    dockHost = h('div', { class: 'b24-chat-docks b24-root' });
-    document.body.append(dockHost);
-    window.addEventListener('resize', fitDocks);
-  }
+  ensureDockHost();
   const el = h('section', { class: 'b24-chat-dock', role: 'dialog', 'aria-label': options.name, 'data-id': options.id });
   const avatarBox = h('span', { class: 'b24-chat-dock__avatar' });
   const nameEl = h('span', { class: 'b24-chat-dock__name' });
@@ -364,6 +404,8 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
     return b;
   };
   if (options.onExpand) tool('externalLink', t('Открыть полностью'), () => options.onExpand!(), ' b24-chat-dock__expand');
+  const detachable = options.detachable !== false;
+  const pinBtn = detachable ? tool('pin', t('Открепить'), () => (handle.isDetached() ? handle.attach() : handle.detach()), ' b24-chat-dock__pin') : null;
   const minBtn = tool('minus', t('Свернуть'), () => handle.toggle(), ' b24-chat-dock__min');
   tool('close', t('Закрыть'), () => handle.close());
   const headSlot = h('div', { class: 'b24-chat-dock__extra' });
@@ -371,7 +413,7 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
   const head = h('header', { class: 'b24-chat-dock__head' }, titleBtn, headSlot, tools);
   const body = h('div', { class: 'b24-chat-dock__body' });
   el.append(head, body);
-  dockHost.prepend(el); // новые — справа, у панели
+  dockHost!.prepend(el); // новые — справа, у панели
 
   const header = { name: options.name, meta: options.meta, avatar: options.avatar, status: options.status };
   let typingText: string | null = null;
@@ -392,6 +434,7 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
   const setMin = (min: boolean) => {
     if (min === el.classList.contains('is-minimized')) return;
     el.classList.toggle('is-minimized', min);
+    applySize();
     titleBtn.setAttribute('aria-expanded', String(!min));
     minBtn.setAttribute('aria-label', min ? t('Развернуть') : t('Свернуть'));
     minBtn.title = min ? t('Развернуть') : t('Свернуть');
@@ -400,13 +443,172 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
     fitDocks();
     options.onMinimize?.(min);
   };
-  titleBtn.addEventListener('click', () => handle.toggle());
+  titleBtn.addEventListener('click', () => { if (!dragged) handle.toggle(); });
   // Esc в окне сворачивает его (на телефоне — закрывает лист)
   el.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || el.classList.contains('is-minimized')) return;
     e.stopPropagation();
     if (window.matchMedia('(max-width: 768px)').matches) handle.close(); else handle.minimize();
   });
+
+  /* ── размер и положение: растягивание за край, «Открепить», перетаскивание за шапку ──
+   * Размер по умолчанию (CSS: --b24-chat-dock-width / -height) — минимальный; больше экрана окно не станет.
+   * Свой размер — inline width/height (через var() Chromium применяет ширину с задержкой на кадр, замеры врут);
+   * у свёрнутой полоски inline снимается, чтобы работали её 240px. */
+  const resizable = options.resizable !== false;
+  const remember = options.remember !== false;
+  let dragged = false;
+  let base = { width: 360, height: 520 };
+  let custom: { width: number; height: number } | null = null;
+  const applySize = () => {
+    const on = custom && !el.classList.contains('is-minimized');
+    el.style.width = on ? `${custom!.width}px` : '';
+    el.style.height = on ? `${custom!.height}px` : '';
+  };
+  const sizeVar = (w: number | null, hh: number | null) => {
+    custom = w == null || hh == null ? null : { width: Math.round(w), height: Math.round(hh) };
+    applySize();
+  };
+  /** размер по умолчанию из CSS — он же минимальный (меряется без своего размера; у свёрнутого — последний замер) */
+  const measureBase = () => {
+    if (el.classList.contains('is-minimized') || !el.isConnected) return base;
+    el.style.width = ''; el.style.height = '';
+    const r = el.getBoundingClientRect();
+    applySize();
+    if (r.width && r.height) base = { width: r.width, height: r.height };
+    return base;
+  };
+  const maxSize = () => {
+    if (el.classList.contains('is-detached')) return { width: window.innerWidth - 16, height: window.innerHeight - 16 };
+    const right = dockHost ? Math.max(0, window.innerWidth - dockHost.getBoundingClientRect().right) : 12;
+    return { width: window.innerWidth - right - 12, height: window.innerHeight - 8 };
+  };
+  const clampSize = (w: number, hh: number) => {
+    const mn = measureBase(), mx = maxSize();
+    return { width: Math.round(Math.max(mn.width, Math.min(w, Math.max(mn.width, mx.width)))), height: Math.round(Math.max(mn.height, Math.min(hh, Math.max(mn.height, mx.height)))) };
+  };
+  const curSize = () => { const r = el.getBoundingClientRect(); return { width: Math.round(r.width), height: Math.round(r.height) }; };
+  const emitSize = () => {
+    const s = curSize();
+    if (remember) writeMemory({ w: s.width, h: s.height });
+    el.dispatchEvent(new CustomEvent('b24:chat-dock-resize', { bubbles: true, detail: { id: options.id, ...s } }));
+  };
+  /** поставить откреплённое окно в (x, y), не выпуская за экран */
+  const place = (x: number, y: number) => {
+    const r = el.getBoundingClientRect();
+    const nx = Math.round(Math.max(0, Math.min(x, window.innerWidth - r.width)));
+    const ny = Math.round(Math.max(0, Math.min(y, window.innerHeight - r.height)));
+    el.style.left = `${nx}px`;
+    el.style.top = `${ny}px`;
+    return { x: nx, y: ny };
+  };
+  const rememberPlace = () => { if (remember) writeMemory({ x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 }); };
+  const setDetachedUi = (on: boolean) => {
+    el.classList.toggle('is-detached', on);
+    if (pinBtn) { const lbl = on ? t('Прикрепить') : t('Открепить'); pinBtn.setAttribute('aria-label', lbl); pinBtn.title = lbl; pinBtn.setAttribute('aria-pressed', String(on)); }
+  };
+  const detach = (at?: { x: number; y: number }) => {
+    if (!detachable || el.classList.contains('is-detached') || isPhone()) return;
+    const r = el.getBoundingClientRect();
+    if (!freeHost) { freeHost = h('div', { class: 'b24-chat-docks b24-chat-docks--free b24-root' }); document.body.append(freeHost); }
+    // новые откреплённые окна — лесенкой от запомненного места
+    const shift = at ? 24 * freeHost.childElementCount : 0;
+    el.classList.remove('is-overflow');
+    setDetachedUi(true);
+    freeHost.append(el);
+    const c = curSize(), s = clampSize(c.width, c.height);
+    sizeVar(s.width, s.height);
+    place(at ? at.x + shift : r.left, at ? at.y + shift : r.top);
+    bringToFront(el);
+    freeClamps.set(options.id, () => {
+      if (isPhone()) { attach(); return; }
+      const c = curSize(), s = clampSize(c.width, c.height);
+      sizeVar(s.width, s.height);
+      place(parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0);
+    });
+    if (remember) writeMemory({ detached: true, x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 });
+    fitDocks();
+    el.dispatchEvent(new CustomEvent('b24:chat-dock-detach', { bubbles: true, detail: { id: options.id, detached: true } }));
+    options.onDetach?.(true);
+  };
+  const attach = () => {
+    if (!el.classList.contains('is-detached')) return;
+    setDetachedUi(false);
+    el.style.left = ''; el.style.top = ''; el.style.zIndex = '';
+    freeClamps.delete(options.id);
+    ensureDockHost().prepend(el);
+    if (freeHost && !freeHost.childElementCount) { freeHost.remove(); freeHost = null; }
+    const c = curSize(), s = clampSize(c.width, c.height);
+    sizeVar(s.width, s.height);
+    touchDock(options.id);
+    if (remember) writeMemory({ detached: false });
+    fitDocks();
+    el.dispatchEvent(new CustomEvent('b24:chat-dock-detach', { bubbles: true, detail: { id: options.id, detached: false } }));
+    options.onDetach?.(false);
+  };
+  // откреплённое окно — поверх остальных, стоит в него ткнуть
+  el.addEventListener('pointerdown', () => { if (el.classList.contains('is-detached')) bringToFront(el); }, true);
+  el.addEventListener('focusin', () => { if (el.classList.contains('is-detached')) bringToFront(el); });
+  // перетаскивание за шапку (только откреплённое; кнопки шапки и свой слот — не ручка)
+  head.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !el.classList.contains('is-detached')) return;
+    if ((e.target as HTMLElement).closest('.b24-chat-dock__tools, .b24-chat-dock__extra, .b24-chat-dock__rs')) return;
+    const r = el.getBoundingClientRect();
+    const dx = e.clientX - r.left, dy = e.clientY - r.top;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = true;
+      el.classList.add('is-dragging');
+      place(ev.clientX - dx, ev.clientY - dy);
+    };
+    const up = () => {
+      head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
+      el.classList.remove('is-dragging');
+      if (!moved) return;
+      rememberPlace();
+      dragged = true; // клик по заголовку после перетаскивания — не сворачивать
+      setTimeout(() => { dragged = false; }, 0);
+    };
+    head.setPointerCapture(e.pointerId);
+    head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+  });
+  // ручки растягивания: у окна в ряду — верх, левый край и угол (оно прижато к низу справа); у откреплённого — все
+  if (resizable) {
+    for (const dir of ['n', 'w', 'nw', 'e', 's', 'ne', 'sw', 'se']) {
+      const rs = h('div', { class: `b24-chat-dock__rs b24-chat-dock__rs--${dir}`, 'aria-hidden': 'true', 'data-dir': dir });
+      rs.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || isPhone()) return;
+        e.preventDefault();
+        const r = el.getBoundingClientRect();
+        const det = el.classList.contains('is-detached');
+        measureBase();
+        el.classList.add('is-resizing');
+        const move = (ev: PointerEvent) => {
+          const ddx = ev.clientX - e.clientX, ddy = ev.clientY - e.clientY;
+          let w = r.width, hh = r.height;
+          if (dir.includes('e')) w = r.width + ddx;
+          if (dir.includes('w')) w = r.width - ddx;
+          if (dir.includes('s')) hh = r.height + ddy;
+          if (dir.includes('n')) hh = r.height - ddy;
+          const s = clampSize(w, hh);
+          sizeVar(s.width, s.height);
+          // правый и нижний края откреплённого остаются на месте, когда тянут за левый или верхний
+          if (det) place(dir.includes('w') ? r.right - s.width : r.left, dir.includes('n') ? r.bottom - s.height : r.top);
+        };
+        const up = () => {
+          rs.removeEventListener('pointermove', move); rs.removeEventListener('pointerup', up); rs.removeEventListener('pointercancel', up);
+          el.classList.remove('is-resizing');
+          if (det) rememberPlace();
+          emitSize();
+          fitDocks();
+        };
+        rs.setPointerCapture(e.pointerId);
+        rs.addEventListener('pointermove', move); rs.addEventListener('pointerup', up); rs.addEventListener('pointercancel', up);
+      });
+      el.append(rs);
+    }
+  }
 
   const handle: ChatDockHandle = {
     id: options.id,
@@ -422,19 +624,32 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
     setHeader(patch) { Object.assign(header, patch); paintHeader(); },
     setTyping(text) { typingText = text || null; feed.setTyping(typingText); paintHeader(); },
     focus() { (composer ? el.querySelector<HTMLElement>('.b24-chat-composer__input') : el.querySelector<HTMLElement>('.b24-chat-feed'))?.focus(); },
+    detach: () => detach(),
+    attach,
+    isDetached: () => el.classList.contains('is-detached'),
+    setSize(size) { const s = clampSize(size.width, size.height); sizeVar(s.width, s.height); if (el.classList.contains('is-detached')) place(parseFloat(el.style.left) || 0, parseFloat(el.style.top) || 0); emitSize(); fitDocks(); },
+    getSize: curSize,
     close() {
       composer?.destroy();
       feed.destroy();
       el.remove();
+      freeClamps.delete(options.id);
       docks.delete(options.id);
       const oi = dockOrder.indexOf(options.id); if (oi >= 0) dockOrder.splice(oi, 1);
-      if (!docks.size && dockHost) { dockHost.remove(); dockHost = null; moreBtn = null; window.removeEventListener('resize', fitDocks); } else fitDocks();
+      if (freeHost && !freeHost.childElementCount) { freeHost.remove(); freeHost = null; }
+      if (!docks.size) dropHosts(); else fitDocks();
       options.onClose?.();
     },
   };
   docks.set(options.id, handle);
   touchDock(options.id);
-  if (options.minimized) setMin(true); else fitDocks();
+  // размер и откреплённость: свои опции, иначе — как запомнено
+  const mem = remember ? readMemory() : {};
+  const want = options.size ?? (mem.w && mem.h ? { width: mem.w, height: mem.h } : null);
+  if (want && !isPhone()) { const s = clampSize(want.width, want.height); if (s.width !== base.width || s.height !== base.height) sizeVar(s.width, s.height); }
+  if (options.minimized) setMin(true);
+  if (options.detached ?? mem.detached) detach(mem.x != null && mem.y != null ? { x: mem.x, y: mem.y } : undefined);
+  else fitDocks();
   return handle;
 }
 

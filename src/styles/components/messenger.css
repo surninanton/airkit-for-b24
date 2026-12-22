@@ -81,8 +81,11 @@ html:has(.b24-shell) .b24-im-bar { --b24-im-bar-top: var(--b24-header-height); }
 .b24-chat-docks.b24-root { background: transparent; }
 html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px); }
 .b24-chat-dock {
-  pointer-events: auto; display: flex; flex-direction: column; flex: 0 0 auto;
+  position: relative; pointer-events: auto; display: flex; flex-direction: column; flex: 0 0 auto;
+  /* растянутое окно ставит inline width/height само; размер по умолчанию — минимальный */
   width: var(--b24-chat-dock-width); height: var(--b24-chat-dock-height);
+  /* без переходов: при prefers-reduced-motion общий transition-duration 1ms тянул бы ширину, и замеры при растягивании врали бы */
+  transition: none;
   overflow: hidden; background: var(--b24-bg-surface); border-radius: var(--b24-radius-xl) var(--b24-radius-xl) 0 0; box-shadow: var(--b24-shadow-3xl);
   animation: b24-dock-in var(--b24-duration) var(--b24-ease, ease) both;
 }
@@ -114,6 +117,32 @@ html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px)
 .b24-chat-dock.is-minimized .b24-chat-dock__meta { display: none; }
 .b24-chat-dock.is-minimized .b24-chat-dock__expand { display: none; }
 
+/* растягивание: ручки по краям (в ряду — верх, левый край и угол: окно прижато к низу справа; откреплённое — все края) */
+.b24-chat-dock__rs { position: absolute; z-index: 2; }
+.b24-chat-dock__rs--n, .b24-chat-dock__rs--s { left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+.b24-chat-dock__rs--n { top: 0; }
+.b24-chat-dock__rs--s { bottom: 0; }
+.b24-chat-dock__rs--w, .b24-chat-dock__rs--e { top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.b24-chat-dock__rs--w { left: 0; }
+.b24-chat-dock__rs--e { right: 0; }
+/* углы крупнее: часть угла срезана скруглением окна */
+.b24-chat-dock__rs--nw, .b24-chat-dock__rs--ne, .b24-chat-dock__rs--sw, .b24-chat-dock__rs--se { width: 20px; height: 20px; }
+.b24-chat-dock__rs--nw { top: 0; left: 0; cursor: nwse-resize; }
+.b24-chat-dock__rs--ne { top: 0; right: 0; cursor: nesw-resize; }
+.b24-chat-dock__rs--sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.b24-chat-dock__rs--se { bottom: 0; right: 0; cursor: nwse-resize; }
+.b24-chat-dock:not(.is-detached) :is(.b24-chat-dock__rs--s, .b24-chat-dock__rs--e, .b24-chat-dock__rs--ne, .b24-chat-dock__rs--sw, .b24-chat-dock__rs--se),
+.b24-chat-dock.is-minimized .b24-chat-dock__rs { display: none; }
+.b24-chat-dock.is-resizing, .b24-chat-dock.is-dragging { user-select: none; }
+.b24-chat-dock.is-resizing * { cursor: inherit; }
+/* откреплённое: само по себе поверх панелей (z-index ставит bringToFront), скруглено со всех сторон, перемещается за шапку */
+.b24-chat-docks--free { display: contents; }
+.b24-chat-dock.is-detached { position: fixed; z-index: var(--b24-z-modal); margin: 0; border-radius: var(--b24-radius-xl); animation: none; box-shadow: var(--b24-shadow-3xl), 0 0 0 1px var(--b24-divider); }
+.b24-chat-dock.is-detached .b24-chat-dock__head { cursor: grab; touch-action: none; user-select: none; }
+.b24-chat-dock.is-detached.is-dragging .b24-chat-dock__head { cursor: grabbing; }
+.b24-chat-dock.is-detached .b24-chat-dock__pin { color: var(--b24-color-primary); }
+.b24-chat-dock.is-detached.is-minimized { border-radius: var(--b24-radius-lg); }
+
 /* телефон: нижний лист на 70% высоты, видно последнее открытое окно; свёрнутые — полоски над ним */
 @media (max-width: 768px) {
   .b24-chat-docks, html.b24-has-im-bar .b24-chat-docks { left: 0; right: 0; flex-direction: column-reverse; align-items: stretch; gap: 0; }
@@ -121,6 +150,7 @@ html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px)
   .b24-chat-dock { width: 100%; height: 70vh; height: 70dvh; border-radius: 16px 16px 0 0; }
   .b24-chat-dock:not(.is-minimized) ~ .b24-chat-dock:not(.is-minimized) { display: none; }
   .b24-chat-dock.is-minimized { width: 100%; border-radius: 0; box-shadow: 0 -1px 0 var(--b24-divider); }
+  .b24-chat-dock__rs, .b24-chat-dock__pin { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .b24-chat-dock { animation: none; } }
 

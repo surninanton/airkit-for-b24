@@ -411,6 +411,7 @@ export const enData: Record<string, string> = {
   'Мессенджер': 'Messenger',
   'Все чаты': 'All chats',
   'Открыть полностью': 'Open in full',
+  'Прикрепить': 'Pin',
   'Свернуть': 'Minimize',
   'ОК': 'OK',
   'Закреплён': 'Pinned',
