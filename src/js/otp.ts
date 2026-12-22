@@ -321,6 +321,8 @@ export interface CodeListOptions {
   /** 'row' — «Взять» у каждого свободного кода (по умолчанию); 'next' — одна кнопка «Взять код» в шапке */
   takeMode?: 'row' | 'next';
   takeLabel?: string;
+  /** цвет кнопки «Взять код» в шапке: primary (по умолчанию) или success */
+  takeVariant?: 'primary' | 'success';
   /** «Отметить использованным» */
   onMark?: (id: string, item: OneTimeCode) => void | Promise<void>;
   /** отменённые наборы — свёрнутая история */
@@ -415,7 +417,8 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
       h('span', { class: `b24-badge b24-badge--sm ${left === 0 ? 'b24-badge--danger' : low ? 'b24-badge--warning' : 'b24-badge--gray'}` }, t('Осталось {n} из {m}', { n: left, m: total })),
       low ? h('span', { class: 'b24-codes__warn' }, html(icon('warning', { size: 14 })), left === 0 ? t('Коды закончились — создайте новый набор') : t('Кодов мало — создайте новый набор заранее')) : '',
       ...(options.onTake && options.takeMode === 'next' ? [(() => {
-        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-codes__take-next', disabled: left === 0 }, options.takeLabel ?? t('Взять код')) as HTMLButtonElement;
+        // основное действие списка — синяя кнопка кита (takeVariant: 'success' — зелёная)
+        const b = h('button', { type: 'button', class: `b24-btn b24-btn--${options.takeVariant ?? 'primary'} b24-btn--sm b24-codes__take-next`, disabled: left === 0 }, options.takeLabel ?? t('Взять код')) as HTMLButtonElement;
         b.addEventListener('click', async () => { b.disabled = true; try { await options.onTake!(null, null); } finally { b.disabled = false; render(); } });
         return b;
       })()] : []));
