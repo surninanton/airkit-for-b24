@@ -358,6 +358,7 @@ const list = createCodeList(host, {
   items: [{ id: 'c1', label: '№1', state: 'used', usedBy: 'Анна Выдумкина', usedAt: new Date(), usedHow: 'вход с телефона' }, { id: 'c3', label: '№3', state: 'free' }],
   threshold: 2, onReveal: (id) => api.revealCode(id), onTake: (id) => api.takeCode(id), onMark: (id) => api.markCode(id),
   revealUsed: true, revealFree: false,   // «Показать» у использованных (просмотр с журналом); у свободных — только если у item есть code
+  takeVariant: 'primary', markLabel: 'Отметить',   // «Взять код» в шапке синяя (или 'success'); подпись действия onMark
   takeMode: 'next',          // одна кнопка «Взять код» в шапке: onTake(null, null) → приложение само reveal(id, code) + update(id, { state: 'used' })
   history: [{ id: 's1', label: 'Набор от 12.03.2026', revokedAt: '…', revokedBy: 'Иван Примеров', items: [...] }],
 });

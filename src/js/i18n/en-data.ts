@@ -452,6 +452,7 @@ export const enData: Record<string, string> = {
   'Отметить использованным': 'Mark as used',
   'Показать код, скопировать и отметить использованным': 'Show the code, copy it and mark as used',
   'Использован': 'Used',
+  'Отметить': 'Mark',
   'Отменён': 'Revoked',
   'Одноразовые коды': 'One-time codes',
   'Осталось {n} из {m}': '{n} of {m} left',

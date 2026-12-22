@@ -321,6 +321,8 @@ export interface CodeListOptions {
   /** 'row' — «Взять» у каждого свободного кода (по умолчанию); 'next' — одна кнопка «Взять код» в шапке */
   takeMode?: 'row' | 'next';
   takeLabel?: string;
+  /** подпись кнопки onMark у свободного кода («Отметить»; title — «Отметить использованным») */
+  markLabel?: string;
   /** цвет кнопки «Взять код» в шапке: primary (по умолчанию) или success */
   takeVariant?: 'primary' | 'success';
   /** «Отметить использованным» */
@@ -392,7 +394,8 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
     }
     if (options.onMark) {
       // не иконкой: рядом с «глазом» одинаковые иконки путали; текстовая, как «Взять»
-      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-codes__mark', title: t('Отметить использованным') }, t('Использован'));
+      // подпись-действие, а не статус: «Использован» в строке читалось как «код уже израсходован»
+      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-codes__mark', title: t('Отметить использованным') }, options.markLabel ?? t('Отметить'));
       b.addEventListener('click', async () => { b.disabled = true; try { await options.onMark!(it.id, it); } finally { b.disabled = false; } });
       wrap.append(b);
     }

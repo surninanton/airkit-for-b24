@@ -140,8 +140,9 @@ test('одноразовые коды: счётчик и предупрежде�
   await expect(list.locator('[data-id="c5"] .b24-codes__code')).toHaveText('4471 0928'); // masked: false
   await expect(list.locator('[data-id="c3"] .b24-codes__code')).toHaveClass(/is-masked/);
   await expect(list.locator('[data-id="c3"]').getByRole('button', { name: 'Показать' })).toHaveCount(0); // revealFree: false — свободные без code не показываются
-  await expect(list.locator('.b24-codes__mark').first()).toHaveText('Использован');
-  await list.locator('[data-id="c4"]').getByRole('button', { name: 'Использован' }).click();
+  await expect(list.locator('.b24-codes__mark').first()).toHaveText('Отметить');
+  await expect(list.locator('.b24-codes__mark').first()).toHaveAttribute('title', 'Отметить использованным');
+  await list.locator('[data-id="c4"]').getByRole('button', { name: 'Отметить' }).click();
   await expect(list.locator('[data-id="c4"]')).toHaveClass(/is-used/);
   await expect(list.locator('[data-id="c4"] .b24-codes__meta')).toContainText('Вы');
   await expect(list.locator('.b24-badge')).toHaveText('Осталось 2 из 5');
