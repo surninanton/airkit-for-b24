@@ -272,9 +272,11 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
   .b24-chat, .b24-chat:not(:has(> .b24-chat__aside)) { grid-template-columns: var(--b24-chat-list-width) minmax(0, 1fr); }
   .b24-chat__aside {
     position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; width: min(var(--b24-chat-aside-width), 90%);
-    background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-3xl); transform: translateX(105%); transition: transform var(--b24-duration) var(--b24-ease-panel, ease);
+    background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-3xl); transform: translateX(105%);
+    /* закрытая — невидима (после выезда): в ней нечему получить фокус и нечего показывать прокруткой контейнера */
+    visibility: hidden; transition: transform var(--b24-duration) var(--b24-ease-panel, ease), visibility 0s linear var(--b24-duration);
   }
-  .b24-chat.is-aside-open .b24-chat__aside { transform: none; }
+  .b24-chat.is-aside-open .b24-chat__aside { transform: none; visibility: visible; transition-delay: 0s, 0s; }
   .b24-chat:has(> .b24-chat__aside) .b24-chat__head [data-b24-chat-aside] { display: inline-flex; }
 }
 /* ≤768px: одна колонка — список, после выбора диалога переписка с «назад» */

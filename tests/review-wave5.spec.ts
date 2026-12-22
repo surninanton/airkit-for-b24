@@ -304,3 +304,32 @@ test('шапка чата: initChatLayout не снимает hidden, поста
   expect(meta!.x + meta!.width).toBeLessThanOrEqual(head!.x + head!.width);
   expect(errors()).toEqual([]);
 });
+
+test('телефон: закрытая правая панель чата inert и невидима — фокус и scrollIntoView внутри неё не сдвигают ленту', async ({ page }) => {
+  test.skip(((page.viewportSize()?.width ?? 1280) > 960), 'поведение ≤1100px');
+  const { errors } = await open(page, '/chat.html');
+  await page.locator('.b24-chat-list__item').first().click();
+  await expect(page.locator('.b24-chat')).toHaveClass(/is-dialog-open/);
+  const r = await page.evaluate(async () => {
+    const chat = document.querySelector<HTMLElement>('.b24-chat')!;
+    const pane = document.querySelector<HTMLElement>('.b24-chat__pane') ?? chat;
+    const aside = document.querySelector<HTMLElement>('.b24-chat__aside')!;
+    const btn = aside.querySelector<HTMLElement>('button, a, input') ?? aside.firstElementChild as HTMLElement;
+    btn.focus();
+    const focusedInside = aside.contains(document.activeElement);
+    btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    await new Promise((r) => setTimeout(r, 50));
+    return { inert: aside.inert, vis: getComputedStyle(aside).visibility, focusedInside, paneScroll: pane.scrollLeft, chatScroll: chat.scrollLeft, mainX: Math.round(document.querySelector('.b24-chat__main')!.getBoundingClientRect().x), paneX: Math.round(pane.getBoundingClientRect().x) };
+  });
+  expect(r.inert).toBe(true);
+  expect(r.vis).toBe('hidden');
+  expect(r.focusedInside).toBe(false);
+  expect(r.paneScroll).toBe(0);
+  expect(r.chatScroll).toBe(0);
+  expect(r.mainX).toBe(r.paneX);
+  // открыли панель — снова доступна
+  await page.locator('.b24-chat__head [data-b24-chat-aside]').first().click();
+  await expect(page.locator('.b24-chat')).toHaveClass(/is-aside-open/);
+  expect(await page.evaluate(() => { const a = document.querySelector<HTMLElement>('.b24-chat__aside')!; return { inert: a.inert, vis: getComputedStyle(a).visibility }; })).toEqual({ inert: false, vis: 'visible' });
+  expect(errors()).toEqual([]);
+});

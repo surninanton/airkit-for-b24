@@ -348,11 +348,20 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && el.classList.contains('is-aside-open')) { e.stopPropagation(); handle.toggleAside(false); } };
   const narrow = window.matchMedia(NARROW_ASIDE);
   // кнопка панели: состояние в aria-pressed / aria-expanded
-  const syncAsideBtn = () => el.querySelectorAll<HTMLElement>('[data-b24-chat-aside]').forEach((b) => { const o = String(handle.isAsideOpen()); b.setAttribute('aria-pressed', o); b.setAttribute('aria-expanded', o); });
+  const syncAsideBtn = () => {
+    const open = handle.isAsideOpen();
+    el.querySelectorAll<HTMLElement>('[data-b24-chat-aside]').forEach((b) => { const o = String(open); b.setAttribute('aria-pressed', o); b.setAttribute('aria-expanded', o); });
+    // закрытая панель — inert: внутри нечему получить фокус, и браузер не прокрутит контейнер (overflow: hidden), чтобы её показать
+    el.querySelectorAll<HTMLElement>('.b24-chat__aside').forEach((a) => { a.inert = !open; });
+  };
+  // контейнеры с overflow: hidden (.b24-chat, .b24-chat__pane) прокручиваться по горизонтали не должны: scrollIntoView к элементу
+  // выехавшей за край панели сдвигал бы ленту влево — возвращаем на место
+  const onScroll = (e: Event) => { const t = e.target as HTMLElement; if ((t === el || t.classList?.contains('b24-chat__pane')) && t.scrollLeft) t.scrollLeft = 0; };
   if (layoutOptions.asideOpen === false) el.classList.add('is-aside-collapsed');
   narrow.addEventListener('change', syncAsideBtn);
   el.addEventListener('click', onClick, true);
   el.addEventListener('keydown', onKey);
+  el.addEventListener('scroll', onScroll, true);
   /* шапка диалога: кнопки действий, не поместившиеся рядом с названием, уходят в меню «⋯» (кнопка панели остаётся на виду) */
   const headCleanups: Array<() => void> = [];
   el.querySelectorAll<HTMLElement>('.b24-chat__head').forEach((head) => {
@@ -460,7 +469,7 @@ export function initChatLayout(el: HTMLElement, layoutOptions: ChatLayoutOptions
       el.dispatchEvent(new CustomEvent('b24-chat-aside-toggle', { bubbles: true, detail: { open: next } }));
       layoutOptions.onAsideToggle?.(next);
     },
-    destroy() { headCleanups.forEach((f) => f()); resizeCleanups.forEach((f) => f()); narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); },
+    destroy() { headCleanups.forEach((f) => f()); resizeCleanups.forEach((f) => f()); narrow.removeEventListener('change', syncAsideBtn); el.removeEventListener('click', onClick, true); el.removeEventListener('keydown', onKey); el.removeEventListener('scroll', onScroll, true); el.querySelectorAll<HTMLElement>('.b24-chat__aside').forEach((a) => { a.inert = false; }); },
   };
   syncAsideBtn();
   return handle;
