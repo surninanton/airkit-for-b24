@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const grid = (page: Page) => page.locator('table[data-b24-grid]');
-const ids = (page: Page) => grid(page).locator('tbody tr[data-id]').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.id));
+const ids = (page: Page) => grid(page).locator('tbody tr[data-id]:not([data-parent])').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.id));
 
 test.describe('грид', () => {
   test('сортировка по столбцу', async ({ page }) => {
@@ -96,15 +96,15 @@ test.describe('подвал грида', () => {
 
     const more = page.locator('.b24-grid-more');
     await more.click();
-    await expect(grid(page).locator('tbody tr[data-id]')).toHaveCount(6);
+    await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(6);
     await expect(page.locator('.b24-grid-panel__selected')).toHaveText('Отмечено: 0 / 6');
     // у догруженных строк работают отметка и меню
     await grid(page).locator('tbody tr[data-id="200"] input[type="checkbox"]').check();
     await expect(page.locator('.b24-grid-panel__selected')).toHaveText('Отмечено: 1 / 6');
     await expect(grid(page).locator('thead input[data-b24-check-all]')).toHaveJSProperty('indeterminate', true);
     await expect(grid(page).locator('tr[data-id="200"] .b24-table__row-menu')).toHaveCount(1);
-    await more.click(); await expect(grid(page).locator('tbody tr[data-id]')).toHaveCount(9);
-    await more.click(); await expect(grid(page).locator('tbody tr[data-id]')).toHaveCount(12);
+    await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(9);
+    await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(12);
     await expect(more).toBeHidden();
   });
 });

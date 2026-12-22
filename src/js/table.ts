@@ -22,8 +22,11 @@ export function initSortableTable(table: HTMLTableElement): void {
       const event = new CustomEvent('b24:sort', { detail: { index, key: th.dataset.key, dir }, bubbles: true, cancelable: true });
       if (!table.dispatchEvent(event)) return; // серверная сортировка: preventDefault()
       const body = table.tBodies[0];
-      // строка «нет данных» / группа (одна ячейка на всю ширину) не сортируется
-      const rows = Array.from(body.rows).filter((r) => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
+      // строка «нет данных» / группа (одна ячейка на всю ширину) не сортируется; дочерние tr[data-parent] идут за родителем
+      const all = Array.from(body.rows).filter((r) => !(r.cells.length === 1 && r.cells[0].colSpan > 1));
+      const rows = all.filter((r) => r.dataset.parent === undefined);
+      const kids = all.filter((r) => r.dataset.parent !== undefined);
+      const withKids = (r: HTMLTableRowElement): HTMLTableRowElement[] => [r, ...kids.filter((k) => k.dataset.parent === r.dataset.id).flatMap(withKids)];
       const value = (row: HTMLTableRowElement) => {
         const cell = row.cells[index];
         return cell?.dataset.sortValue ?? cell?.textContent?.trim() ?? '';
@@ -35,7 +38,7 @@ export function initSortableTable(table: HTMLTableElement): void {
         const cmp = !isNaN(na) && !isNaN(nb) && va !== '' && vb !== '' ? na - nb : collator.compare(va, vb);
         return dir === 'ascending' ? cmp : -cmp;
       });
-      body.append(...rows);
+      body.append(...rows.flatMap(withKids));
     };
     th.addEventListener('click', run);
     th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } });

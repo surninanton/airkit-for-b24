@@ -211,7 +211,7 @@ npm test         # сайт, экраны, редакторы, элементы 
 | `[data-b24-editor]` | карточка с полями (как «О сделке»); JSON `EntityEditorOptions`; событие `b24:editor-save` (`preventDefault()` + `detail.resolve()` / `reject(err)`) |
 | `input[data-b24-timepicker]` | выбор времени `HH:MM`: попап часы/минуты, `data-step` (1/5/10/15/30, по умолчанию 15), `data-min`, `data-max`, `data-hide-disabled="true"` — не выводить часы и минуты вне диапазона, `data-strict="false"` — разрешить некратные минуты; ввод «9», «930», «9:30», «09.30»; ↑/↓ — ±шаг |
 | `[data-b24-multi]` | несколько значений тегами: `data-type="time"` (редактор — timepicker) или `"select"` (варианты — `<option>` внутри); `data-name` → скрытые поля `name[]`, `data-max` — сколько значений, `data-values="09:00,14:30"`, `data-unique`, `data-sort`, `data-min-time`/`data-max-time`; событие `b24:multi-change` |
-| `table[data-b24-grid="ключ"]` | грид как в Б24: ширина столбцов (двойной клик по границе — по содержимому), перетаскивание столбцов, ⚙ — видимость; всё сохраняется в `localStorage` под ключом. Столбцы — `th[data-key]`, строки — `tr[data-id]`. JSON-конфиг внутри `.b24-table-wrap`: `rowActions` (меню ☰, `tr[data-actions]` ограничивает пункты), `groupActions` (панель «Отмечено: N»). Закрепление слева — `th[data-pinned]` или 📌 в ⚙. Редактирование в ячейке — `th[data-edit="text|number|select|date"]` (+ `data-edit-options` для select, сырое значение — `td[data-value]`). События `b24:row-action`, `b24:group-action`, `b24:grid-change`, `b24:cell-edit` |
+| `table[data-b24-grid="ключ"]` | грид как в Б24: ширина столбцов (двойной клик по границе — по содержимому), перетаскивание столбцов, ⚙ — видимость; всё сохраняется в `localStorage` под ключом. Столбцы — `th[data-key]`, строки — `tr[data-id]`. JSON-конфиг внутри `.b24-table-wrap`: `rowActions` (меню ☰; `tr[data-actions="edit,delete"]` ограничивает пункты, `tr[data-actions=""]` — без меню; подпись и значок на строку — `tr[data-action-labels='{"edit":"Задать"}']` / `data-action-icons` или `label`/`icon` функцией `(tr) => …`), `groupActions` (панель «Отмечено: N»; без чекбоксов в таблице или при `selectable: false` счётчик не показывается). Начальные ширины — `th[data-width="170"]` (пока пользователь не менял ширину; «Сбросить настройки» возвращает к ним). Закрепление слева — `th[data-pinned]` или 📌 в ⚙ (закреплённые всегда стоят в начале порядка — так они прилипают слева сплошной группой). Итоги в `<tfoot>` размечаются как строки: служебные ячейки, порядок, скрытие, ширины, закрепление (ячейка с `colspan` на месте, её `colspan` уменьшается при скрытии столбцов). Раскрываемые строки — `tr[data-parent="id"]` (скрыты, у родителя ▸ в первом видимом столбце, `data-expanded` — раскрыт сразу, `data-expandable` — ▸ без дочерних в разметке; `toggleRow(id)`, событие `b24:row-toggle { id, row, expanded }`; `initSortableTable` держит дочерние за родителем). Редактирование в ячейке — `th[data-edit="text|number|select|date"]` (+ `data-edit-options` для select, сырое значение — `td[data-value]`). События `b24:row-action`, `b24:group-action`, `b24:grid-change`, `b24:cell-edit` |
 | `[data-b24-composer]` | композер таймлайна; событие `b24:composer-submit` `{ text, tab }`; если `onSubmit` отклонился — `b24:composer-error` `{ text, tab, error }`, текст остаётся в поле |
 | `[data-b24-filter]` | фильтр; конфиг `FilterOptions` в `<script type="application/json">` внутри; событие `b24:filter-apply` с готовым REST-фильтром |
 
@@ -275,7 +275,13 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, slots, onCh
       <th data-key="comment" data-hidden>Комментарий</th>   <!-- скрыт по умолчанию -->
       <th data-key="note" data-edit="text">Заметка</th>     <!-- двойной клик / Enter — изменить -->
     </tr></thead>
-    <tbody><tr data-id="42">…</tr></tbody>
+    <tbody>
+      <tr data-id="42">…</tr>
+      <tr data-id="42-1" data-parent="42">…</tr>          <!-- дочерняя: скрыта, у 42 появляется ▸; служебные ячейки оставьте пустыми -->
+      <tr data-id="43" data-actions="">…</tr>             <!-- без меню ☰ -->
+      <tr data-id="44" data-action-labels='{"edit":"Задать"}'>…</tr>
+    </tbody>
+    <tfoot><tr><td></td><td>Итого</td><td>1 440 000 ₽</td><td></td><td></td></tr></tfoot>   <!-- по ячейке на столбец -->
   </table>
   <script type="application/json">
   { "rowActions": [{ "id": "edit", "label": "Изменить", "icon": "edit" }, { "id": "delete", "label": "Удалить", "icon": "trash", "danger": true }],

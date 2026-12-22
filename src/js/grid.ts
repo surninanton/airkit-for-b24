@@ -3,7 +3,7 @@ import { storageGet, storageSet } from './storage';
 import { h, html } from './dom';
 import { dropdown, type DropdownHandle } from './dropdown';
 import {
-  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, layoutWidths, loadGridState, measureColumn, normalizeGridState,
+  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, layoutWidths, loadGridState, measureColumn, MIN_COL_WIDTH, normalizeGridState,
   pageWindow, reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
 } from './grid-core';
 import { confirm } from './modal';
@@ -35,7 +35,14 @@ import { initTableSelection, syncTableSelection } from './table';
  * b24:page-change { page, pageSize }, b24:page-size-change { pageSize }, b24:load-more { respond(rows) }.
  */
 
-export interface GridRowAction { id: string; label: string; icon?: IconName; danger?: boolean }
+export interface GridRowAction {
+  id: string;
+  /** подпись; функция — своя для строки; разметкой — tr[data-action-labels='{"edit":"Задать"}'] */
+  label: string | ((row: HTMLTableRowElement) => string);
+  /** значок; функция — свой для строки; разметкой — tr[data-action-icons='{"edit":"check"}'] */
+  icon?: IconName | ((row: HTMLTableRowElement) => IconName | undefined);
+  danger?: boolean;
+}
 export interface GridGroupAction {
   id: string;
   /** подпись; {n} — отмечено, {total} — всего по фильтру */
@@ -93,7 +100,13 @@ export interface GridOptions {
   hidden?: string[];
   /** закреплённые по умолчанию столбцы (или th[data-pinned]) */
   pinned?: string[];
-  /** меню ☰ у строки; какие пункты показывать конкретной строке — tr[data-actions="edit,delete"] */
+  /** начальные ширины столбцов, px (или th[data-width="170"]): действуют, пока пользователь не менял ширину; «Сбросить настройки» возвращает к ним */
+  widths?: Record<string, number>;
+  /** отметка строк: без неё подвал не показывает «Отмечено: n / m» и «Снять выделение». По умолчанию — есть ли в таблице чекбоксы ([data-b24-check-all] или в tbody) */
+  selectable?: boolean;
+  /** раскрываемые строки: tr[data-parent="id"] скрыты, у родителя ▸ в первом столбце (по умолчанию включено); false — строки с data-parent не трогать */
+  tree?: boolean;
+  /** меню ☰ у строки; какие пункты показывать конкретной строке — tr[data-actions="edit,delete"]; tr[data-actions=""] — без меню (ячейка пустая) */
   rowActions?: GridRowAction[];
   groupActions?: GridGroupAction[];
   /** панель действий: появляется при отметке (auto) или видна всегда; по умолчанию always, если есть действия «по фильтру» или пагинация */
@@ -137,6 +150,8 @@ export interface GridHandle {
   refresh(): void;
   getSelectedIds(): string[];
   clearSelection(): void;
+  /** раскрыть / свернуть строку с дочерними tr[data-parent] (без второго аргумента — переключить) */
+  toggleRow(id: string, expanded?: boolean): void;
   setTotal(total: number | null): void;
   setPagination(next: Partial<GridPagination>): void;
   getPagination(): GridPagination | null;
@@ -169,6 +184,13 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   const defaultHidden = options.hidden ?? keyedTh().filter((th) => th.hasAttribute('data-hidden')).map((th) => th.dataset.key!);
   const defaultPinned = options.pinned ?? keyedTh().filter((th) => th.hasAttribute('data-pinned')).map((th) => th.dataset.key!);
   let state = normalizeGridState(keys, options.state ?? loadGridState(storageKey), defaultHidden, defaultPinned);
+  /** начальные ширины (th[data-width] / options.widths): пока state.widths пуст, раскладка фиксированная — эти столбцы в px, остальные делят остаток поровну */
+  const defaultWidths: Record<string, number> = { ...(options.widths ?? {}) };
+  keyedTh().forEach((th) => { const w = Number(th.dataset.width); if (w > 0 && defaultWidths[th.dataset.key!] == null) defaultWidths[th.dataset.key!] = w; });
+  const selectable = options.selectable ?? !!table.querySelector('thead [data-b24-check-all], tbody input[type="checkbox"]');
+  const tree = options.tree !== false;
+  const footRows = () => (table.tFoot ? Array.from(table.tFoot.rows) : []);
+  const bodyRows = () => Array.from(table.tBodies).flatMap((b) => Array.from(b.rows));
   const cleanups: Array<() => void> = [];
   let dead = false;
   /** отложенный вызов, который не переживёт destroy() */
@@ -183,7 +205,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     const headMenuIdx = Array.from(headRow.cells).findIndex((c) => c.classList.contains('b24-table__cell-menu'));
     const idx = isHead ? firstKeyedIndex() : headMenuIdx;
     const cell = isHead ? h('th', { class: 'b24-table__cell-menu', 'data-fixed': true }) : h('td', { class: 'b24-table__cell-menu' });
-    if (!isHead) {
+    // без кнопки: tr[data-actions=""], итоги в tfoot, дочерние строки дерева (если им не заданы свои data-actions)
+    const silent = !isHead && (row.dataset.actions === '' || row.parentElement?.tagName === 'TFOOT' || (row.dataset.parent !== undefined && !row.dataset.actions));
+    if (!isHead && !silent) {
       const btn = h('button', { type: 'button', class: 'b24-table__row-menu', 'aria-label': t('Действия со строкой'), 'aria-haspopup': 'menu' }, html(icon('menu', { size: 16 })));
       cell.append(btn);
     }
@@ -216,11 +240,73 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       row.insertBefore(h('td', { class: 'b24-table__cell-menu b24-datagrid__corner-cell' }), row.firstChild);
     }
     ensureMenuCell(row, false);
-    Array.from(row.cells).forEach((cell, i) => {
-      const k = headKeysByIndex[i];
-      if (k) cell.dataset.col = k;
-    });
+    // data-col по индексу столбца заголовка; ячейка с colspan (например, «Итого» в tfoot) получает список столбцов data-cols —
+    // её colspan уменьшается при скрытии столбцов, но местами с другими она не меняется
+    let i = 0;
+    for (const cell of Array.from(row.cells)) {
+      const span = cell.colSpan;
+      if (span === 1) { const k = headKeysByIndex[i]; if (k) cell.dataset.col = k; }
+      else { const ks = headKeysByIndex.slice(i, i + span).filter((k): k is string => !!k); if (ks.length) { cell.dataset.cols = ks.join(','); cell.dataset.colspan = String(span); } }
+      i += span;
+    }
     row.dataset.b24GridRow = '1';
+    if (tree && row.parentElement?.tagName === 'TBODY') markTree(row);
+  }
+
+  /* ── Раскрываемые строки (дерево): tr[data-parent="id"] скрыты, пока родителя не раскрыли ── */
+  const rowById = (id: string) => table.querySelector<HTMLTableRowElement>(`tbody > tr[data-id="${CSS.escape(id)}"]`);
+  const childrenOf = (id: string) => bodyRows().filter((r) => r.dataset.parent === id);
+  const isOpen = (row: HTMLTableRowElement) => row.getAttribute('aria-expanded') === 'true';
+  function ensureToggle(row: HTMLTableRowElement) {
+    if (row.classList.contains('b24-row-parent')) return;
+    row.classList.add('b24-row-parent');
+    const open = row.dataset.expanded !== undefined;
+    row.setAttribute('aria-expanded', String(open));
+    const btn = h('button', { type: 'button', class: 'b24-table__expand', 'aria-label': t(open ? 'Свернуть строку' : 'Развернуть строку') }, html(icon('chevronRight', { size: 16 })));
+    (Array.from(row.cells).find((c) => c.dataset.col) ?? row.cells[0])?.prepend(btn);
+  }
+  function markTree(row: HTMLTableRowElement) {
+    if (row.dataset.expandable !== undefined) ensureToggle(row);
+    const pid = row.dataset.parent;
+    if (pid === undefined) return;
+    row.classList.add('b24-row-child');
+    const parent = rowById(pid);
+    let level = 1;
+    for (let p = parent; p?.dataset.parent !== undefined && level < 10; p = rowById(p.dataset.parent)) level++;
+    row.style.setProperty('--b24-level', String(level));
+    if (parent) ensureToggle(parent);
+    row.hidden = !(parent && isOpen(parent) && !parent.hidden);
+  }
+  function setExpanded(row: HTMLTableRowElement, open: boolean, silent = false) {
+    if (!row.classList.contains('b24-row-parent')) ensureToggle(row);
+    row.setAttribute('aria-expanded', String(open));
+    row.querySelector('.b24-table__expand')?.setAttribute('aria-label', t(open ? 'Свернуть строку' : 'Развернуть строку'));
+    for (const ch of childrenOf(row.dataset.id ?? '')) {
+      ch.hidden = !open;
+      if (isOpen(ch)) setExpanded(ch, open, true); // внуки: сворачиваются вместе с родителем, у раскрытого ребёнка показываются снова
+    }
+    if (!silent) table.dispatchEvent(new CustomEvent('b24:row-toggle', { detail: { id: row.dataset.id ?? '', row, expanded: open }, bubbles: true }));
+  }
+  /** ▸ и отступ дочерних — в первом видимом столбце по текущему порядку */
+  function placeTreeCells() {
+    const hidden = new Set(state.hidden);
+    for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody > tr.b24-row-parent, tbody > tr.b24-row-child')) {
+      const first = Array.from(row.cells).find((c) => c.dataset.col && !hidden.has(c.dataset.col));
+      for (const c of Array.from(row.cells)) c.classList.toggle('b24-table__tree-cell', c === first);
+      const btn = row.querySelector<HTMLElement>('.b24-table__expand');
+      if (btn && first && btn.parentElement !== first) first.prepend(btn);
+    }
+  }
+  if (tree) {
+    const onToggle = (e: MouseEvent) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('.b24-table__expand');
+      if (!btn || !table.contains(btn)) return;
+      e.stopPropagation();
+      const row = btn.closest('tr')!;
+      setExpanded(row, !isOpen(row));
+    };
+    table.addEventListener('click', onToggle);
+    cleanups.push(() => table.removeEventListener('click', onToggle));
   }
 
   /* ── colgroup ── */
@@ -255,15 +341,26 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   function apply() {
     const colKey = (el: Element) => (el as HTMLElement).dataset?.col || undefined;
     reorderCells(headRow, colKey);
-    for (const body of Array.from(table.tBodies)) for (const row of Array.from(body.rows)) reorderCells(row, colKey);
+    for (const row of [...bodyRows(), ...footRows()]) reorderCells(row, colKey);
     if (colgroup) reorderCells(colgroup, colKey);
     const hidden = new Set(state.hidden);
     table.querySelectorAll<HTMLElement>('[data-col]').forEach((el) => el.classList.toggle('b24-col-hidden', hidden.has(el.dataset.col!)));
+    table.querySelectorAll<HTMLTableCellElement>('[data-cols]').forEach((cell) => {
+      const ks = cell.dataset.cols!.split(',');
+      const span = Number(cell.dataset.colspan) - ks.filter((k) => hidden.has(k)).length;
+      cell.classList.toggle('b24-col-hidden', span <= 0);
+      if (span > 0) cell.colSpan = span;
+    });
+    if (tree) placeTreeCells();
 
     const hasWidths = Object.keys(state.widths).length > 0;
-    table.classList.toggle('b24-datagrid--fixed', hasWidths);
+    const visibleKeys = state.order.filter((k) => !hidden.has(k));
+    // начальные ширины th[data-width]: авто-раскладка их не гарантирует (браузер ужимает столбцы, когда им тесно),
+    // поэтому до первого изменения ширины пользователем считаем раскладку сами: заданные — в px, остальные делят остаток поровну
+    const seeded = !hasWidths && visibleKeys.some((k) => defaultWidths[k] != null);
+    table.classList.toggle('b24-datagrid--fixed', hasWidths || seeded);
     const cols = Array.from(colgroup?.querySelectorAll<HTMLTableColElement>('col') ?? []);
-    if (hasWidths) {
+    if (hasWidths || seeded) {
       let serviceTotal = 0;
       for (const col of cols) {
         const svc = col.dataset.service as keyof typeof SERVICE_WIDTH | 'other' | undefined;
@@ -273,8 +370,16 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         col.style.width = `${w}px`;
         serviceTotal += w;
       }
-      const visibleKeys = state.order.filter((k) => !hidden.has(k));
-      const lay = layoutWidths(visibleKeys, state.widths, serviceTotal, wrap.clientWidth);
+      let widths = state.widths;
+      if (seeded) {
+        const free = visibleKeys.filter((k) => defaultWidths[k] == null);
+        const fixedSum = visibleKeys.reduce((s, k) => s + (defaultWidths[k] ?? 0), 0);
+        // вниз до 0.1px: сумма не больше контейнера, остаток (< 0.5px) — последнему столбцу в layoutWidths; иначе лишние доли
+        // пикселя дают горизонтальную прокрутку, а она меняет высоту обёртки прямо в ResizeObserver
+        const share = Math.max(MIN_COL_WIDTH, Math.floor(((wrap.clientWidth - serviceTotal - fixedSum) / Math.max(1, free.length)) * 10) / 10);
+        widths = Object.fromEntries(visibleKeys.map((k) => [k, defaultWidths[k] ?? share]));
+      }
+      const lay = layoutWidths(visibleKeys, widths, serviceTotal, wrap.clientWidth);
       for (const col of cols) {
         const k = col.dataset.col;
         if (!k) continue;
@@ -404,13 +509,18 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       if (!btn || !table.contains(btn)) return;
       e.stopPropagation();
       currentRow = btn.closest('tr');
-      const allowed = currentRow?.dataset.actions?.split(',').map((s) => s.trim());
+      const row0 = currentRow!;
+      const allowed = row0.dataset.actions?.split(',').map((s) => s.trim()).filter(Boolean);
+      const json = (s: string | undefined): Record<string, string> => { try { return s ? JSON.parse(s) : {}; } catch { return {}; } };
+      const labels = json(row0.dataset.actionLabels);
+      const icons = json(row0.dataset.actionIcons);
       menu.textContent = '';
       for (const a of rowActions) {
         if (allowed && !allowed.includes(a.id)) continue;
         const item = h('button', { type: 'button', class: `b24-menu__item${a.danger ? ' b24-menu__item--danger' : ''}`, role: 'menuitem' });
-        if (a.icon) item.append(html(icon(a.icon)));
-        item.append(h('span', {}, a.label));
+        const ic = (icons[a.id] as IconName | undefined) ?? (typeof a.icon === 'function' ? a.icon(row0) : a.icon);
+        if (ic) item.append(html(icon(ic)));
+        item.append(h('span', {}, labels[a.id] ?? (typeof a.label === 'function' ? a.label(row0) : a.label)));
         item.addEventListener('click', () => {
           const row = currentRow!;
           const id = row.dataset.id ?? '';
@@ -419,6 +529,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         });
         menu.append(item);
       }
+      if (!menu.childElementCount) return; // строке не доступно ни одно действие
       rowMenuDd?.destroy();
       rowMenuDd = dropdown(btn, popup, { placement: 'bottom-start', onClose: () => { rowMenuDd?.destroy(); rowMenuDd = null; } });
       rowMenuDd.open();
@@ -447,7 +558,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   }
   const selectedIds = () => Array.from(table.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]:checked'))
     .map((cb) => cb.closest('tr')?.dataset.id).filter((x): x is string => !!x);
-  const pageRows = () => table.tBodies[0]?.querySelectorAll('tr[data-id]').length ?? 0;
+  const pageRows = () => table.tBodies[0]?.querySelectorAll('tr[data-id]:not([data-parent])').length ?? 0;
   initTableSelection(table); // «выбрать все» и b24:selection — общие с initSortableTable
   const syncCheckAll = () => { syncTableSelection(table); };
   const clearSelection = () => {
@@ -605,6 +716,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       const n = selectedIds().length;
       const ctx = { selected: n, total };
       selCount.textContent = t('Отмечено: {n} / {m}', { n, m: pageRows() });
+      selCount.hidden = !selectable;
       for (const { a, btn, label } of buttons) {
         const when = a.when ?? 'selected';
         btn.hidden = when === 'selected' ? n === 0 : when === 'none' ? n > 0 : false;
@@ -613,7 +725,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         label.textContent = t(a.label, { n, total: total ?? '—' });
         if (a.hint) btn.title = a.hint; else btn.removeAttribute('title');
       }
-      clear.hidden = n === 0;
+      clear.hidden = n === 0 || !selectable;
       renderTotal();
       renderPager();
       panel.hidden = mode === 'auto' && n === 0;
@@ -799,14 +911,14 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   ensureCorner();
   ensureMenuCell(headRow, true);
   markHead();
-  for (const body of Array.from(table.tBodies)) for (const row of Array.from(body.rows)) markRow(row);
+  for (const row of [...bodyRows(), ...footRows()]) markRow(row);
   buildColgroup();
   addSettings();
   addResizers();
   setupRowMenu();
   setupPanel();
   const extra = (cornerInserted ? 1 : 0) + (rowActions.length ? 1 : 0);
-  if (extra) for (const body of Array.from(table.tBodies)) for (const row of Array.from(body.rows)) {
+  if (extra) for (const row of [...bodyRows(), ...footRows()]) {
     if (row.cells.length === 1 && row.cells[0].colSpan > 1) row.cells[0].colSpan += extra;
   }
   apply();
@@ -827,13 +939,17 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
 
   if (typeof ResizeObserver !== 'undefined') {
     let lastW = wrap.clientWidth;
+    let raf = 0;
+    // пересчёт — на следующем кадре: apply() меняет ширину таблицы и высоту обёртки, а это нельзя делать прямо в колбэке
+    // ResizeObserver («loop completed with undelivered notifications»)
     const ro = new ResizeObserver(() => {
       if (wrap.clientWidth === lastW) return;
       lastW = wrap.clientWidth;
-      apply();
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => { if (!dead) apply(); });
     });
     ro.observe(wrap);
-    cleanups.push(() => ro.disconnect());
+    cleanups.push(() => { ro.disconnect(); cancelAnimationFrame(raf); });
   }
 
   const mo = new MutationObserver((records) => {
@@ -843,7 +959,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     });
     if (changed) { apply(); if (Object.keys(editable).length) markEditable(); updatePanel(); }
   });
-  for (const body of Array.from(table.tBodies)) mo.observe(body, { childList: true });
+  for (const part of [...Array.from(table.tBodies), ...(table.tFoot ? [table.tFoot] : [])]) mo.observe(part, { childList: true });
   cleanups.push(() => mo.disconnect());
 
   const api: GridHandle = {
@@ -857,12 +973,13 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       clearGridState(storageKey);
     },
     refresh() {
-      for (const body of Array.from(table.tBodies)) for (const row of Array.from(body.rows)) markRow(row);
+      for (const row of [...bodyRows(), ...footRows()]) markRow(row);
       apply();
       updatePanel();
     },
     getSelectedIds: selectedIds,
     clearSelection,
+    toggleRow(id, expanded) { const row = rowById(id); if (row) setExpanded(row, expanded ?? !isOpen(row)); },
     setTotal(next) { total = next; updatePanel(); },
     setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; updatePanel(); },
     getPagination: () => (pagination ? { ...pagination } : null),

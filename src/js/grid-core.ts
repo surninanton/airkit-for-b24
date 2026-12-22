@@ -138,10 +138,10 @@ export function applyStickyColumns(table: HTMLTableElement, pinned: string[]): v
       lefts[i] = -1;
     }
   });
-  const rows = [headRow, ...Array.from(table.tBodies).flatMap((b) => Array.from(b.rows))];
+  const rows = [headRow, ...Array.from(table.tBodies).flatMap((b) => Array.from(b.rows)), ...(table.tFoot ? Array.from(table.tFoot.rows) : [])];
   for (const row of rows) {
     const rc = Array.from(row.cells);
-    if (rc.length === 1 && rc[0].colSpan > 1) continue;
+    if (rc.some((c) => c.colSpan > 1)) continue; // «пусто», загрузка, «Итого» на несколько столбцов — не прилипают
     rc.forEach((cell, i) => {
       const l = lefts[i] ?? -1;
       const on = l >= 0;

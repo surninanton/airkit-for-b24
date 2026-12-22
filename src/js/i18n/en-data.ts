@@ -416,6 +416,8 @@ export const enData: Record<string, string> = {
   'Закреплён': 'Pinned',
   'Перетащите, чтобы переместить; Alt + стрелки; двойной щелчок — на место': 'Drag to move; Alt + arrows; double-click to reset',
   'Развернуть': 'Expand',
+  'Развернуть строку': 'Expand row',
+  'Свернуть строку': 'Collapse row',
   'вручную': 'manual',
   'Изменить сумму': 'Change amount',
   'Сумма': 'Amount',

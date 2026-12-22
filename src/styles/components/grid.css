@@ -204,6 +204,27 @@ body.b24-col-resizing, body.b24-col-resizing * { cursor: col-resize !important; 
 .b24-grid-settings__pin.is-pinned { color: var(--b24-color-primary); background: var(--b24-color-soft-blue-2); }
 .b24-grid-settings__pin svg { width: 14px; height: 14px; }
 
+/* итоги в tfoot: грид размечает их как строки (служебные ячейки, data-col, порядок, скрытие, ширины) */
+.b24-datagrid tfoot td { font-weight: var(--b24-font-weight-semibold); background: var(--b24-bg-surface-2); border-bottom: 0; }
+.b24-datagrid tfoot td.b24-col-pinned { background: var(--b24-bg-surface-2); }
+.b24-datagrid tfoot td:first-child { border-bottom-left-radius: var(--b24-radius-md); }
+.b24-datagrid tfoot td:last-child { border-bottom-right-radius: var(--b24-radius-md); }
+
+/* ── Раскрываемые строки (дерево): ▸ у родителя, отступ у дочерних — в первом видимом столбце ── */
+.b24-table__expand {
+  display: inline-grid; place-items: center; flex: 0 0 auto;
+  width: 20px; height: 20px; margin: 0 4px 0 -4px; padding: 0;
+  color: var(--b24-text-subtle); background: transparent; border: 0; border-radius: var(--b24-radius-xs);
+  cursor: pointer; vertical-align: middle; transition: transform var(--b24-duration-fast), background-color var(--b24-duration-fast);
+}
+.b24-table__expand:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-table__expand svg { width: 16px; height: 16px; }
+.b24-table__expand:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+tr[aria-expanded="true"] > td > .b24-table__expand { transform: rotate(90deg); }
+.b24-table tr.b24-row-child > td.b24-table__tree-cell { padding-left: calc(14px + var(--b24-level, 1) * 22px) !important; }
+.b24-table tr.b24-row-child > td { color: var(--b24-text-secondary); }
+.b24-table tr.b24-row-child > td.b24-table__tree-cell { color: var(--b24-text-primary); }
+
 /* ── Редактирование в ячейке ── */
 .b24-cell-editable { position: relative; cursor: text; }
 .b24-cell-editable:not(.is-editing):hover { box-shadow: inset 0 0 0 1px var(--b24-border-strong); }

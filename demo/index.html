@@ -263,7 +263,7 @@ B24UI.openSidePanel({ title: 'Сделка #42', content: node, air: true });</p
               <th data-key="stage" aria-sort="none">Стадия</th>
               <th data-key="sum" aria-sort="none" class="b24-table__num" data-edit="number">Сумма</th>
               <th data-key="owner">Ответственный</th>
-              <th data-key="created" aria-sort="descending">Создана</th>
+              <th data-key="created" aria-sort="descending" data-width="150">Создана</th>
               <th data-key="note" data-edit="text">Заметка</th>
               <th data-key="close" data-edit="date">Закрытие</th>
             </tr>
@@ -279,7 +279,27 @@ B24UI.openSidePanel({ title: 'Сделка #42', content: node, air: true });</p
               <td data-value="Уточнить комплектацию">Уточнить комплектацию</td>
               <td>30.10.2026</td>
             </tr>
-            <tr data-id="102">
+            <tr data-id="101-1" data-parent="101" data-actions="">
+              <td class="b24-table__cell-check"></td>
+              <td>Счёт № 12 выставлен<div class="b24-table__muted">Срок оплаты — 5 дней</div></td>
+              <td></td>
+              <td class="b24-table__num" data-sort-value="150000">150 000 ₽</td>
+              <td>Дмитрий Лесников</td>
+              <td data-sort-value="3">2 минуты назад</td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr data-id="101-2" data-parent="101" data-actions="">
+              <td class="b24-table__cell-check"></td>
+              <td>Коммерческое предложение отправлено</td>
+              <td></td>
+              <td class="b24-table__num" data-sort-value="0"></td>
+              <td>Дмитрий Лесников</td>
+              <td data-sort-value="4">вчера</td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr data-id="102" data-action-labels='{"edit":"Перезвонить"}' data-action-icons='{"edit":"phone"}'>
               <td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" aria-label="Выбрать" /></label></td>
               <td><a href="#">Входящий звонок</a> <span class="b24-badge b24-badge--danger b24-badge--sm">Пропущен</span><div class="b24-table__muted">Повторное обращение</div></td>
               <td><span class="b24-stage-mini" style="--stage-color:#ff5752"><span class="b24-stage-mini__bar"><i class="is-done"></i><i></i><i></i><i></i><i></i></span><span class="b24-stage-mini__label">Новая заявка</span></span></td>
@@ -300,6 +320,18 @@ B24UI.openSidePanel({ title: 'Сделка #42', content: node, air: true });</p
               <td></td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr>
+              <td class="b24-table__cell-check"></td>
+              <td>Итого</td>
+              <td></td>
+              <td class="b24-table__num">1 440 000 ₽</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          </tfoot>
         </table>
         <script type="application/json">
         { "rowActions": [
