@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open } from './helpers';
+import { open, isMobile } from './helpers';
 
 type Api = typeof import('../src/js/index');
 
@@ -59,4 +59,42 @@ test('вкладки b24-tabs--glass без --pills: отступы и скру�
   expect(res.padL).toBe('10px');
   expect(res.radius).toBe('6px');
   expect(res.width).toBeLessThan(res.host / 2);
+});
+
+test('меню в шапке оболочки: активный пункт не помещается рядом с «Ещё» — уходит в меню, «Ещё» не обрезана', async ({ page }) => {
+  test.skip(isMobile(page), 'на телефоне меню шапки — отдельной строкой во всю ширину');
+  const { errors } = await open(page, '/index.html');
+  await page.evaluate(() => {
+    const B24UI = (window as unknown as { B24UI: Api }).B24UI;
+    const head = document.createElement('header');
+    head.id = 'sh';
+    head.className = 'b24-shell__header';
+    head.style.cssText = 'width:560px;background:#1f4ea8';
+    head.innerHTML = '<div style="flex:0 0 40px;height:28px"></div><h1 class="b24-shell__title">Кадры и зарплата</h1>'
+      + '<nav class="b24-topnav" data-b24-more>'
+      + '<a class="b24-topnav__item" href="#1" aria-current="page">Ведомости</a><a class="b24-topnav__item" href="#2">Сотрудники</a><a class="b24-topnav__item" href="#3">Начисления</a><a class="b24-topnav__item" href="#4">Отчёты</a>'
+      + '</nav><div style="flex:0 0 220px;height:28px"></div>';
+    document.body.prepend(head);
+    B24UI.initTopnavMore(head.querySelector('.b24-topnav')!);
+  });
+  const nav = page.locator('#sh .b24-topnav');
+  const more = nav.locator('.b24-topnav__more');
+  await expect(more).toBeVisible();
+  const box = await page.evaluate(() => {
+    const n = document.querySelector('#sh .b24-topnav')!.getBoundingClientRect();
+    const m = document.querySelector('#sh .b24-topnav__more')!.getBoundingClientRect();
+    return { navW: n.width, navR: n.right, moreR: m.right, over: document.querySelector('#sh .b24-topnav')!.scrollWidth - document.querySelector('#sh .b24-topnav')!.clientWidth };
+  });
+  expect(box.navW, 'фикстура: под меню мало места').toBeLessThan(200);
+  // «Ещё» целиком в меню, ничего не вылезает
+  expect(box.moreR).toBeLessThanOrEqual(box.navR + 1);
+  expect(box.over).toBeLessThanOrEqual(1);
+  // активный пункт в меню, «Ещё» подсвечена и подписана им
+  await expect(nav.locator('.b24-topnav__item[aria-current="page"]')).toBeHidden();
+  await expect(more).toHaveClass(/is-active/);
+  await expect(more).toHaveText(/Ведомости|Ещё/);
+  await more.click();
+  await expect(page.locator('.b24-topnav-menu:not([hidden]) .b24-menu__item')).toHaveCount(4);
+  await expect(page.locator('.b24-topnav-menu:not([hidden]) .b24-menu__item.is-active')).toHaveText(/Ведомости/);
+  expect(errors()).toEqual([]);
 });

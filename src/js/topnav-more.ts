@@ -48,6 +48,7 @@ export function initTopnavMore(nav: HTMLElement): Destroyable {
       const items = Array.from(nav.querySelectorAll<HTMLElement>(ITEM));
       items.forEach((el) => { el.hidden = false; });
       more.hidden = true;
+      label.textContent = t('Ещё');
       if (!nav.clientWidth) return; // меню скрыто — разложим, когда появится
       // ширина, которую меню получает при всех пунктах (оно сжимается до доступной) — бюджет;
       // пункты по очереди, пока влезают вместе с «Ещё»; открытый пункт — всегда на виду
@@ -84,6 +85,8 @@ export function initTopnavMore(nav: HTMLElement): Destroyable {
           items[i].hidden = true;
           hidden.push(items[i]);
         }
+        // один открытый пункт рядом с «Ещё» всё равно не влез (шапка оболочки: меню сжалось до своего содержимого) — он тоже в меню
+        if (active >= 0 && over()) { items[active].hidden = true; hidden.push(items[active]); active = -1; }
       }
       hidden.sort((a, b) => items.indexOf(a) - items.indexOf(b));
       menu.replaceChildren(...hidden.map((el) => {
@@ -97,7 +100,13 @@ export function initTopnavMore(nav: HTMLElement): Destroyable {
       const sum = hidden.reduce((a, el) => a + (parseInt(el.querySelector('.b24-counter')?.textContent ?? '', 10) || 0), 0);
       badge.hidden = !sum;
       badge.textContent = formatCount99(sum);
-      more.classList.toggle('is-active', hidden.some(isActive));
+      const activeHidden = hidden.find(isActive);
+      more.classList.toggle('is-active', !!activeHidden);
+      // открытый пункт в меню — «Ещё» подписана им («Ведомости ▾»), если так помещается
+      if (activeHidden) {
+        label.textContent = textOf(activeHidden);
+        if (over() || label.scrollWidth > label.clientWidth + 1) label.textContent = t('Ещё');
+      }
     } finally {
       busy = false;
     }

@@ -160,8 +160,9 @@ button.b24-topnav__item { appearance: none; margin: 0; border: 0; background: tr
 /* «Ещё ▾»: пункты, что не поместились, спрятаны в меню (initTopnavMore) */
 .b24-topnav__item[hidden] { display: none; }
 .b24-topnav.has-more { overflow: hidden; min-width: 88px; } /* не сжимается в ноль: «Ещё» всегда виден */
-.b24-topnav__more { flex: 0 0 auto; }
-.b24-topnav__more > svg { width: 14px; height: 14px; opacity: 0.8; }
+.b24-topnav__more { flex: 0 0 auto; min-width: 0; max-width: 100%; }
+.b24-topnav__more > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.b24-topnav__more > svg { flex: 0 0 auto; width: 14px; height: 14px; opacity: 0.8; }
 .b24-topnav-menu .b24-menu__counter { position: static; margin-left: auto; }
 .b24-topnav-menu .b24-menu__item.is-active { font-weight: var(--b24-font-weight-medium); color: var(--b24-color-link); }
 
