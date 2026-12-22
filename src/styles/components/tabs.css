@@ -11,6 +11,8 @@
   scrollbar-width: none;
 }
 .b24-tabs::-webkit-scrollbar { display: none; }
+/* содержимое не липнет к подчёркнутым вкладкам: карточка, свойства, панель вкладки сразу после .b24-tabs — с отступом */
+.b24-tabs:not(.b24-tabs--pills) + :is(.b24-card, .b24-props, .b24-stack, .b24-grid, .b24-table-wrap, .b24-entity, form, section, [data-b24-tab-panel]) { margin-top: var(--b24-space-md); }
 .b24-tabs__item {
   position: relative;
   display: inline-flex;

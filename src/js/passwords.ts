@@ -185,6 +185,46 @@ export function initPasswordField(input: HTMLInputElement, options: PasswordFiel
   return handle;
 }
 
+/* ── Кнопка «Копировать» ──────────────────────────────────── */
+
+export interface CopyButtonOptions {
+  /** подпись для title/aria («Копировать») */
+  label?: string;
+  copiedLabel?: string;
+  /** текстовая подпись рядом с иконкой (по умолчанию только иконка) */
+  text?: boolean;
+  className?: string;
+  onCopied?: (text: string) => void;
+  onError?: (error: unknown) => void;
+}
+
+/**
+ * Иконка-кнопка копирования для любого значения карточки (логин, адрес, номер): та же, что у секретов.
+ * text — строка или функция (можно асинхронная: сходить на сервер). На 2 с — галочка и «Скопировано». Событие b24:copy { text }.
+ */
+export function copyButton(text: string | (() => Promise<string | null> | string | null), options: CopyButtonOptions = {}): HTMLButtonElement {
+  const label = options.label ?? t('Копировать');
+  const btn = h('button', { type: 'button', class: `b24-btn b24-btn--plain b24-btn--sm b24-copy-btn${options.text ? '' : ' b24-btn--icon'}${options.className ? ` ${options.className}` : ''}`, 'aria-label': label, title: label },
+    html(icon('copy', { size: 16 })), ...(options.text ? [h('span', {}, label)] : [])) as HTMLButtonElement;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const reset = () => { btn.classList.remove('is-copied', 'is-error'); btn.title = label; btn.setAttribute('aria-label', label); btn.replaceChildren(html(icon('copy', { size: 16 })), ...(options.text ? [h('span', {}, label)] : [])); };
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      const v = typeof text === 'function' ? await text() : text;
+      if (v == null || v === '' || !(await copyText(v))) throw new Error(t('Не удалось скопировать'));
+      const done = options.copiedLabel ?? t('Скопировано');
+      btn.classList.add('is-copied');
+      btn.title = done; btn.setAttribute('aria-label', done);
+      btn.replaceChildren(html(icon('check', { size: 16 })), ...(options.text ? [h('span', {}, done)] : []));
+      options.onCopied?.(v);
+      btn.dispatchEvent(new CustomEvent('b24:copy', { detail: { text: v }, bubbles: true }));
+    } catch (err) { btn.classList.add('is-error'); btn.title = typeof err === 'string' ? err : (err as Error)?.message || t('Не удалось скопировать'); options.onError?.(err); }
+    finally { btn.disabled = false; if (timer) clearTimeout(timer); timer = setTimeout(reset, 2000); }
+  });
+  return btn;
+}
+
 /* ── Секретное значение в карточке ────────────────────────── */
 
 export interface SecretValueOptions {
@@ -196,8 +236,10 @@ export interface SecretValueOptions {
   onCopy?: () => Promise<string | null> | string | null;
   /** автоскрытие через N секунд после показа (30); 0 — не скрывать */
   autoHide?: number;
-  /** одноразовый код: действителен ещё N секунд по внешнему (серверному) времени — скрыть в этот момент, а не через autoHide от показа; обновлять — setExpiresIn */
+  /** одноразовый код: действителен ещё N секунд по внешнему (серверному) времени — скрыть в этот момент, а не через autoHide от показа; обновлять — setExpiresIn. Считается по performance.now(), как createCountdown */
   expiresIn?: number;
+  /** брать границу из таймера createCountdown: статус «скроется через N с» идёт по нему, на границе периода код прячется (событие b24:countdown-cycle приходит до onCycle таймера — там можно показать новый setValue) */
+  countdown?: { getLeft(): number; element: HTMLElement } | null;
   /** 'digits' — цифры группами «123 456» / «1234 5678» (копируется без пробелов), маска той же длины */
   group?: 'digits';
   /** очистить буфер обмена через N секунд после копирования, если в нём всё ещё наше значение (0 — нет) */
@@ -208,6 +250,8 @@ export interface SecretValueOptions {
   mask?: number | string;
   /** кнопка «Копировать» (true) */
   copy?: boolean;
+  /** текстовые подписи у кнопок («Показать», «Копировать»); по умолчанию только иконки с title */
+  labels?: boolean;
   revealLabel?: string;
   hideLabel?: string;
   copyLabel?: string;
@@ -243,15 +287,21 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     return s.length >= 6 ? s.replace(new RegExp(`(.{${n}})(?=.)`, 'g'), '$1 ') : s;
   };
   const maskText = typeof options.mask === 'string' ? options.mask : grouped('•'.repeat(options.mask ?? (options.group === 'digits' ? 6 : 10)));
-  let expiresAt: number | null = options.expiresIn != null ? Date.now() + options.expiresIn * 1000 : null;
-  const root = h('div', { class: `b24-secret-value${multiline ? ' b24-secret-value--multiline' : ''}`, 'data-b24-ready': true });
-  const text = h(multiline ? 'pre' : 'span', { class: 'b24-secret-value__text', 'aria-label': options.label }, maskText);
+  // по performance.now(), как createCountdown: сдвиг системных часов не разводит кольцо и скрытие
+  let expiresAt: number | null = options.expiresIn != null ? performance.now() + options.expiresIn * 1000 : null;
+  const cd = options.countdown ?? null;
+  const labels = !!options.labels;
+  const root = h('div', { class: `b24-secret-value${multiline ? ' b24-secret-value--multiline' : ''}${labels ? ' b24-secret-value--labels' : ''}`, 'data-b24-ready': true });
+  const text = h('span', { class: 'b24-secret-value__text', 'aria-label': options.label }, maskText);
   const actions = h('span', { class: 'b24-secret-value__actions' });
-  const revealBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-secret-value__reveal', 'aria-pressed': 'false' }, html(icon('eye', { size: 16 })), h('span', {}, options.revealLabel ?? t('Показать'))) as HTMLButtonElement;
-  const copyBtn = copy ? h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-secret-value__copy' }, html(icon('copy', { size: 16 })), h('span', {}, options.copyLabel ?? t('Копировать'))) as HTMLButtonElement : null;
+  const iconBtn = (cls: string, ic: IconName, label: string) => h('button', { type: 'button', class: `b24-btn b24-btn--plain b24-btn--sm ${labels ? '' : 'b24-btn--icon '}${cls}`, 'aria-label': label, title: label }, html(icon(ic, { size: 16 })), ...(labels ? [h('span', {}, label)] : [])) as HTMLButtonElement;
+  const setBtn = (b: HTMLButtonElement, ic: IconName, label: string) => { b.title = label; b.setAttribute('aria-label', label); b.replaceChildren(html(icon(ic, { size: 16 })), ...(labels ? [h('span', {}, label)] : [])); };
+  const revealBtn = iconBtn('b24-secret-value__reveal', 'eye', options.revealLabel ?? t('Показать'));
+  revealBtn.setAttribute('aria-pressed', 'false');
+  const copyBtn = copy ? iconBtn('b24-secret-value__copy b24-copy-btn', 'copy', options.copyLabel ?? t('Копировать')) : null;
   const status = h('span', { class: 'b24-secret-value__status', role: 'status', 'aria-live': 'polite' });
   actions.append(revealBtn, ...(copyBtn ? [copyBtn] : []));
-  root.append(text, actions, status);
+  root.append(text, status, actions); // статус между значением и иконками: иконки прижаты к правому краю, статус — перед ними
   host.append(root);
 
   let value: string | null = null;
@@ -266,16 +316,26 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     if (ms) statusTimer = setTimeout(() => { if (status.textContent === msg) status.textContent = ''; }, ms);
   };
   const stopTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
+  /** until — момент скрытия: performance.now() для expiresIn/countdown, Date.now() для autoHide */
+  let untilPerf = false;
   const tick = () => {
-    const left = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-    if (left <= 0) { hide(); return; }
+    const leftS = cd ? cd.getLeft() : (until - (untilPerf ? performance.now() : Date.now())) / 1000;
+    const left = Math.max(0, Math.ceil(leftS));
+    if (left <= 0 && !cd) { hide(); return; }
     say(t('Скроется через {n} с', { n: left }));
+  };
+  const startTimer = () => {
+    stopTimer();
+    if (cd) { tick(); timer = setInterval(tick, 250); } // чаще секунды, чтобы не отставать от кольца
+    else if (expiresAt != null) { until = expiresAt; untilPerf = true; tick(); if (revealed) timer = setInterval(tick, 1000); }
+    else if (autoHide > 0) { until = Date.now() + autoHide * 1000; untilPerf = false; tick(); timer = setInterval(tick, 1000); }
+    else say('');
   };
   const paint = () => {
     root.classList.toggle('is-revealed', revealed);
     text.textContent = revealed && value != null ? grouped(value) : maskText;
     revealBtn.setAttribute('aria-pressed', String(revealed));
-    revealBtn.replaceChildren(html(icon(revealed ? 'eyeOff' : 'eye', { size: 16 })), h('span', {}, revealed ? options.hideLabel ?? t('Скрыть') : options.revealLabel ?? t('Показать')));
+    setBtn(revealBtn, revealed ? 'eyeOff' : 'eye', revealed ? options.hideLabel ?? t('Скрыть') : options.revealLabel ?? t('Показать'));
   };
   const setEmptyState = () => {
     stopTimer();
@@ -297,9 +357,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     revealed = true;
     root.classList.remove('is-error');
     paint();
-    stopTimer();
-    if (expiresAt != null) { until = expiresAt; tick(); if (revealed) timer = setInterval(tick, 1000); }
-    else if (autoHide > 0) { until = Date.now() + autoHide * 1000; tick(); timer = setInterval(tick, 1000); } else say('');
+    startTimer();
     options.onShow?.();
   };
   function hide() {
@@ -334,8 +392,8 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
       root.classList.remove('is-error');
       if (copyBtn) {
         copyBtn.classList.add('is-copied');
-        copyBtn.querySelector('span')!.textContent = t('Скопировано');
-        setTimeout(() => { if (!dead) { copyBtn.classList.remove('is-copied'); copyBtn.querySelector('span')!.textContent = options.copyLabel ?? t('Копировать'); } }, 2000);
+        setBtn(copyBtn, 'check', t('Скопировано'));
+        setTimeout(() => { if (!dead) { copyBtn.classList.remove('is-copied'); setBtn(copyBtn, 'copy', options.copyLabel ?? t('Копировать')); } }, 2000);
       }
       if (clearClipboard > 0) {
         if (copyTimer) clearTimeout(copyTimer);
@@ -351,6 +409,8 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
   const onVisibility = () => { if (document.visibilityState === 'hidden') hide(); };
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('pagehide', hide);
+  const onCycle = () => { if (revealed) hide(); };
+  cd?.element.addEventListener('b24:countdown-cycle', onCycle);
 
   let dead = false;
   return Object.assign(destroyable(() => {
@@ -360,6 +420,7 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     if (statusTimer) clearTimeout(statusTimer);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', hide);
+    cd?.element.removeEventListener('b24:countdown-cycle', onCycle);
     value = null;
     root.remove();
   }), {
@@ -370,8 +431,8 @@ export function createSecretValue(host: HTMLElement, options: SecretValueOptions
     isRevealed: () => revealed,
     setValue(v: string | null) { if (v == null) hide(); else show(v); },
     setExpiresIn(seconds: number | null) {
-      expiresAt = seconds == null ? null : Date.now() + seconds * 1000;
-      if (revealed) { stopTimer(); if (expiresAt != null) { until = expiresAt; tick(); if (revealed) timer = setInterval(tick, 1000); } else if (autoHide > 0) { until = Date.now() + autoHide * 1000; tick(); timer = setInterval(tick, 1000); } else say(''); }
+      expiresAt = seconds == null ? null : performance.now() + seconds * 1000;
+      if (revealed) startTimer();
     },
   });
 }

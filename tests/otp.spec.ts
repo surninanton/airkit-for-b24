@@ -66,10 +66,21 @@ test('parseOtpAuth, groupDigits; секрет: группировка цифр, 
   await expect(sv.locator('.b24-secret-value__status')).toHaveText(new RegExp(`Скроется через (${Math.ceil(left)}|${Math.ceil(left) - 1}|${Math.ceil(left) + 1}) с`));
   await sv.locator('.b24-secret-value__copy').click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(shown.replace(' ', ''));
-  // setExpiresIn: новый срок
-  await page.evaluate(() => (window as any).__totp.totp.setExpiresIn(2));
-  await expect(sv.locator('.b24-secret-value__status')).toHaveText(/Скроется через [12] с/);
-  await expect(sv).not.toHaveClass(/is-revealed/, { timeout: 4000 });
+  // expiresIn / setExpiresIn без таймера — по performance.now()
+  const exp = await page.evaluate(async () => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div'); document.body.append(host);
+    const s = B.createSecretValue(host, { onReveal: () => '777', expiresIn: 60 });
+    await s.reveal();
+    const first = host.querySelector('.b24-secret-value__status')!.textContent;
+    s.setExpiresIn(1.2);
+    const second = host.querySelector('.b24-secret-value__status')!.textContent;
+    await new Promise((r) => setTimeout(r, 2300));
+    return { first, second, revealed: s.isRevealed() };
+  });
+  expect(exp.first).toBe('Скроется через 60 с');
+  expect(exp.second).toBe('Скроется через 2 с');
+  expect(exp.revealed).toBe(false);
   expect(errors()).toEqual([]);
 });
 
@@ -134,7 +145,7 @@ test('одноразовые коды: счётчик и предупрежде�
   await expect(list.locator('[data-id="c4"]')).toHaveClass(/is-used/);
   await expect(list.locator('[data-id="c4"] .b24-codes__meta')).toContainText('Вы');
   await expect(list.locator('.b24-badge')).toHaveText('Осталось 2 из 5');
-  await list.locator('[data-id="c3"]').getByRole('button', { name: 'Взять' }).click();
+  await list.locator('.b24-codes__take-next').click(); // takeMode 'next': первый свободный — c3
   await expect(list.locator('[data-id="c3"]')).toHaveClass(/is-used/);
   await expect(list.locator('.b24-badge')).toHaveText('Осталось 1 из 5');
   await expect(list.locator('[data-id="c3"] .b24-codes__meta')).toContainText('взят в карточке');
@@ -151,5 +162,50 @@ test('одноразовые коды: счётчик и предупрежде�
   await expect(list.locator('.b24-badge')).toHaveText('Осталось 0 из 1');
   await expect(list.locator('.b24-badge')).toHaveClass(/b24-badge--danger/);
   await expect(list.locator('.b24-codes__warn')).toContainText('закончились');
+  expect(errors()).toEqual([]);
+});
+
+test('0.121: revealUsed и takeMode next; setLeft через границу — onCycle; секрет с countdown прячется на границе до onCycle', async ({ page }) => {
+  const { errors } = await open(page, '/passwords.html');
+  const list = page.locator('#code-list .b24-codes');
+  // использованные — «Показать» есть (revealUsed), «Взять» в строках нет, в шапке одна кнопка
+  const c1 = page.locator('#code-list .b24-codes > .b24-codes__list [data-id="c1"]');
+  await expect(c1.getByRole('button', { name: 'Показать' })).toHaveCount(1);
+  await expect(list.locator('.b24-codes__take')).toHaveCount(0);
+  const takeNext = list.locator('.b24-codes__take-next');
+  await expect(takeNext).toHaveText('Взять код');
+  await takeNext.click();
+  await expect(list.locator('[data-id="c3"]')).toHaveClass(/is-used/);
+  await expect(list.locator('.b24-badge')).toHaveText('Осталось 2 из 5');
+  await c1.getByRole('button', { name: 'Показать' }).click();
+  await expect(list.locator('[data-id="c1"] .b24-codes__code')).toHaveText(/^\d{4} \d{4}$/);
+  const r = await page.evaluate(async () => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div'); document.body.append(host);
+    let cycles = 0;
+    const c = B.createCountdown(host, { period: 30, left: 5, onCycle: () => cycles++ });
+    c.setLeft(4.8); const a = cycles;          // уточнение — не цикл
+    c.setLeft(29); const b = cycles;           // перескочили границу — цикл
+    c.setLeft(0); const c0 = { cycles, left: c.getLeft() }; // ровно на границе — начало периода
+    const c2 = B.createCountdown(document.createElement('div'), { period: 30, left: 5, cycleOnSetLeft: false, onCycle: () => cycles++ });
+    c2.setLeft(29); const d = cycles;
+    // секрет с countdown: прячется на границе, событие приходит до onCycle
+    const sh = document.createElement('div'); document.body.append(sh);
+    const order: string[] = [];
+    const ring = B.createCountdown(document.createElement('div'), { period: 30, left: 10, onCycle: () => order.push('onCycle') });
+    const s = B.createSecretValue(sh, { onReveal: () => '123456', group: 'digits', countdown: ring, onHide: () => order.push('hide') });
+    await s.reveal();
+    const status = sh.querySelector('.b24-secret-value__status')!.textContent;
+    ring.setLeft(25); // перескок — цикл
+    const hidden = !s.isRevealed();
+    c.destroy(); c2.destroy(); ring.destroy(); s.destroy();
+    return { a, b, c0, d, status, order, hidden };
+  });
+  expect(r.a).toBe(0); expect(r.b).toBe(1);
+  expect(r.c0.cycles).toBe(2); expect(r.c0.left).toBeGreaterThan(29.5);
+  expect(r.d).toBe(2);
+  expect(r.status).toBe('Скроется через 10 с');
+  expect(r.order).toEqual(['hide', 'onCycle']);
+  expect(r.hidden).toBe(true);
   expect(errors()).toEqual([]);
 });

@@ -312,7 +312,9 @@ const secret = createSecretValue(cell, {
   multiline: false, mask: 10, label: 'Пароль',
   emptyText: 'SMS за 15 мин не было',   // onReveal вернул null или '' — подпись вместо маски, без «Копировать»
 });
+// кнопки по умолчанию только иконками (title/aria-label); labels: true — с подписями «Показать» / «Копировать»
 // ошибка (reject) — отдельной строкой под значением, кнопки остаются на месте
+cell.append(copyButton('kassa-03', { label: 'Скопировать логин' }));   // та же иконка копирования для логина, адреса, номера
 panel.onClose = () => secret.hide();   // при уходе со страницы прячется сам
 
 const access = createAccessEditor(host, {
@@ -342,8 +344,8 @@ import { createCountdown, initQrInput, parseOtpAuth, createCodeList } from 'airk
 const ring = createCountdown(host, { period: 30, left: 12.4, size: 'sm', variant: 'ring', label: 'Коды сменятся через {n} с', onCycle: () => refreshCode() });
 ring.setLeft(serverLeft); ring.pause(); ring.resume();
 // код TOTP группами «123 456», скрывается в момент смены кода, а не через N с от показа
-const code = createSecretValue(cell, { onReveal: () => api.totp(id), group: 'digits', mask: 6, expiresIn: serverLeft });
-code.setExpiresIn(30);   // новый код — новый срок
+const code = createSecretValue(cell, { onReveal: () => api.totp(id), group: 'digits', mask: 6, countdown: ring });   // граница — из таймера: на смене периода код прячется до onCycle кольца
+// без таймера: expiresIn: serverLeft (по performance.now()) и code.setExpiresIn(30) на новый код
 
 // «Загрузить картинку с QR» + вставка скриншота (Ctrl/⌘+V) + ручной ввод; BarcodeDetector, иначе decoder (например, jsQR) или подсказка
 initQrInput(host, { paste: true, onResult: (text, { otp, source }) => { if (otp) setup(otp.secret, otp.issuer, otp.period); }, decoder: (canvas) => jsQR(...)?.data ?? null });
@@ -353,6 +355,8 @@ parseOtpAuth('otpauth://totp/Example:user@example.com?secret=JBSW…&issuer=Exam
 const list = createCodeList(host, {
   items: [{ id: 'c1', label: '№1', state: 'used', usedBy: 'Анна Выдумкина', usedAt: new Date(), usedHow: 'вход с телефона' }, { id: 'c3', label: '№3', state: 'free' }],
   threshold: 2, onReveal: (id) => api.revealCode(id), onTake: (id) => api.takeCode(id), onMark: (id) => api.markCode(id),
+  revealUsed: true,          // «Показать» и у использованных (просмотр с журналом); свободные без onReveal — без кнопки
+  takeMode: 'next',          // одна кнопка «Взять код» в шапке: onTake(null, null) → приложение само reveal(id, code) + update(id, { state: 'used' })
   history: [{ id: 's1', label: 'Набор от 12.03.2026', revokedAt: '…', revokedBy: 'Иван Примеров', items: [...] }],
 });
 list.update('c3', { state: 'used', usedBy: 'Вы', usedAt: new Date() }); list.reveal('c4', '4471 0928'); list.setItems(items, { left, total });

@@ -60,7 +60,7 @@ export { openEmojiPicker, searchEmoji, getRecentEmoji, type EmojiPickerOptions }
 export { Countdown, QrInput, CodeList, type CountdownProps, type QrInputProps, type CodeListProps } from './Otp';
 export { parseOtpAuth, groupDigits, type OtpAuth, type OneTimeCode, type CodeSet, type CountdownHandle, type QrInputHandle, type CodeListHandle } from '../js/otp';
 export { PasswordInput, SecretValue, AccessEditor, FolderList, type PasswordInputProps, type SecretValueProps, type AccessEditorProps, type FolderListProps } from './Passwords';
-export { passwordStrength, generatePassword, type PasswordStrength, type GenerateOptions, type AccessSubject, type AccessLevel, type AccessRow, type AccessInheritedRow, type FolderItem, type SecretValueHandle, type AccessEditorHandle, type FolderListHandle, type PasswordFieldHandle } from '../js/passwords';
+export { passwordStrength, generatePassword, copyButton, type CopyButtonOptions, type PasswordStrength, type GenerateOptions, type AccessSubject, type AccessLevel, type AccessRow, type AccessInheritedRow, type FolderItem, type SecretValueHandle, type AccessEditorHandle, type FolderListHandle, type PasswordFieldHandle } from '../js/passwords';
 export { templateForm, openTemplateLibrary, type ChatTemplate, type ChatTemplateCollection, type ChatTemplateData, type ChatQuickCollection, type TemplateFormOptions, type TemplateFormResult } from '../js/chat-templates';
 export { createChatReadonlyBar, createChatChannelCatalog, type ChatReadonlyBarOptions, type ChatReadonlyBarHandle, type ChatChannelCatalogItem, type ChatChannelCatalogOptions, type ChatChannelCatalogHandle } from '../js/chat-channel';
 export { pickSendTime, quickSendTimes, sendWhen, type SendTimeOptions, type SendTimeResult } from '../js/send-time';

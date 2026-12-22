@@ -24,8 +24,10 @@ export interface CountdownOptions {
   label?: string | false;
   /** последние N секунд — предупреждение (красное кольцо), по умолчанию 5; 0 — выключить */
   warnAt?: number;
-  /** граница периода (новый цикл) */
+  /** граница периода (новый цикл); вызывается и из setLeft, если новый left перескочил границу (стал больше прежнего) */
   onCycle?: () => void;
+  /** не считать перескок в setLeft за новый цикл (по умолчанию считается) */
+  cycleOnSetLeft?: boolean;
   /** каждая секунда */
   onTick?: (left: number) => void;
 }
@@ -89,13 +91,13 @@ export function createCountdown(host: HTMLElement, options: CountdownOptions = {
       if (label) label.textContent = t(labelTpl, { n: whole });
       root.setAttribute('aria-label', t(labelTpl, { n: whole }));
       options.onTick?.(whole);
-      if (lastWhole >= 0 && whole > lastWhole) { // перешли границу периода
-        options.onCycle?.();
-        root.dispatchEvent(new CustomEvent('b24:countdown-cycle', { bubbles: true }));
-      }
+      const crossed = lastWhole >= 0 && whole > lastWhole; // перешли границу периода
       lastWhole = whole;
+      if (crossed) cycle();
     }
   };
+  // событие раньше колбэка: подписчики (секрет с countdown) успевают спрятать старый код до того, как приложение покажет новый
+  const cycle = () => { root.dispatchEvent(new CustomEvent('b24:countdown-cycle', { bubbles: true })); options.onCycle?.(); };
   const loop = () => { paint(); if (!paused) raf = requestAnimationFrame(loop); };
   // когда вкладка скрыта, rAF стоит — после возвращения кадр сам догонит по performance.now(); границы, пройденные в фоне, дают один onCycle
   const onVis = () => { if (document.visibilityState === 'visible' && !paused) { cancelAnimationFrame(raf); loop(); } };
@@ -105,7 +107,16 @@ export function createCountdown(host: HTMLElement, options: CountdownOptions = {
   return Object.assign(destroyable(() => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVis); root.remove(); }), {
     element: root,
     getLeft: left,
-    setLeft(l: number) { anchorLeft = l; anchor = performance.now(); lastWhole = -1; paint(); },
+    setLeft(l: number) {
+      const prev = left();
+      // ровно на границе (0 или period) — это начало нового периода, без двойного цикла
+      anchorLeft = l <= 0 || l >= period ? period : l;
+      anchor = performance.now();
+      const jumped = anchorLeft > prev + 0.5;
+      lastWhole = Math.ceil(left());
+      paint();
+      if (jumped && options.cycleOnSetLeft !== false) cycle();
+    },
     pause() { if (paused) return; anchorLeft = left(); paused = true; cancelAnimationFrame(raf); paint(); },
     resume() { if (!paused) return; anchor = performance.now(); paused = false; loop(); },
     paused: () => paused,
@@ -301,8 +312,13 @@ export interface CodeListOptions {
   threshold?: number;
   /** показать код по запросу (приложение пишет журнал) */
   onReveal?: (id: string, item: OneTimeCode) => Promise<string> | string;
-  /** «Взять»: приложение показывает код и помечает использованным само */
-  onTake?: (id: string, item: OneTimeCode) => void | Promise<void>;
+  /** «Показать» и у использованных кодов (onReveal получит item со state 'used') */
+  revealUsed?: boolean;
+  /** «Взять»: приложение показывает код и помечает использованным само (reveal/update); в режиме takeMode 'next' — id null */
+  onTake?: (id: string | null, item: OneTimeCode | null) => void | Promise<void>;
+  /** 'row' — «Взять» у каждого свободного кода (по умолчанию); 'next' — одна кнопка «Взять код» в шапке */
+  takeMode?: 'row' | 'next';
+  takeLabel?: string;
   /** «Отметить использованным» */
   onMark?: (id: string, item: OneTimeCode) => void | Promise<void>;
   /** отменённые наборы — свёрнутая история */
@@ -352,23 +368,25 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
   const codeEl = (it: OneTimeCode, interactive: boolean): HTMLElement => {
     const known = revealed.get(it.id) ?? (it.masked === false || (it.code && it.masked == null) ? it.code : undefined);
     const text = h('span', { class: `b24-codes__code${known ? '' : ' is-masked'}` }, known ? show(known) : show('•'.repeat((it.code ?? '12345678').length)));
-    if (!interactive || it.state !== 'free') return text;
+    const usedReveal = it.state === 'used' && !!options.revealUsed && !!(it.code || options.onReveal);
+    if (!interactive || (it.state !== 'free' && !usedReveal)) return text;
     const wrap = h('span', { class: 'b24-codes__value' }, text);
     if (!known && (it.code || options.onReveal)) {
-      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm' }, html(icon('eye', { size: 14 })), h('span', {}, t('Показать')));
+      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-btn--icon', 'aria-label': t('Показать'), title: t('Показать') }, html(icon('eye', { size: 16 })));
       b.addEventListener('click', async () => {
         b.disabled = true;
         try { const c = it.code ?? await options.onReveal!(it.id, it); revealed.set(it.id, c); render(); } catch (err) { b.disabled = false; text.textContent = typeof err === 'string' ? err : (err as Error)?.message || t('Не удалось получить значение'); text.classList.add('is-error'); }
       });
       wrap.append(b);
     }
-    if (options.onTake) {
-      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm' }, t('Взять'));
+    if (it.state !== 'free') return wrap;
+    if (options.onTake && (options.takeMode ?? 'row') === 'row') {
+      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-codes__take', title: t('Показать код, скопировать и отметить использованным') }, t('Взять'));
       b.addEventListener('click', async () => { b.disabled = true; try { await options.onTake!(it.id, it); } finally { b.disabled = false; } });
       wrap.append(b);
     }
     if (options.onMark) {
-      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm', title: t('Отметить использованным') }, html(icon('check', { size: 14 })), h('span', {}, t('Использован')));
+      const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-btn--icon', 'aria-label': t('Использован'), title: t('Отметить использованным') }, html(icon('check', { size: 16 })));
       b.addEventListener('click', async () => { b.disabled = true; try { await options.onMark!(it.id, it); } finally { b.disabled = false; } });
       wrap.append(b);
     }
@@ -391,7 +409,12 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
     head.replaceChildren(
       h('span', { class: 'b24-codes__title' }, options.title ?? t('Одноразовые коды')),
       h('span', { class: `b24-badge b24-badge--sm ${left === 0 ? 'b24-badge--danger' : low ? 'b24-badge--warning' : 'b24-badge--gray'}` }, t('Осталось {n} из {m}', { n: left, m: total })),
-      low ? h('span', { class: 'b24-codes__warn' }, html(icon('warning', { size: 14 })), left === 0 ? t('Коды закончились — создайте новый набор') : t('Кодов мало — создайте новый набор заранее')) : '');
+      low ? h('span', { class: 'b24-codes__warn' }, html(icon('warning', { size: 14 })), left === 0 ? t('Коды закончились — создайте новый набор') : t('Кодов мало — создайте новый набор заранее')) : '',
+      ...(options.onTake && options.takeMode === 'next' ? [(() => {
+        const b = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-codes__take-next', disabled: left === 0 }, options.takeLabel ?? t('Взять код')) as HTMLButtonElement;
+        b.addEventListener('click', async () => { b.disabled = true; try { await options.onTake!(null, null); } finally { b.disabled = false; render(); } });
+        return b;
+      })()] : []));
     list.replaceChildren(...(items.length ? items.map((it) => row(it, true)) : [h('li', { class: 'b24-codes__none' }, options.emptyText ?? t('Кодов нет'))]));
     hist.replaceChildren(...(history.length ? [h('details', { class: 'b24-accordion__item b24-codes__sets' },
       h('summary', { class: 'b24-accordion__head' }, h('span', { class: 'b24-accordion__title' }, t('Отменённые наборы')), h('span', { class: 'b24-counter b24-counter--gray' }, String(history.length))),

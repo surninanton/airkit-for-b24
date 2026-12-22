@@ -78,7 +78,9 @@ test('секретное значение: показать, обратный о
   await expect(pw.locator('.b24-secret-value__status')).toBeHidden();
   // копировать — отдельный onCopy, «Скопировано» на кнопке
   await pw.locator('.b24-secret-value__copy').click();
-  await expect(pw.locator('.b24-secret-value__copy')).toHaveText('Скопировано');
+  await expect(pw.locator('.b24-secret-value__copy')).toHaveClass(/is-copied/);
+  await expect(pw.locator('.b24-secret-value__copy')).toHaveAttribute('title', 'Скопировано');
+  await expect(pw.locator('.b24-secret-value__copy span')).toHaveCount(0); // по умолчанию только иконки
   await expect(page.locator('#sv-log')).toContainText('скопирован пароль');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Kx7!vQ2#pLm9');
   // ошибка
@@ -91,7 +93,8 @@ test('секретное значение: показать, обратный о
   // многострочное без автоскрытия
   const note = page.locator('#sv-note .b24-secret-value');
   await note.locator('.b24-secret-value__reveal').click();
-  await expect(note.locator('pre.b24-secret-value__text')).toContainText('Касса № 3 у входа.');
+  await expect(note.locator('.b24-secret-value__text')).toContainText('Касса № 3 у входа.');
+  expect(await note.locator('.b24-secret-value__text').evaluate((el) => getComputedStyle(el).display)).toBe('block'); // показанное — блоком, скрытое было в строку
   await expect(note.locator('.b24-secret-value__status')).toBeHidden();
   // автоскрытие: отсчёт у кода восстановления (15 с) — ускоряем через фиктивное время
   const rec = page.locator('#sv-recovery .b24-secret-value');
