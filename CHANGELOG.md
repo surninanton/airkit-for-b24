@@ -2,6 +2,36 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.116.0
+
+Ревью кита, волна 5: общие механики вместо копий, соглашения по API, брейкпоинты, документация, тесты на отказ промисов. `dist` и экспорты прежние, новые — добавлены.
+
+- **Клик снаружи и место всплывашки — один код.** `onOutside(targets, handler)` и `placeNear(anchor, el, { side, align, gap, margin, fixed })` в `dom.ts` (экспортируются). На них переведены `dropdown`, `datepicker`/`createCalendar`, `timepicker`, `createFilter`, `popover`, `showFloat`, `createDisclosure`, `openEntityDialog`, поиск в шапке оболочки и `openContextMenu`. Закрытие везде по `pointerdown` в фазе перехвата: `stopPropagation` на странице больше не мешает, на таче закрывается при касании. Переворот вверх у всех учитывает высоту фрейма портала (`viewportHeight()`), а не только у части.
+- **Перетаскивание — общий жест `dragGesture`** (`drag.ts`, экспортируется): ожидание, порог сдвига мышью/пером, долгое касание пальцем, Esc и `pointercancel`, блокировка прокрутки на таче, подавление клика после переноса, снятие слушателей в `destroy`. На нём `enableKanbanDnd` (порог 5px, `touchDelay`), `enableColumnReorder` (столбцы грида) и `createSortable` (ручка — 3px, строка — долгое касание). Дерево, планировщик и порядок блоков остались на `setPointerCapture`.
+- **`setValue(v, { emit })` везде:** `timepicker().setValue`, `multiValue().setValues` и `createFilter().setState(next, { apply })` принимают объект (и прежний `boolean`). Без второго аргумента — тихо, как у `rating` и остальных.
+- **События `b24:<компонент>-change { value }`:** добавлены `b24:segmented-change`, `b24:colors-change`, `b24:calendar-change` (`createCalendar`, `value: Date | null | { from, to }`), `b24:tree-select` (`{ value: ids, item }`), `b24:sortable-change` (`{ value: ids, id, from, to }`), `b24:tags-change` у `createTagSelector` (старое `b24:select { selected }` остаётся). Правило — в README, «Соглашения по классам».
+- ⚠ **`createCombobox({ multiple, name })` пишет `name[]`** — по скрытому полю на значение, как `createTagSelector`, `multiValue` и `createUploader` (значение с запятой больше не ломается). Прежнее одно поле через запятую — `nameFormat: 'csv'`. Одиночный комбобокс — без изменений.
+- **Пагинация:** окно «1 … p-1 p p+1 … N» считает одна функция `pageWindow(page, pages)` (`grid-core`, экспортируется) и в vanilla-гриде, и в React `<Pagination>`; многоточие в React — `.b24-pagination__gap`, как в vanilla.
+- **Шапка чата (`initChatLayout`)** сворачивает кнопки в «⋯» через `data-b24-collapsed`, а не через `hidden`: атрибут `hidden`, поставленный приложением («Закрыть диалог» в чате задачи), больше не снимается при пересчёте ширины. `.b24-chat__head-meta` переносится на вторую строку и обрезается, не вылезая под кнопки.
+- ⚠ **Брейкпоинты сведены к 480 / 640 / 768 / 1024** (1100 — только правая панель чата). Таблица — в начале `src/styles/base.css`. Что сдвинулось:
+
+  | Компонент | Было | Стало |
+  |---|---|---|
+  | Панель задачи `.b24-task`, форма задачи `.b24-taskform` (одна колонка) | 860 | 768 |
+  | Карточка сущности `.b24-entity__cols` (одна колонка) | 860 | 768 |
+  | Страница настроек `.b24-settings` (меню над формой) | 860 | 768 |
+  | Выдача заказов `.b24-pickup` (одна колонка) | 860 | 768 |
+  | Табло очереди `.b24-queue__cols`, промо | 900 | 768 |
+  | Контакты сайта `.b24-contacts` | 860 | 768 |
+  | Раскладка сайта `.b24-site-layout`, бургер `.b24-site-header` (CSS и `initSiteHeader`) | 920 / 960 | 1024 |
+  | Герой с картинкой `.b24-hero` (в столбик) | 960 | 1024 |
+  | Детализация расчёта `.b24-breakdown`, вступление приложения `.b24-app-intro` | 520 | 480 |
+  | Стадии `.b24-stages` (прокрутка), ключ-значение `.b24-kv`, шапка журнала `.b24-logs__head`, шапка уведомлений `.b24-notify__head` | 560 | 640 |
+  | Сопоставление полей `.b24-mapper` | 760 | 768 |
+
+- **README:** справочник служебных функций (~100 экспортов, которых не было в документации), таблица всех атрибутов `data-b24-*` (86), недостающие опции (`NotificationsOptions.title/emptyText`, `NotifySettingsOptions.description`, `ChatAsideOptions.active/mediaLightbox/onTabChange`, `PickUserOptions.placeholder/emptyText`, `ChatChannelCatalogOptions.search/emptyText`, `ChatSearchBarOptions.value/debounce`), новые соглашения.
+- **Тесты** (`tests/review-wave5.spec.ts`): клик снаружи сквозь `stopPropagation`, переворот у края окна, перетаскивание в списке и столбцов грида мышью с Esc, `setValue({ emit })`, события, `name[]` у комбобокса, `pageWindow`, отказ промисов у уведомлений, настроек уведомлений, загрузчика, формы задачи и `pickUser` (кнопки отпускаются, тост об ошибке), шапка чата задачи.
+
 ## 0.115.0
 
 Ревью кита, волна 3 (завершение): структура и два соглашения. `dist`, классы и экспорты из `airkit-for-b24` прежние.

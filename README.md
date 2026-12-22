@@ -70,6 +70,7 @@
   - Лицензионное соглашение (`license`), Контакты (`contacts`) — по желанию;
   - Сайт разработчика, Приложение в Маркетплейсе (по желанию).
 - **Обязательно:** название, поддержка, политика конфиденциальности (`links.privacy`, а не в `extra`). Если чего-то не хватает, кит пишет предупреждение в консоль (`checkVendor`).
+- **Из кода:** `createVendor(container, { name, logo, logoOnDark, icon, app: { name, version }, links: { support, newTicket, privacy, license, contacts, site, marketplace }, extra, onDark, counter, sameOrigin })` — то же без шапки раздела; ссылка — адрес или функция (например, открыть слайдер с обращениями). Handle: `open()`, `close()`, `setCounter(n)`, `destroy()`. `getVendor(el)` вернёт handle блока, который собрала автоинициализация (`[data-b24-vendor]`).
 
 ```html
 <div class="b24-page-header__aside">
@@ -231,6 +232,7 @@ B24UI.bx24.autoFitFrame();         // высота фрейма = высота �
 B24UI.bx24.scrollParent(0);        // прокрутить страницу портала к началу приложения
 
 B24UI.datepicker(input, { mode: 'range', min: new Date() });
+B24UI.createCalendar(box, { mode: 'range', min: new Date(), footer: true, onRangeSelect: (r) => load(r) }); // сетка календаря без попапа; single — value, withTime, onSelect
 B24UI.enableKanbanDnd(board, { onMove: async (m) => (await save(m)) !== false }); // false → карточка вернётся
 // повторный вызов для той же доски не навешивает обработчики второй раз, а заменяет опции; колонки с data-color красит сам
 B24UI.paintKanbanColumns(board);   // после перерисовки innerHTML — перекрасить шапки (--column-color, --column-text)
@@ -245,6 +247,8 @@ B24UI.createFilter(el, { fields, presets, submit: 'get' });  // 'get' → ?filte
 ```
 
 Зоны сброса для стадий, которых нет на доске (скрытые «Выполнен», «Отменён»): `enableKanbanDnd(board, { dropZones: [{ id: 'F', title: 'Выполнен', color: '#29AD49' }, { id: 'C', title: 'Отменён', variant: 'danger' }], onMove })`. Полоса зон появляется внизу видимой части доски только во время перетаскивания, зона под курсором подсвечивается; на узком экране зоны переносятся на несколько строк. Бросок вызывает тот же `onMove({ id, from, to: 'C', index: 0, zone: true })`; `false` возвращает карточку, при успехе в vanilla-режиме карточка убирается с доски. С клавиатуры (Alt+стрелки) зоны недоступны. React: `<Kanban dropZones={…} />`.
+
+`openKanbanQuickAdd(column, { fields, onSave(values, columnId), keepOpen, submitText, onClose })` — та же форма быстрого добавления в конкретной колонке, из своего кода (например, по своей кнопке). Повторный вызов — фокус на уже открытой форме. Handle: `{ element, close }`.
 
 ### Расписание: время запуска
 
@@ -366,9 +370,13 @@ JS: `B24UI.timepicker(input, { step, min, max, hideDisabled, strict, slots, onCh
 B24UI.createTagSelector(el, { name: 'ASSIGNED_BY_ID', load: B24UI.bx24UserLoader(), tabs: [{ id: 'users', title: 'Сотрудники' }] });
 ```
 
+`openEntityDialog(anchor, { items | load(query, tab, signal), tabs, multiple, selected, searchable, creatable, counter, groupBy, footer, onChange, onClose })` — сам диалог выбора под элементом `anchor` (поиск, вкладки, мультивыбор, асинхронная загрузка); теги и редактор полей `user` / `users` строятся на нём. Handle: `getSelected()`, `setSelected(items)`, `refresh()`, `close()`. Пункт — `{ id, entityId, title, subtitle, avatar, icon, tab, group, disabled, data }`; `itemKey(item)` — ключ «entityId:id», `isCreatedItem(item)` — пункт свободного ввода (`creatable`). `bx24UserLoader(extraFilter)` — загрузчик сотрудников через REST портала для `load`.
+
 ### Загрузка файлов
 
 Без `url` и `upload` файлы складываются в настоящий `<input type="file" name>` и уходят с формой в `$_FILES`. С `url` каждый файл уходит POST-запросом (multipart) с прогрессом; из JSON-ответа `{ id, url }` берётся `id`, и id загруженных файлов попадают в скрытые поля `name[]`. Своя загрузка, например в Диск Битрикс24, передаётся через `upload(file, { onProgress, signal })`.
+
+`createUploader(container, { multiple, accept, maxSize, maxFiles, url, fieldName, headers, data, upload, name, files, view: 'list' | 'grid', compact, title, hint, disabled, onChange })` — тот же загрузчик из кода (`maxSize` — в байтах; `files` — уже загруженные). Handle: `getFiles()`, `addFiles(files)`, `remove(uid)`, `clear()`, `whenDone()` (промис, который ждёт окончания всех загрузок), `destroy()`. `formatSize(bytes)` — размер для подписей: `1536` → «1,5 КБ», `0` → пустая строка.
 
 ### Фильтр → REST Битрикс24
 
@@ -494,6 +502,8 @@ const lock = B24UI.createLockScreen({
 await lock.unlocked;
 const stop = B24UI.idleLock({ minutes: 15, onIdle: () => B24UI.createLockScreen({ /* … */ }) });
 ```
+| `initWizard(root)` | мастер `[data-b24-wizard]` вручную. Handle: `index`, `go(i)`, `next()` (промис: прошёл ли шаг), `back()`, `destroy()`. События `b24:wizard-next { index, step, waitUntil(promise) }` и `b24:wizard-finish { values, waitUntil }` |
+| `initSettings(root)` | страницу настроек `[data-b24-settings]` вручную. Handle: `isDirty()`, `markSaved()` (считать текущие значения сохранёнными, например после загрузки с сервера), `destroy()` |
 
 React: `<LockScreen open={locked} users onSubmit onUnlock={() => setLocked(false)} />`, `openPinSetup`, `idleLock`.
 
@@ -517,6 +527,10 @@ React: `<LockScreen open={locked} users onSubmit onUnlock={() => setLocked(false
 | `diffHtml(before, after, { field })` / `<DiffValue>` | «Поле: ~~было~~ → станет», одинаковые — «(без изменений)», пустые — «пусто» |
 | `chipHtml(title, { href, id })` / `<Chip>`, `.b24-chips` | ссылка-чип на карточку «#123 Название» |
 | `.b24-cell-choice` | выбор прямо в ячейке: заголовок, радиокнопки, кнопка |
+| `createEntityEditor(container, { fields, sections, values, onSave(values, changed), onCancel, readonly, emptyText, saveText })` | карточка сущности с просмотром и правкой по секциям (как `BX.UI.EntityEditor`): поля `text`, `textarea`, `number`, `money`, `email`, `phone`, `url`, `select`, `multiselect`, `date`, `datetime`, `boolean`, `user`, `users`. `onSave` может вернуть `{ поле: 'ошибка' }` — поля подсветятся. Handle: `getValues`, `setValues`, `edit(sectionId?)`, `cancel`, `save`, `isEditing`, `destroy`. Из разметки — `[data-b24-editor]` |
+| `enhanceSelect(select, { searchable, placeholder, size, creatable, counter })` | нативный `<select>` (single / multiple) превращается в поле с поиском и тегами; сам `<select>` остаётся в форме. Из разметки — `select[data-b24-combobox]`. Handle: `refresh()`, `destroy()` |
+| `valueField(host, field, value, onChange, { size, ariaLabel })` | поле значения «список, если есть варианты, иначе input» — то, что стоит в колонке значения `createKeyValue` и редактора сопоставления. Handle: `setValue(v)`, `destroy()` |
+| `UPDATE_RULES` | правила обновления поля для `createFieldMapper`: «Всегда перезаписывать», «Только если поле пустое», «Если значение изменилось», «Только при создании» (`always` / `if_empty` / `if_changed` / `never`) |
 
 React: `<Combobox creatable counter groupBy>`, `<KeyValueEditor>`, `<FieldMapper>`, `<LogViewer>`, `<CodeBlock>`, `<JsonView>`, `<DiffValue>`, `<Chip>`; у `<DataTable>` — `rowTone`, `renderExpanded`.
 
@@ -561,6 +575,9 @@ const mapper = B24UI.createFieldMapper(el, {
 | `.b24-badge > .b24-spinner`, `.b24-dot--pulse` | бейдж со спиннером и пульсирующая точка «идёт» |
 | `toast(…)` | одинаковые тосты склеиваются со счётчиком «×3», видимых не больше четырёх |
 | `[data-b24-rating]`, `createRating(host, { name, value, max, readonly })` | оценка звёздами: скрытое поле `data-name`, `data-value`, `data-max` (5), `data-readonly` — только показ, `data-disabled`, `data-size="sm\|lg"`; наведение, клик (повторный — сброс, `data-clearable="false"` — без сброса), стрелки, Home/End, цифры. Событие `b24:rating-change { value }` — только от действий пользователя; `getRating(el).setValue(n)` тихий, `setValue(n, { emit: true })` — с событием |
+| `initTabs(container, onChange?)` | вкладки без автоинициализации: кнопки `[data-b24-tab]`, панели `[data-b24-tab-panel]` ищутся в ближайшем `[data-b24-tabs-scope]` или во всём документе |
+| `initCheckGroup(root)`, `initRange(el)`, `initSecret(root)`, `initColors(root)` | то же, что атрибуты выше, но вручную — для разметки, добавленной уже после `init()`. Возвращают функцию-отписку (она же `.destroy()`) |
+| `initComposer(root, onSubmit?)` | композер таймлайна `[data-b24-composer]` вручную: вкладки `[data-b24-composer-tab]`, отправка `[data-b24-composer-submit]`, «Отмена» `[data-b24-composer-cancel]`. Handle: `focus()`, `clear()`, `destroy()` |
 
 React: `Accordion`, `AccordionItem`, `RadioCards`, `CheckGroup`, `Segmented`, `Range`, `RangePair`, `ColorPicker`, `SecretInput`, `Tree`, `Rating` (`<Rating value onChange readOnly max name />`).
 
@@ -584,10 +601,16 @@ React: `Accordion`, `AccordionItem`, `RadioCards`, `CheckGroup`, `Segmented`, `R
 - **Подключение**: `createChatFeed` и `createChatComposer` можно вызывать прямо на `.b24-chat__main` (после `__head`) или на своих обёртках внутри него — обёртка ленты растягивается сама.
 - **Правая панель диалога**: кнопка `[data-b24-chat-aside]` в шапке показывает и скрывает `.b24-chat__aside` (значок `panelRight`); `initChatLayout(el, { onAsideToggle(open), asideOpen })` или событие `b24-chat-aside-toggle` — запомнить состояние. Содержимое: `createChatAside(el, { tabs: ['members', 'media', 'files', 'links', 'voices', 'pinned'], onLoad(tab, cursor) → { items, next }, onOpen(tab, item) })`; «Участники» — свой `content`. Пример: `demo/chat.html?aside`.
 - **Закрепы списком**: `feed.setPinned([{ id, author, text, color, colorName, scope, canUnpin }])` — полоса «N из M» с сегментным индикатором и цветной меткой, `onPinnedClick(id)`, `onPinnedList()`, `onUnpin(id)`; вкладка «Закреплённые» — `createChatAside({ pinned, onUnpin })`; окно «Закрепить» — `B24UI.pinDialog({ colors: [{ id, name, color }] })` → `{ color, scope }`. Пример: `demo/chat.html?aside`.
-- **Поиск в диалоге с фильтром по реакциям**: `createChatSearchBar(el, { onSearch, reactions: [{ emoji, count }], onReactionFilter(emoji | null) })`, `setReactionFilters(list)`; `input: false` — только фишки под своей строкой поиска. Пример: `demo/chat.html`.
+- **Поиск в диалоге с фильтром по реакциям**: `createChatSearchBar(el, { value, placeholder, onSearch, debounce, reactions: [{ emoji, count }], onReactionFilter(emoji | null) })`, `setReactionFilters(list)`; `value` — начальный запрос, `debounce` — задержка `onSearch` в мс (по умолчанию 250; Enter — сразу); `input: false` — только фишки под своей строкой поиска. Пример: `demo/chat.html`.
+- **Правая панель: вкладки** `createChatAside(host, { tabs, active, onLoad(tab, cursor), onOpen, mediaLightbox, onTabChange, pinned, onUnpin })` — «Участники · Медиа · Файлы · Ссылки · Голосовые · Закреплённые» внутри `.b24-chat__aside`. «Участники» — ваш контент (`tab.content`), остальные подгружаются порциями при прокрутке: `onLoad` возвращает `{ items, next }` (`next` не задан — больше нет). `active` — вкладка при открытии (по умолчанию первая), `onTabChange(tab)` — пользователь переключил вкладку. Клик по плитке «Медиа» открывает лайтбокс; `mediaLightbox: false` — вместо него `onOpen('media', item)`. Handle: `setTab(id)`, `tab`, `setPinned(list)`, `refresh(id?)`, `destroy()`.
+- **Каталог каналов — поиск и пустой список**: `search: false` — без строки поиска (по умолчанию есть); с `onSearch(query)` список не фильтруется, пока вы не вызовете `setChannels(list)`; `emptyText` — текст пустого списка (по умолчанию «Каналов пока нет», при поиске — «Ничего не найдено»).
+- **Мелкие помощники задач** (общие для ленты, списка и слайдера): `taskCard(task, onOpen?)` — плашка в ленте (то, что рисует вложение `type: 'task'`), `fillTaskRow(row, task, { active, unread, chat })` — заполняет строку списка (`ChatListItem.task`), `taskProgress({ done, total }, short?)` — полоса «3 из 6» (`short` — «3/6»), `taskStatusBadge(task)` — бейдж статуса, `taskStatusTone(status)` — тон бейджа (`new` — primary, `progress` — warning, `review` — violet, `done` — success, остальные — gray), `taskClosed(task)` — выполнена, отклонена или отменена, `formatTaskDeadlineShort(at)` — для списка: «18:00» сегодня, «завтра», «24 дек.», «вчера», `overdueFor(ms)` — «2 часа», «3 дня», «1 месяц» (насколько просрочена). `DEFAULT_TASK_FILTERS()` — чипы `createTaskListBar` по умолчанию, `TASK_GROUP_LABELS` — подписи групп «Просрочено / Сегодня / Позже / Без срока / Выполненные».
+- **Меню строки**: `chatMenuItems(actions, item)` превращает `[{ label, icon, swatch, danger, disabled, checked, separator, children, onClick(item) }]` в пункты контекстного меню: так строятся меню диалога и пункта рейла (правый клик, долгое нажатие, Shift+F10).
+- **Время отправки**: `quickSendTimes(now?)` — быстрые варианты окна `pickSendTime` («Сегодня в 20:00», «Завтра в 09:00», «Завтра в 12:00», «В понедельник в 09:00»; прошедшие и ближе минуты отбрасываются), `sendWhen(at)` — подпись «Завтра, 09:00».
 - **«Избранное»**: в списке диалогов элемент `{ saved: true, name: 'Избранное' }` — значок-закладка вместо аватара, всегда первым; пункт меню сообщения «В избранное» — `onSaveToFavorites(id, message)`. Пример: `demo/chat.html?saved`.
 - **Поле ответа** `createChatComposer(host, { onSend, onAttach, quickReplies })`: textarea растёт с текстом, Enter — отправить, Shift+Enter — новая строка (`enterToSend: false` — по Ctrl/⌘+Enter), скрепка, быстрые ответы над полем, `slots.attachments` — превью вложений, `slots.actions` — свои кнопки. `false` или исключение из `onSend` — текст остаётся. `setDisabled(true, 'Диалог закрыт')` — вместо поля строка с причиной. **Папки быстрых ответов:** `quickReplies` — строки, объекты `{ text, title?, folder? }` или `{ folders: [{ name, items }] }`. Первая папка — чипами над полем (`title` — подпись, `text` — что вставится), остальные — кнопка «Шаблоны ▾» с подменю по папкам; при 8+ шаблонах в меню есть поиск по всем папкам. `onQuickReplyCreate` / `onQuickReplyManage` добавляют пункты «Новый шаблон…» и «Все шаблоны…» (кнопка появляется и при одной папке). `setQuickReplies(list)` принимает те же форматы.
   - **Шаблоны коллекциями**: `templates: { collections, templates: [{ id, title, text, collections: [id] }] }`, `quickCollections: [{ id, name, count }]` (чипы над полем), колбэки `onTemplatePick`, `onCollectionStar`, `onTemplateEdit`, `onTemplateCreate(collectionId?)`, `onCollectionRename`; кнопка «Шаблоны» открывает окно «Все шаблоны»: коллекции вкладками (не влезшие — в «Ещё ▾»), меню «⋯» / правый клик у вкладки (★ над полем, переименовать, удалить), внизу «Добавить ▾» (шаблон / коллекцию). Форма шаблона — `B24UI.templateForm({ template, collections })` → `{ title, text, collections } | { remove: true } | null`. Обновление данных — `composer.setTemplates(data)` / `setQuickCollections(list)`. Пример: `demo/chat.html?tpl`.
+  - **Окно «Все шаблоны»**: `openTemplateLibrary({ data: () => ({ collections, templates }), isStarred(id), onPick(template), onStar, onEdit, onCreate(collectionId?), onRenameCollection, onDeleteCollection, onCreateCollection, tab, onTab, onClose })` — поиск, коллекции вкладками (не влезшие — в «Ещё ▾»), список шаблонов активной коллекции; действия коллекции — меню «⋯» у вкладки и правый клик. Клик по шаблону вызывает `onPick` и закрывает окно. Handle: `refresh()`, `close()`, `element`.
 
 ```js
 const list = B24UI.createChatList(listEl, { items: dialogs, value: 'd1', onSelect: openDialog });
@@ -630,8 +653,8 @@ const feed = B24UI.createChatFeed(feedEl, {
 - **Подпись чипов реакций**: `reactionsHint` — общая приписка в подсказке («Нажмите, чтобы поставить или убрать свою»).
 - **Реакции внутри пузыря, как в Telegram**: `reactionsInBubble: true` у ленты (в React — `<ChatFeed reactionsInBubble>`) — чипы после текста и вложений, в одной строке с временем и статусом (по умолчанию — под пузырём). В чипе вместо числа аватары поставивших: `ChatReaction.avatars: (string | { name, src? })[]` — до трёх кружков 18px с наложением (строка — имя, инициалы; `src` — картинка); при `count > 3` — число. Без `avatars` при `reactionsInBubble` аватары-инициалы строятся по `users`; без `reactionsInBubble` — число, как раньше. Клик, `onReact`, подсказка и `feed.update(id, { reactions })` работают как прежде.
 - **Лайтбокс**: `openLightbox(items, start, { label, prevLabel, nextLabel })` — свои подписи вместо «Просмотр скриншота».
-- **Настройки уведомлений**: `openNotifySettings({ groups: [{ title, types: [{ id, label, hint }] }], channels: [{ id, label, hint, disabled, soon }], values: { [тип]: { [канал]: bool } }, locked: { [тип]: { [канал]: true | 'подсказка' } }, hints, dnd, onDndChange, dndChannels, quiet: { on, from, to }, onQuietChange, onChange(type, channel, on, values), onSave(state) })` — слайдер «Настройки уведомлений»: сверху «Не беспокоить» (столбцы из `dndChannels` приглушаются) и «Тихие часы с … до …», ниже таблица «тип × канал» с переключателями, заголовками групп и липкой шапкой столбцов; канал с `disabled` + `soon` — выключен и помечен «скоро»; заблокированная ячейка — `locked` (строка — подсказка). С `onSave` — «Сохранить / Отмена» (`state = { values, dnd, quiet }`, вернуть `false` — не закрывать), без — автосохранение через `onChange` и «Закрыть». В узком месте (контейнер < 600px) строки становятся карточками. `createNotifySettings(host, …)` — то же без слайдера; handle: `getState`, `getValues`, `setValues`, `setDnd`, `setQuiet`. В центре уведомлений пункт «•••» → «Настройки уведомлений» — опция `onSettings`. Демо: `chat.html`, колокольчик → «•••».
-- **Центр уведомлений** (колокольчик): `openNotifications({ items, onAction, onRead, onRemove, onClear, onReadAll, onFilter, onLoadMore, hasMore, sound, onSoundChange, dnd, onDndChange, menu, onOpen, onCountChange })` → панель справа (на телефоне — на весь экран); `createNotifications(host, …)` — то же содержимое в своём месте. Шапка: колокольчик, «Уведомления», «Фильтр + поиск» (с `onFilter` — на сервере, без него — по загруженным), «Очистить все», «•••» («Прочитать все», «Звук уведомлений», «Не беспокоить» с галочками, свои пункты `menu`). Секция «Нужна ваша реакция N» — уведомления с `actions: [{ id, label, primary }]`: кнопки (основная и вторичные; `onAction(id, actionId)` может вернуть Promise), после ответа — `update(id, { answered: 'Подтверждено' })`. Ниже — обычные уведомления по дням («Сегодня», «Вчера», дата): аватар автора или значок (`icon`, `color`), имя или `title`, текст с разметкой чата (жирное, ссылки `[текст](https://…)`), время справа внизу, точка непрочитанного; клик — прочитано (`onRead`) и `onOpen`, по наведению ✓ и ×. Прокрутка вниз — `onLoadMore` + `append(items)` / `setHasMore`. Handle: `setItems`, `prepend` (новые), `append`, `update`, `remove`, `unreadCount`, `getItems`, `setSound`, `setDnd`, `panel`. Бейдж на колокольчике — `onCountChange(n)` → `bar.setActions([{ id: 'bell', counter: n, … }])`. Демо: `chat.html`, колокольчик в правой панели.
+- **Настройки уведомлений**: `openNotifySettings({ groups: [{ title, types: [{ id, label, hint }] }], channels: [{ id, label, hint, disabled, soon }], values: { [тип]: { [канал]: bool } }, locked: { [тип]: { [канал]: true | 'подсказка' } }, hints, dnd, onDndChange, dndChannels, quiet: { on, from, to }, onQuietChange, onChange(type, channel, on, values), onSave(state), description })` — слайдер «Настройки уведомлений»: сверху «Не беспокоить» (столбцы из `dndChannels` приглушаются) и «Тихие часы с … до …», ниже таблица «тип × канал» с переключателями, заголовками групп и липкой шапкой столбцов; канал с `disabled` + `soon` — выключен и помечен «скоро»; заблокированная ячейка — `locked` (строка — подсказка). С `onSave` — «Сохранить / Отмена» (`state = { values, dnd, quiet }`, вернуть `false` — не закрывать), без — автосохранение через `onChange` и «Закрыть». `description` — подпись над таблицей. В узком месте (контейнер < 600px) строки становятся карточками. `createNotifySettings(host, …)` — то же без слайдера; handle: `getState`, `getValues`, `setValues`, `setDnd`, `setQuiet`. В центре уведомлений пункт «•••» → «Настройки уведомлений» — опция `onSettings`. Демо: `chat.html`, колокольчик → «•••».
+- **Центр уведомлений** (колокольчик): `openNotifications({ items, title, onAction, onRead, onRemove, onClear, onReadAll, onFilter, onLoadMore, hasMore, sound, onSoundChange, dnd, onDndChange, menu, onOpen, onCountChange, emptyText })` → панель справа (на телефоне — на весь экран); `createNotifications(host, …)` — то же содержимое в своём месте. Шапка: колокольчик, «Уведомления», «Фильтр + поиск» (с `onFilter` — на сервере, без него — по загруженным), «Очистить все», «•••» («Прочитать все», «Звук уведомлений», «Не беспокоить» с галочками, свои пункты `menu`). Секция «Нужна ваша реакция N» — уведомления с `actions: [{ id, label, primary }]`: кнопки (основная и вторичные; `onAction(id, actionId)` может вернуть Promise), после ответа — `update(id, { answered: 'Подтверждено' })`. Ниже — обычные уведомления по дням («Сегодня», «Вчера», дата): аватар автора или значок (`icon`, `color`), имя или `title`, текст с разметкой чата (жирное, ссылки `[текст](https://…)`), время справа внизу, точка непрочитанного; клик — прочитано (`onRead`) и `onOpen`, по наведению ✓ и ×. Прокрутка вниз — `onLoadMore` + `append(items)` / `setHasMore`. Handle: `setItems`, `prepend` (новые), `append`, `update`, `remove`, `unreadCount`, `getItems`, `setSound`, `setDnd`, `panel`. Бейдж на колокольчике — `onCountChange(n)` → `bar.setActions([{ id: 'bell', counter: n, … }])`. `title` — заголовок вместо «Уведомления» (он же имя ленты для скринридера), `emptyText` — текст пустого списка (по умолчанию «Уведомлений нет»; при поиске — «Ничего не найдено»). Демо: `chat.html`, колокольчик в правой панели.
 - **Окно чата**: `openChatDock({ headExtra: node })` или `dock.slots.head` — свои кнопки и аватары в шапке («Пригласить», приглашённые); в свёрнутом окне скрыты.
 - **Участники**: `Member.actions: [{ id, label, icon, danger }]` + `onAction(actionId, member)` — кнопки справа («Удалить из чата»), клик не вызывает `onSelect`.
 - **Группы в списке диалогов**: `ChatListItem.group: 'Покупатели'` — заголовок перед первым диалогом группы (порядок — как в items).
@@ -656,7 +679,7 @@ React: `<MessengerBar items value onSelect onAll actions />`, `<ChatDock id name
 ### Люди: участники и выбор сотрудника
 
 - **Список участников** `createMemberList(host, { items, onSelect, title })` — аватар с точкой `status` (`'online' | 'away'`), имя, подпись `caption` (должность, «в сети»), `meta` справа («Админ»), `self: true` — отметка «вы», строка неактивна (`selfSelectable: true` — можно выбрать), `disabled`. `title: 'Участники'` — заголовок с числом. Без `onSelect` строки не кликаются. `compact` — мельче, для узкой колонки и окна чата. Хорошо встаёт в `.b24-chat__aside`. `setItems`, `update(id, patch)`, `setSelected(ids)`.
-- **Выбор сотрудника** `pickUser({ users, title, multiple, exclude, selected })` — модалка с поиском по имени и должности (каждое слово — начало слова, «ё» = «е»), ↓ из поиска — в список, Enter — первый найденный. Один человек — клик сразу закрывает окно, промис резолвится `Member`; `multiple: true` — галочки и кнопка «Выбрать (N)» (`okText`), резолвится `Member[]`. Отмена / Esc — `null`. `exclude` — скрыть уже добавленных; поиск по серверу — `load: (query, signal) => Promise<Member[]>` вместо `users`. Фильтр отдельно — `matchMember(member, query)`.
+- **Выбор сотрудника** `pickUser({ users, title, placeholder, emptyText, multiple, exclude, selected })` — модалка с поиском по имени и должности (каждое слово — начало слова, «ё» = «е»), ↓ из поиска — в список, Enter — первый найденный. Один человек — клик сразу закрывает окно, промис резолвится `Member`; `multiple: true` — галочки и кнопка «Выбрать (N)» (`okText`), резолвится `Member[]`. Отмена / Esc — `null`. `exclude` — скрыть уже добавленных; поиск по серверу — `load: (query, signal) => Promise<Member[]>` вместо `users`. `placeholder` — подсказка в строке поиска, `emptyText` — текст, когда никого не нашлось (по умолчанию «Никого не нашлось»). Фильтр отдельно — `matchMember(member, query)`.
 
 ```js
 B24UI.createMemberList(asideEl, { title: 'Участники', items: [{ id: '1', name: 'Марина Ковалёва', caption: 'Управляющая', status: 'online', self: true }], onSelect: openProfile });
@@ -793,6 +816,7 @@ bar.setActions([{ id: 'phone', icon: 'phone', label: 'Телефон', variant: 
 ## Оболочка без перезагрузки: embed и меню на лету
 
 - **Режим embed** — страница без оболочки (во фрейме, во время звонка): `setEmbed(true)` или `?embed=1` (также `window.name = 'b24-embed'`, `<html data-b24-embed>`; `init()` включает сам, `isEmbed()`). Скрываются сайдбар и шапка оболочки, подвал и панель мессенджера, контент на всю страницу (`html.b24-embed`). В React — `<AppShell embed>`.
+- **Вручную**: `initEmbed()` включает режим, если страница открыта как встраиваемая, и возвращает `true` или `false` (`init()` вызывает её сам при старте).
 - **Подсветка по адресу**: `setShellActive(url)` ставит `aria-current="page"` на пункт сайдбара и меню раздела, который ведёт на url (точное совпадение, затем самый длинный общий путь; нет подходящего — подсветка не меняется). `watchShellActive()` делает это сам при `popstate`, `hashchange`, `history.pushState / replaceState`.
 - **Меню на лету**: `setSidebar(nav, [{ title, items: [{ label, href, icon, counter, active }] }])`, `setTopNav(nav, items)` (пункты меню раздела пересобираются, «Ещё ▾» пересчитывается сама), `setNavCounter(url | подпись, n)` — счётчик на пункте («Пропущенные 3»).
 
@@ -893,6 +917,11 @@ React: `<Scheduler resources events bands onChange …>`.
 | `.b24-breadcrumbs` (`--glass`) | хлебные крошки (`<ol>`, `aria-current="page"`) |
 | `.b24-changelog` | история версий: версия, дата, пункты с бейджами |
 | `.b24-site-layout` | две колонки (контент + боковая 320px), на ≤920px — одна |
+| `initGallery(root)` | лайтбокс галереи вручную: ссылки `a.b24-gallery__item` или `a[data-b24-gallery-item]`. Handle: `open(index?)`, `destroy()` |
+| `initSiteHeader(header)`, `initTopnav(nav)`, `initAnchorNav(nav)` | шапка сайта (бургер на ≤960px, группы меню, плотный фон при прокрутке), верхнее меню («☰ Раздел» на ≤768px) и якорное меню (подсветка секции на экране) вручную; то же делают `[data-b24-site-header]`, `[data-b24-topnav]`, `[data-b24-anchor-nav]`. Возвращают функцию-отписку |
+| `initVideo(a)` | видео с постером `a.b24-video[data-b24-video]`: по клику плеер на месте постера (`data-embed` — iframe) |
+| `initCookieNotice(el)` | уведомление `[data-b24-cookie]`: показывается, пока не нажата кнопка `[data-b24-cookie-accept]` (выбор запоминается в `localStorage`) |
+| `initThemeSwitch(btn)` | переключатель светлой и тёмной темы `[data-b24-theme-switch]`: ставит `data-b24-theme` на `<html>` и запоминает выбор; `applyStoredTheme()` в `<head>` убирает вспышку светлой темы |
 
 
 ### Корпоративный сайт: раскладка и маркетинговые блоки
@@ -970,6 +999,155 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 
 **Таблицы:** `initTableSelection(table)` — «выбрать все» (`thead input[data-b24-check-all]`), `aria-selected` строк и событие `b24:selection { count }`; её вызывают и `initSortableTable`, и `initGrid`, так что грид не зависит от `data-b24-sortable`. `syncTableSelection(table)` — пересчитать вручную после замены строк.
 
+## Справочник служебных функций
+
+Мелкие функции и константы, которые кит экспортирует и использует сам. В приложении они нужны редко, но удобны, когда свой экран должен выглядеть и считать так же, как компоненты кита. Основные компоненты описаны в разделах выше.
+
+| Функция | Что делает |
+|---|---|
+| `escapeHtml(value)` | экранирует `& < > " '` для вставки в HTML-строку; `null` и `undefined` дают пустую строку |
+| `copyText(text): Promise<boolean>` | копирует текст в буфер (`navigator.clipboard`, без него — `execCommand`); `true`, если получилось. Её вызывает кнопка `[data-b24-copy]` |
+| `destroyable(fn): Destroyable` | делает из функции-отписки объект с тем же `.destroy()`: так `init*` и `enable*` возвращают одинаковый handle |
+| `delegateGlobalEvents()` | вешает на документ общие обработчики кликов: `[data-b24-dismiss]`, `[data-b24-copy]`, раскрывающиеся строки таблицы, `[data-b24-shell-toggle]`. Один раз на страницу, `init()` вызывает её сам |
+| `getTheme(root?)` | текущая тема контейнера: `light`, `dark` или `auto` (читает `data-b24-theme`, по умолчанию `light`); ставит тему `setTheme(theme, root?)` |
+| `getLocale()` | язык подписей: `ru`, `en` или добавленный через `addMessages` (см. «Язык подписей») |
+| `readJsonConfig<T>(el, attr = 'b24Filter')` | читает JSON-конфиг из `<script type="application/json">` внутри `el` или из элемента по селектору в атрибуте (`data-b24-filter="#config"`); `null`, если конфига нет |
+| `warnLayout(root?): number` | пишет замечания `checkLayout()` о компоновке шапки в консоль (по разу на элемент) и возвращает их число. `init()` вызывает её сам; выключить — `<html data-b24-layout-check="off">` |
+| `scrollIntoCenter(row, item, smooth?)` | прокручивает ряд `row` так, чтобы `item` стоял по центру (у краёв прижимается к началу или концу); так ведёт себя `stagePicker` |
+| `autoResize(textarea): () => void` | высота поля по тексту с учётом рамки; прокрутка появляется, только когда поле упёрлось в `max-height`. Возвращает отписку |
+| `closeAllSidePanels(): Promise<void[]>` | закрывает все открытые слайдеры `openSidePanel`, начиная с верхнего |
+| `clearAirWallpaper(root?)` | снимает обои, поставленные `setAirWallpaper`: убирает переменные `--b24-wp-*`, `--b24-air-bg-image` и `data-b24-wallpaper` |
+| `scrimFor(lightest, ratio): number` | степень затемнения, при которой самый светлый пиксель зоны даёт белому тексту контраст `ratio` (внутренняя часть расчёта обоев) |
+| `iconNames` | массив имён всех встроенных значков для `icon(name)` (удобно для выбора значка в настройках) |
+| `initials(name)` | инициалы из первых букв двух первых слов; слова без букв и цифр (эмодзи, знаки) пропускаются |
+| `avatarColor(name)` | стабильный цвет фона аватара по имени |
+| `chartColor(i, series?)` | цвет серии графика: `series.color` или `var(--b24-chart-N)`, палитра из шести цветов по кругу |
+| `importantColor(c?)` | ключ палитры важного сообщения (`blue`, `green`, `yellow`, `coral`) или CSS-цвет в CSS-цвет; без значения — голубой |
+| `notificationsLabel(n)` | «5 уведомлений» со склонением |
+| `chatMenuItems(actions, item)` | действия строки (`label`, `icon`, `swatch`, `danger`, `checked`, `separator`, `children`, `onClick`) в пункты контекстного меню |
+| `formatChatListTime(value, now?)` | время в списке диалогов: сегодня «14:05», вчера «вчера», за неделю «пн», раньше «12.11», в прошлом году «12.11.25» |
+| `formatChatDay(value, now?)` | разделитель дат в ленте: «Сегодня», «Вчера», «16 ноября», «16 ноября 2025» |
+| `formatTimelineTime(date, now?)` | время записи ленты сущности: сегодня «14:05», вчера «вчера, 09:12», раньше «12 сентября, 18:00» |
+| `formatCallTime(sec)`, `formatAudioTime(sec)`, `formatCallDuration(sec)` | длительность: `125` → «2:05», от часа — «1:02:05». `formatAudioTime` для неизвестной длины даёт «—:—», `formatCallDuration` — пустую строку (строку отдаёт как есть) |
+| `formatSize(bytes)` | размер файла: `1536` → «1,5 КБ», `0` → пустая строка |
+| `parseTime(value)`, `formatTime(minutes)` | время и минуты от полуночи: `parseTime('930')` → `570`, `'9'` → `540`, `'9:30'`, `'09.30'`, `'9 30'` понимает тоже, непонятное даёт `null`; `formatTime(570)` → «09:30» |
+| `quickSendTimes(now?)`, `sendWhen(at, now?)` | быстрые варианты времени отправки и подпись «Завтра, 09:00» (см. «Чаты») |
+| `rememberEmoji(e)` | кладёт эмодзи в «недавние» (до 24 штук, хранилище кита); читает их `getRecentEmoji()` |
+| `EMOJI_CATEGORIES` | категории панели эмодзи: `[{ id, label, emojis: [{ e, k }] }]`, где `e` — символ, `k` — ключевые слова для поиска |
+| `layoutReceipt(lines, width)`, `wrapReceiptText(text, width)` | раскладка ленты чека в ряды фиксированной ширины в «ячейках» принтера (32 для 58 мм, 48 для 80 мм) и перенос текста по словам: слово длиннее строки режется |
+| `pickupProgress(order)`, `pickupReady(order)` | процент собранных позиций заказа выдачи и признак «готов» (`order.ready` или все позиции собраны) |
+| `itemKey(item)`, `isCreatedItem(item)` | ключ пункта диалога выбора «entityId:id» и признак пункта свободного ввода |
+| `loadGridState(key)`, `saveGridState(key, state)`, `clearGridState(key)` | состояние грида (порядок, ширины, скрытые и закреплённые столбцы) в хранилище кита под ключом `b24-grid:<key>`. Без `key` ничего не делают |
+| `normalizeGridState(keys, saved?, defaultHidden?, defaultPinned?)` | сводит сохранённое состояние с актуальным набором столбцов: новые идут в конец, пропавшие выбрасываются |
+| `moveColumn(order, key, beforeKey)`, `measureColumn(table, key)`, `startColumnResize(e, th, { min, onMove, onEnd })` | перенос ключа столбца перед другим (`null` — в конец), ширина «по содержимому» (двойной клик по границе) и перетаскивание границы столбца |
+| `initRepeater(root)`, `initSortableTable(table)`, `initTabs(container, onChange?)` | вручную то, что делают `[data-b24-repeater]`, `table[data-b24-sortable]` и `[data-b24-tabs]` |
+| `initEntityOpen()`, `initEmbed()` | клики по `[data-b24-entity-open]` и режим embed; `init()` включает оба сам |
+| `REPO_URL` | адрес репозитория кита; на него ведёт подвал `creditHtml()` / `<Credit>` |
+| `UPDATE_RULES` | правила обновления поля для `createFieldMapper` (см. «Редакторы полей») |
+
+## Атрибуты data-b24-*
+
+Все атрибуты `data-b24-*`, которые читают скрипты и стили кита. Автоинициализация (`init()`) находит их сама; повторный `B24UI.init(root)` безопасен. Подробности и параметры — в разделах про каждый компонент.
+
+**Автоинициализация компонентов**
+
+| Атрибут | Где ставится | Что делает |
+|---|---|---|
+| `data-b24-dropdown="#menu"` | кнопка | открывает `.b24-popup` с меню |
+| `data-b24-tabs` | контейнер вкладок | вкладки: кнопки `[data-b24-tab="id"]`, панели `[data-b24-tab-panel="id"]`; при смене — событие `b24:tab-change { id }` |
+| `data-b24-tab`, `data-b24-tab-panel` | кнопка вкладки, панель | пара вкладка и панель с одним `id` |
+| `data-b24-tabs-scope` | общий предок | ограничивает поиск панелей: без него панели ищутся по всему документу |
+| `data-b24-sortable` | `table` | сортировка по клику на `th[aria-sort]`; значение ячейки — `data-sort-value` или текст |
+| `data-b24-check-all` | `input` в `thead` | «выбрать все»; событие `b24:selection { count }` |
+| `data-b24-datepicker` | `input` | календарь; `="range"` — период в одном поле. Параметры: `data-min`, `data-max` (дата или `today`), `data-time` |
+| `data-b24-datepicker-toggle` | значок в `.b24-input-group` | клик по значку открывает календарь поля |
+| `data-b24-to="#id"` | первое поле периода | второе поле диапазона дат |
+| `data-b24-timepicker` | `input` | выбор времени: `data-step`, `data-min`, `data-max`, `data-strict="false"` |
+| `data-b24-multi` | контейнер | несколько значений тегами: `data-type`, `data-name`, `data-max`, `data-values` |
+| `data-b24-combobox` | `select` | поле с поиском и тегами; `data-search="false"`, `data-creatable`, `data-counter` |
+| `data-b24-entity-selector` | контейнер | выбор сотрудников и сущностей тегами; конфиг — JSON внутри |
+| `data-b24-uploader` | контейнер | загрузчик: `data-name`, `data-url`, `data-accept`, `data-max-size`, `data-single`, `data-view` |
+| `data-b24-editor` | контейнер | карточка с полями; конфиг — JSON внутри; событие `b24:editor-save` |
+| `data-b24-composer` | блок композера | композер таймлайна; событие `b24:composer-submit { text, tab }` |
+| `data-b24-composer-tab="id"` | кнопка вкладки в композере | переключает режим («Комментарий», «Дело»…); `data-placeholder` — подсказка поля |
+| `data-b24-composer-submit` | кнопка | отправка |
+| `data-b24-composer-cancel` | кнопка | очищает поле и сворачивает композер |
+| `data-b24-pin` | кнопка в записи ленты | закрепляет запись вверху ленты |
+| `data-b24-filter` | контейнер | фильтр; конфиг — JSON внутри или `="#config-id"` |
+| `data-b24-kanban` | доска | drag & drop карточек; событие `b24:kanban-move` |
+| `data-b24-grid="ключ"` | `table` | грид: ширины, порядок и видимость столбцов с сохранением |
+| `data-b24-grid-config="#id"` | `table` | JSON-конфиг `GridOptions` в отдельном `<script type="application/json">` вместо вложенного в `.b24-table-wrap` |
+| `data-b24-rating` | контейнер | оценка звёздами: `data-name`, `data-value`, `data-max`, `data-readonly` |
+| `data-b24-check-group` | `.b24-check-group` | счётчик «Выбрано N из M» |
+| `data-b24-check-group-all`, `data-b24-check-group-none` | ссылки в группе | «выбрать все» и «очистить» |
+| `data-b24-range` | `input.b24-range`, `.b24-range-pair` | закраска дорожки и значение рядом |
+| `data-b24-colors` | `.b24-colors` | палитра со своим цветом |
+| `data-b24-secret` | `.b24-secret` | поле секрета с «глазом»; `data-saved` — значение уже сохранено |
+| `data-b24-repeater` | контейнер | повторяющиеся строки серверной формы |
+| `data-b24-repeater-add`, `data-b24-repeater-remove` | кнопки | добавить строку из `<template>` и удалить строку |
+| `data-b24-settings` | `.b24-settings` | страница настроек: подсветка раздела, панель сохранения, событие `b24:settings-save` |
+| `data-b24-settings-reset` | кнопка | возвращает сохранённые значения формы |
+| `data-b24-wizard` | `.b24-wizard` | мастер по шагам; события `b24:wizard-next`, `b24:wizard-finish` |
+| `data-b24-wizard-back`, `data-b24-wizard-next`, `data-b24-wizard-finish` | кнопки мастера | назад, «Далее» (проверяет поля шага) и «Готово» (без `preventDefault()` форма отправляется) |
+| `data-b24-chart` | контейнер | график: JSON `ChartOptions` внутри или `="#id"` |
+| `data-b24-sparkline="3,5,4,8"` | контейнер | спарклайн; `data-color` — свой цвет |
+| `data-b24-vendor` | контейнер | блок разработчика; конфиг `VendorOptions` — JSON внутри |
+| `data-b24-reorder` | контейнер | перестановка блоков с Ctrl; `="off"` — отключить |
+| `data-b24-block="id"` | блок внутри контейнера перестановки | стабильный id блока для сохранения порядка (иначе — заголовок карточки или номер) |
+| `data-b24-more` | `.b24-topnav` | не поместившиеся пункты уходят в «Ещё ▾»; `="off"` — отключить (в меню раздела включено само) |
+| `data-b24-stages` | `.b24-stages` | кит ставит сам: красит этапы воронки и подсвечивает при наведении |
+| `data-b24-entity-open="тип:id"` | ссылка или кнопка | переход в карточку сущности; событие `b24:entity-open { type, id, trigger }` |
+| `data-b24-copy` | кнопка | копирует блок кода `.b24-code` рядом; `data-b24-copy="текст"` копирует этот текст |
+| `data-b24-dismiss` | кнопка | закрывает ближайший `.b24-alert` или `[data-b24-dismissible]` |
+| `data-b24-dismissible` | любой блок | даёт `[data-b24-dismiss]` внутри право убрать этот блок |
+| `data-b24-shell-toggle` | кнопка | сворачивает сайдбар, на мобильном открывает меню |
+
+**Чат**
+
+| Атрибут | Где ставится | Что делает |
+|---|---|---|
+| `data-b24-chat` | `.b24-chat` | каркас чата: «назад» на телефоне, карточка справа, ширины колонок |
+| `data-b24-chat-back` | кнопка | на телефоне возвращает от переписки к списку |
+| `data-b24-chat-open` | кнопка | открывает переписку выбранного диалога |
+| `data-b24-chat-aside` | кнопка в шапке диалога | показывает и скрывает правую панель |
+| `data-b24-chat-pane="id"` | `.b24-chat__pane` | панель общего рейла; показывается, когда выбран пункт рейла с таким `pane` |
+| `data-b24-chat-resize-key` | `.b24-chat` | ключ, под которым запоминаются ширины колонок; `""` — не запоминать |
+| `data-b24-icon="имя"` | пустая кнопка чата | свой значок вместо стандартного у кнопок «назад», «карточка», «набор» |
+
+**Сайт**
+
+| Атрибут | Где ставится | Что делает |
+|---|---|---|
+| `data-b24-site-header` | `.b24-site-header` | липкая шапка сайта: бургер на ≤960px, группы меню |
+| `data-b24-megamenu-panes` | мегаменю в шапке сайта | мегаменю с панелями (то же, что `.b24-megamenu--panes`) |
+| `data-b24-topnav` | `.b24-topnav` | верхнее меню сайта: на ≤768px пункты прячутся в «☰» |
+| `data-b24-anchor-nav` | `.b24-anchor-nav` | якорное меню: подсветка секции на экране |
+| `data-b24-toc` | `.b24-toc` | оглавление статьи; пустой `<ol>` с `data-source` собирается из `h2` и `h3` |
+| `data-b24-gallery` | список ссылок | галерея скриншотов с лайтбоксом |
+| `data-b24-gallery-item` | ссылка | пункт галереи, если у ссылки нет класса `.b24-gallery__item` |
+| `data-b24-video` | `a.b24-video` | по клику плеер на месте постера; `data-embed` — iframe |
+| `data-b24-cookie` | `.b24-cookie` | уведомление о cookie, пока не принято |
+| `data-b24-cookie-accept` | кнопка | принимает и скрывает уведомление |
+| `data-b24-theme-switch` | кнопка | переключатель светлой и тёмной темы |
+
+**Состояния, служебные и настройки**
+
+| Атрибут | Где ставится | Что делает |
+|---|---|---|
+| `data-b24-ready`, `data-b24-grid-ready`, `data-b24-reorder-ready` | элемент после инициализации | кит ставит сам: компонент уже подключён, повторный `init()` его пропустит; `destroyAuto(root)` снимает их вместе с обработчиками. Руками не ставьте |
+| `data-b24-server-error` | `.b24-field__error` | кит ставит на текст ошибки сервера, добавленный `applyServerErrors`; `clearServerErrors(root)` по нему всё убирает |
+| `data-b24-footer-note` | элемент в `footer` слайдера | подпись отдельной строкой под кнопками: в расчёт «в один ряд» не входит |
+| `data-b24-keep` | кнопка в `footer` слайдера | на узкой панели остаётся в футере, остальные уходят в «Ещё ▾» |
+| `data-b24-tooltip="Текст"` | любой элемент | подсказка при наведении и фокусе (только CSS) |
+| `data-b24-tooltip-pos="bottom"` | элемент с подсказкой | подсказка снизу вместо верхней |
+| `data-b24-tooltip-align="end"` | элемент с подсказкой | подсказка прижата правым краем к элементу: у правого края экрана не уходит за него |
+| `data-b24-theme="light" \| "dark" \| "auto"` | `<html>` или контейнер | тема; `auto` следует за системной |
+| `data-b24-air="blue" \| "violet" \| "teal" \| "graphite"` | `<html>` | пресет фона подложки Air |
+| `data-b24-wallpaper` | `<html>` | кит ставит сам после `setAirWallpaper`: `light`, `dark` или `unknown` (по яркости обоев) |
+| `data-b24-embed` | `<html>` | страница без оболочки; `="off"` — не считать embed |
+| `data-b24-layout-check="off"` | `<html>` | выключает проверку компоновки шапки в консоли (только для старых экранов) |
+| `data-b24-storage="Путь.к.объекту"` | `<script src="b24ui.js">` | путь в `window` к хранилищу состояния `{ get, set }` вместо `localStorage` (то же — `window.B24UI_CONFIG = { storage }`) |
+
 ## Соглашения по классам
 
 - **Состояние — `is-*`:** `is-active` (текущий пункт: вкладка, раздел, диалог), `is-selected` (выбран в списке/календаре), `is-on` (переключатель-чип включён, рядом с ним всегда `aria-pressed`/`aria-checked`), `is-open`, `is-loading`, `is-error`, `is-done`, `is-disabled` (там, где нет атрибута `disabled`). Где есть семантический атрибут (`aria-selected`, `aria-current`, `:disabled`, `[hidden]`), стили опираются на него, класс — дубль для разметки без JS.
@@ -977,6 +1155,12 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 - **Модификаторы для приложения** (кит их не ставит, но поддерживает): `.b24-blockeditor--readonly` — редактор блоков только для чтения; `.b24-card--bordered/--flat`; `.b24-input--lg/.b24-select--lg`.
 - **Кнопка в загрузке:** `.b24-btn.is-loading` (кит ставит его сам: сохранение в окнах, действия слайдера задачи, «Показать ещё»); `b24-btn--loading` — алиас, остаётся рабочим. Стили скоупные (`.b24-btn.is-loading`), голого `.is-loading` в ките нет — свои контейнеры можно помечать так же.
 - **Handle:** `create*`/`init*`/`enable*` возвращают объект с `destroy()`; функции-отписки (`enableKanbanDnd`, `enableColumnReorder`, `initRepeater`, `initTopnavMore`…) можно и вызвать, и `.destroy()`.
+- **`setValue(v)` тихий.** Программная установка значения не зовёт `onChange` и не шлёт событий; с событиями — `setValue(v, { emit: true })` (`rating`, `timepicker`, `multiValue().setValues`), у фильтра — `setState(next, { apply: true })`. Старый `boolean` вторым аргументом тоже принимается.
+- **События — `b24:<компонент>-change` с `detail: { value }`** на корне компонента, всплывают: `b24:combobox-change`, `b24:multi-change`, `b24:files-change`, `b24:rating-change`, `b24:tab-change`, `b24:segmented-change`, `b24:colors-change`, `b24:calendar-change`, `b24:tags-change` (у `createTagSelector`; старое `b24:select` остаётся), `b24:tree-select`, `b24:sortable-change` (`{ value: ids, id, from, to }`), `b24:filter-apply`, `b24:kanban-move`, `b24:reorder`. Колбэк `onChange` зовётся всегда, событие — для разметки без кода.
+- **Поля формы у множественных значений — `name[]`**, по скрытому полю на значение: `createTagSelector`, `multiValue`, `createUploader`, `createCombobox({ multiple })` (одно поле через запятую — `nameFormat: 'csv'`).
+- **Всплывашки — общие хелперы** (`dom.ts`): `onOutside(targets, handler)` — закрытие по `pointerdown` снаружи в фазе перехвата (своими узлами можно назвать элементы, селектор через `closest` или функцию); `placeNear(anchor, el, { side: 'bottom' | 'top' | 'auto', align: 'start' | 'end' | 'center', gap, margin, fixed })` — место у якоря с переворотом и учётом высоты фрейма. На них стоят меню, календарь, время, фильтр, подсказка, плавающая панель, диалог сущностей.
+- **Перетаскивание — `dragGesture({ root, target, threshold, touchDelay, lockTouchScroll, suppressClick, onStart, onMove, onEnd, onCancel })`** (`drag.ts`): ожидание → порог сдвига мышью или долгое касание пальцем → жест; Esc и `pointercancel` — `onCancel`; клик после перетаскивания глушится. На нём канбан, порядок столбцов грида и сортируемый список.
+- **Брейкпоинты:** 480 (узкий телефон), 640 (телефон), 768 (планшет, основной), 1024 (ноутбук), 1100 — только правая панель чата. Таблица — в начале `src/styles/base.css`.
 
 ## Токены и кастомизация
 
@@ -1050,7 +1234,7 @@ import { Credit } from 'airkit-for-b24/react';
 ```
 
 - Имя сущности — только в шапке, не в заголовке панели («Звонок», «Клиент», «Мой профиль»; у заказа «ПиР · Заказ №7275» — номер, а не имя). Не повторяйте его в заголовке панели, строке «Клиент» и полях ФИО. Поля правки показывайте по кнопке «Изменить», а «Сохранить / Отмена» в `footer` — только в режиме правки.
-- **Переход в другую карточку.** Имя клиента и номера заказов — `<a class="b24-entity-link" data-b24-entity-open="contact:42">`. Клик шлёт `b24:entity-open { type, id, trigger }` (всплывает, `cancelable`); приложение открывает панель поверх: `document.addEventListener('b24:entity-open', (e) => { e.preventDefault(); openSidePanel({ back: true, … }); })`. `back: true` (React — `onBack`) добавляет в шапку «← Назад».
+- **Переход в другую карточку.** Имя клиента и номера заказов — `<a class="b24-entity-link" data-b24-entity-open="contact:42">`. Клик шлёт `b24:entity-open { type, id, trigger }` (всплывает, `cancelable`); приложение открывает панель поверх: `document.addEventListener('b24:entity-open', (e) => { e.preventDefault(); openSidePanel({ back: true, … }); })`. `back: true` (React — `onBack`) добавляет в шапку «← Назад». Слушатель на документ ставит `initEntityOpen()` (её вызывает `init()`; повторный вызов безопасен).
 - **Телефон и связь.** `.b24-prop__value--row` с круглой `b24-btn b24-btn--round b24-btn--icon b24-btn--sm b24-btn--success` («Позвонить»). Мессенджеры — `.b24-msgrs > .b24-msgr` с круглой `.b24-btn--channel` (цвет канала в `--_c`) и идентификатором; почта — круглая `b24-btn--secondary` с иконкой `mail`.
 - **Закрепление в ленте.** Кнопка `[data-b24-pin]` в `.b24-timeline__actions` записи (React: `<TimelineItem pinnable>`, `<Timeline onPin>`) поднимает запись под разделитель «Закреплено» вверху ленты, повторное нажатие возвращает её на место. `initTimelinePin(timeline)` подключается сам; `setTimelinePinned(timeline, item, pinned)` — из кода. Событие `b24:timeline-pin { item, pinned }`. Само закрепление приложению нужно сохранить на сервере.
 - **Оплата с фискальным чеком.** Пока чек не пробит — обычный `select` способа. Пробит — `select` отключён, рядом бейдж «Фискальный чек №…» и кнопка «Сделать возврат чека» (с подтверждением); после возврата способ снова меняется, и можно пробить новый чек. Подсказка под полем объясняет, почему поле недоступно.
