@@ -323,8 +323,12 @@ export interface CodeListOptions {
   takeLabel?: string;
   /** подпись кнопки onMark у свободного кода («Отметить»; title — «Отметить использованным») */
   markLabel?: string;
-  /** цвет кнопки «Взять код» в шапке: primary (по умолчанию) или success */
+  /** цвет кнопки «Взять код»: primary (по умолчанию) или success */
   takeVariant?: 'primary' | 'success';
+  /** где кнопка «Взять код»: в подвале списка после истории, рядом с вашими кнопками (по умолчанию) или в шапке у бейджа */
+  takePlacement?: 'footer' | 'header';
+  /** свои кнопки в подвал («Добавить коды») — встанут в один ряд с «Взять код» */
+  footer?: Array<HTMLElement | string>;
   /** «Отметить использованным» */
   onMark?: (id: string, item: OneTimeCode) => void | Promise<void>;
   /** отменённые наборы — свёрнутая история */
@@ -342,6 +346,8 @@ export interface CodeListHandle extends Destroyable {
   setHistory(history: CodeSet[]): void;
   /** показать код (например, после onTake) */
   reveal(id: string, code: string): void;
+  /** контейнеры: footer — ряд кнопок внизу (туда можно добавить свои) */
+  slots: { footer: HTMLElement };
 }
 
 const fmtWhen = (d: Date | string | undefined) => (d == null ? '' : d instanceof Date ? d.toLocaleString(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : d);
@@ -367,7 +373,10 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
   const head = h('div', { class: 'b24-codes__head' });
   const list = h('ol', { class: 'b24-codes__list' });
   const hist = h('div', { class: 'b24-codes__history' });
-  root.append(head, list, hist);
+  const foot = h('div', { class: 'b24-codes__foot' });
+  const own = h('span', { class: 'b24-codes__foot-own' }, ...(options.footer ?? []));
+  foot.append(own);
+  root.append(head, list, hist, foot);
   host.append(root);
   const show = (c: string) => (options.group === false ? c : groupDigits(c));
 
@@ -418,13 +427,15 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
     head.replaceChildren(
       h('span', { class: 'b24-codes__title' }, options.title ?? t('Одноразовые коды')),
       h('span', { class: `b24-badge b24-badge--sm ${left === 0 ? 'b24-badge--danger' : low ? 'b24-badge--warning' : 'b24-badge--gray'}` }, t('Осталось {n} из {m}', { n: left, m: total })),
-      low ? h('span', { class: 'b24-codes__warn' }, html(icon('warning', { size: 14 })), left === 0 ? t('Коды закончились — создайте новый набор') : t('Кодов мало — создайте новый набор заранее')) : '',
-      ...(options.onTake && options.takeMode === 'next' ? [(() => {
-        // основное действие списка — синяя кнопка кита (takeVariant: 'success' — зелёная)
-        const b = h('button', { type: 'button', class: `b24-btn b24-btn--${options.takeVariant ?? 'primary'} b24-btn--sm b24-codes__take-next`, disabled: left === 0 }, options.takeLabel ?? t('Взять код')) as HTMLButtonElement;
-        b.addEventListener('click', async () => { b.disabled = true; try { await options.onTake!(null, null); } finally { b.disabled = false; render(); } });
-        return b;
-      })()] : []));
+      low ? h('span', { class: 'b24-codes__warn' }, html(icon('warning', { size: 14 })), left === 0 ? t('Коды закончились — создайте новый набор') : t('Кодов мало — создайте новый набор заранее')) : '');
+    // «Взять код»: основное действие списка — синяя кнопка кита (takeVariant: 'success' — зелёная); внизу рядом со своими кнопками или в шапке
+    foot.querySelector('.b24-codes__take-next')?.remove();
+    if (options.onTake && options.takeMode === 'next') {
+      const b = h('button', { type: 'button', class: `b24-btn b24-btn--${options.takeVariant ?? 'primary'} b24-btn--sm b24-codes__take-next`, disabled: left === 0 }, options.takeLabel ?? t('Взять код')) as HTMLButtonElement;
+      b.addEventListener('click', async () => { b.disabled = true; try { await options.onTake!(null, null); } finally { b.disabled = false; render(); } });
+      if (options.takePlacement === 'header') head.append(b); else foot.prepend(b);
+    }
+    foot.hidden = !foot.childElementCount || (!foot.querySelector('.b24-codes__take-next') && !own.childElementCount);
     list.replaceChildren(...(items.length ? items.map((it) => row(it, true)) : [h('li', { class: 'b24-codes__none' }, options.emptyText ?? t('Кодов нет'))]));
     hist.replaceChildren(...(history.length ? [h('details', { class: 'b24-accordion__item b24-codes__sets' },
       h('summary', { class: 'b24-accordion__head' }, h('span', { class: 'b24-accordion__title' }, t('Отменённые наборы')), h('span', { class: 'b24-counter b24-counter--gray' }, String(history.length))),
@@ -440,5 +451,6 @@ export function createCodeList(host: HTMLElement, options: CodeListOptions): Cod
     update(id: string, patch: Partial<OneTimeCode>) { const it = items.find((i) => i.id === id); if (!it) return; Object.assign(it, patch); if (patch.state && patch.state !== 'free') revealed.delete(id); render(); },
     setHistory(v: CodeSet[]) { history = v.map((s) => ({ ...s, items: s.items.map((i) => ({ ...i })) })); render(); },
     reveal(id: string, code: string) { revealed.set(id, code); render(); },
+    slots: { footer: own },
   });
 }
