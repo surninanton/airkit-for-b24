@@ -6,7 +6,7 @@ export { initTabs } from './tabs';
 export { initStages } from './stages';
 export { createSaveStatus, type SaveStatusOptions, type SaveStatusHandle, type SaveState } from './save-status';
 export { initEntityOpen } from './entity';
-export { initSortableTable, initTableSelection, syncTableSelection, diffHtml, chipHtml, type DiffOptions } from './table';
+export { initSortableTable, initTableSelection, syncTableSelection, diffHtml, chipHtml, type DiffOptions , sortKey, compareSortKeys, type SortKey } from './table';
 export { createCalendar, datepicker, type CalendarOptions, type CalendarHandle, type DatePickerOptions, type DatePickerHandle } from './calendar';
 export * from './date';
 export {

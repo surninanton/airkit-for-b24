@@ -1,9 +1,48 @@
 import { escapeHtml } from './dom';
 import { t } from './i18n';
 
+/** Ключ сортировки: kind 0 — число, 1 — дата/время (мс или секунды), 2 — текст, 3 — пусто */
+export interface SortKey { kind: 0 | 1 | 2 | 3; num: number; text: string }
+const EMPTY_RE = /^[\s\u00a0—–-]*$/;
+const DATE_RE = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{2}|\d{4}))?(?:(?:,|\s|T)+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/;
+const TIME_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+/** одно число с необязательным текстом до и после: «1 990 ₽», «от 100 000», «12 350,50 ₽», «-5%», «3 шт», «99+»; «v2.1.3» и телефон — текст */
+const NUM_RE = /^[^\d\-+−]*?([-+−]?\d(?:[\d\s\u00a0\u202f]*\d)?(?:[.,]\d+)?)\s*[^\d]*$/;
+/**
+ * Разобрать текст ячейки в ключ сортировки: деньги и единицы (₽, %, мин, ч, шт…) — число; dd.mm[.yyyy][ HH:MM] и ISO — дата
+ * (без года — текущий); HH:MM — время; «», «—», «-» — пусто (встаёт в конец при любом направлении); остальное — текст.
+ */
+export function sortKey(raw: string): SortKey {
+  const s = raw.replace(/\s+/g, ' ').trim();
+  if (EMPTY_RE.test(s)) return { kind: 3, num: 0, text: '' };
+  let m = ISO_RE.exec(s);
+  if (m) return { kind: 1, num: new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)).getTime(), text: s };
+  m = DATE_RE.exec(s);
+  if (m && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) {
+    const year = m[3] == null ? new Date().getFullYear() : m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    return { kind: 1, num: new Date(year, +m[2] - 1, +m[1], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0)).getTime(), text: s };
+  }
+  m = TIME_RE.exec(s);
+  if (m && +m[1] < 24 && +m[2] < 60) return { kind: 1, num: (+m[1] * 60 + +m[2]) * 60 + +(m[3] ?? 0), text: s };
+  m = NUM_RE.exec(s);
+  if (m) {
+    const n = parseFloat(m[1].replace(/[\s\u00a0\u202f]/g, '').replace('−', '-').replace(',', '.'));
+    if (!isNaN(n)) return { kind: 0, num: n, text: s };
+  }
+  return { kind: 2, num: 0, text: s };
+}
+const sortCollator = () => new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+/** Сравнение ключей одного направления (без учёта пустых): разные виды — число < дата < текст */
+export function compareSortKeys(a: SortKey, b: SortKey, collator = sortCollator()): number {
+  if (a.kind !== b.kind) return a.kind - b.kind;
+  return a.kind === 2 ? collator.compare(a.text, b.text) : a.num - b.num;
+}
+
 /**
  * Клиентская сортировка таблицы: <table data-b24-sortable> и <th aria-sort="none">.
- * Значение ячейки берётся из data-sort-value, иначе из текста. Числа сравниваются как числа.
+ * Значение ячейки берётся из data-sort-value, иначе из текста, и разбирается sortKey(): «1 990 ₽» — число, «15.11 18:27» — дата,
+ * «9:05» — время, «—» — пусто. Пустые всегда в конце (th[data-sort-empty="natural"] — как обычное наименьшее значение).
  */
 export function initSortableTable(table: HTMLTableElement): void {
   if (table.dataset.b24Ready) return;
@@ -27,15 +66,19 @@ export function initSortableTable(table: HTMLTableElement): void {
       const rows = all.filter((r) => r.dataset.parent === undefined);
       const kids = all.filter((r) => r.dataset.parent !== undefined);
       const withKids = (r: HTMLTableRowElement): HTMLTableRowElement[] => [r, ...kids.filter((k) => k.dataset.parent === r.dataset.id).flatMap(withKids)];
-      const value = (row: HTMLTableRowElement) => {
+      const keys = new Map<HTMLTableRowElement, SortKey>();
+      const emptyNatural = th.dataset.sortEmpty === 'natural';
+      for (const row of rows) {
         const cell = row.cells[index];
-        return cell?.dataset.sortValue ?? cell?.textContent?.trim() ?? '';
-      };
-      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+        const k = sortKey(cell?.dataset.sortValue ?? cell?.textContent ?? '');
+        keys.set(row, emptyNatural && k.kind === 3 ? { kind: 2, num: 0, text: '' } : k);   // natural: пусто — наименьший текст, как раньше
+      }
+      const collator = sortCollator();
       rows.sort((a, b) => {
-        const va = value(a), vb = value(b);
-        const na = Number(va.replace(/\s/g, '').replace(',', '.')), nb = Number(vb.replace(/\s/g, '').replace(',', '.'));
-        const cmp = !isNaN(na) && !isNaN(nb) && va !== '' && vb !== '' ? na - nb : collator.compare(va, vb);
+        const ka = keys.get(a)!, kb = keys.get(b)!;
+        // пустые — в конец при любом направлении
+        if (!emptyNatural && (ka.kind === 3) !== (kb.kind === 3)) return ka.kind === 3 ? 1 : -1;
+        const cmp = compareSortKeys(ka, kb, collator);
         return dir === 'ascending' ? cmp : -cmp;
       });
       body.append(...rows.flatMap(withKids));
