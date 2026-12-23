@@ -221,12 +221,13 @@ export interface ReorderOptions {
 }
 
 /** Окно пагинации «1 … p-1 p p+1 … N»: номера страниц и «…» между разрывами. Общее для vanilla-грида и React <Pagination>. */
-export function pageWindow(page: number, pages: number, from = page): Array<number | '…'> {
+export function pageWindow(page: number, pages: number, from = page, to = page): Array<number | '…'> {
   const out: Array<number | '…'> = [];
   const lo = Math.min(from, page);
+  const hi = Math.max(to, page);
   for (let p = 1; p <= pages; p++) {
-    // первая, последняя, соседи текущей и подгруженные «Показать ещё» (from…page, не больше пяти подряд)
-    if (p === 1 || p === pages || Math.abs(p - page) <= 1 || (p >= lo && p <= page && page - lo <= 5)) out.push(p);
+    // первая, последняя, соседи текущей и подгруженные «Показать ещё» (from…to, не больше пяти подряд)
+    if (p === 1 || p === pages || Math.abs(p - page) <= 1 || (p >= lo && p <= hi && hi - lo <= 5)) out.push(p);
     else if (out[out.length - 1] !== '…') out.push('…');
   }
   return out;

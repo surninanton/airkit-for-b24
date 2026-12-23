@@ -11,6 +11,7 @@ test('панель быстрых фильтров: избранные чипа�
   await expect(items.first()).toHaveAttribute('aria-pressed', 'true');   // state.presetId = work
   await expect(items.first().locator('.b24-counter')).toHaveClass(/b24-counter--primary/);
   await expect(items.nth(1).locator('.b24-counter')).toHaveText('1');
+  await expect(items.nth(1).locator('.b24-counter')).toHaveClass(/b24-counter--danger/);
 
   // клик по второму — применяется пресет: чип в строке, событие b24:filter-apply с REST-фильтром
   await page.evaluate(() => { (window as any).__applied = []; document.addEventListener('b24:filter-apply', (e) => (window as any).__applied.push((e as CustomEvent).detail.filter)); });

@@ -562,6 +562,19 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
   /** с какой страницы начата текущая серия «Показать ещё»: в пейджере подсвечены страницы loadedFrom…page, «‹» ведёт на loadedFrom − 1 */
   let loadedFrom = pagination?.page ?? 1;
   const pagesCount = () => (pagination && total != null ? Math.max(1, Math.ceil(total / pagination.pageSize)) : null);
+  /** первые строки подгруженных порций → номер страницы; текущая в пейджере — порция, которая сейчас под шапкой таблицы (следит за прокруткой) */
+  let portions: Array<{ page: number; row: HTMLTableRowElement }> = [];
+  let viewPage = pagination?.page ?? 1;
+  const computeViewPage = () => {
+    portions = portions.filter((x) => x.row.isConnected);
+    if (!pagination || !portions.length) return pagination?.page ?? 1;
+    // нижняя граница шапки там, где она видна: при липкой шапке сдвинуты th (transform), а не thead — меряем ячейку
+    const cell = table.tHead?.rows[0]?.cells[0];
+    const line = (cell ? cell.getBoundingClientRect().bottom : wrap.getBoundingClientRect().top) + 1;
+    let vp = portions[0].page;
+    for (const x of portions) if (x.row.getBoundingClientRect().top <= line) vp = x.page;
+    return vp;
+  };
   const pageSizeKey = storageKey ? `${storageKey}:pageSize` : null;
   if (pagination && pageSizeKey) {
     try { const saved = Number(storageGet(pageSizeKey)); if (saved && saved !== pagination.pageSize) {
@@ -620,10 +633,13 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       pagination.page = pages ? Math.min(meta.page, pages) : meta.page;
       if (replace) loadedFrom = pagination.page;
     } else if (pagination && replace) loadedFrom = pagination.page;
+    if (replace) portions = [];
+    if (pagination && list.length) portions.push({ page: pagination.page, row: list[0] });
     await new Promise((r) => setTimeout(r, 0)); // строки размечает MutationObserver
     if (dead) return;
     syncEmpty();
     syncCheckAll();
+    viewPage = computeViewPage();
     updatePanel();
   };
   function setupPanel() {
@@ -642,6 +658,15 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     const wrapEl = table.closest('.b24-table-wrap') ?? table;
     wrapEl.after(panel);
     panel.before(more);
+    if (pagination) {
+      const first = bodyRows().find((r) => !r.classList.contains('b24-datagrid__empty'));
+      if (first) portions.push({ page: pagination.page, row: first });
+      // при прокрутке текущая страница в пейджере — порция под шапкой (назад вверх номер уменьшается)
+      let vraf = 0;
+      const onScrollView = () => { if (!vraf) vraf = requestAnimationFrame(() => { vraf = 0; const vp = computeViewPage(); if (vp !== viewPage) { viewPage = vp; renderPager(); } }); };
+      window.addEventListener('scroll', onScrollView, { passive: true, capture: true });
+      cleanups.push(() => { window.removeEventListener('scroll', onScrollView, { capture: true } as EventListenerOptions); cancelAnimationFrame(vraf); });
+    }
 
     const buttons = groupActions.map((a) => {
       const btn = h('button', { type: 'button', class: `b24-btn b24-btn--sm b24-btn--${a.variant ?? 'secondary'}` }) as HTMLButtonElement;
@@ -690,6 +715,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         p.pageSize = Number(sel.value);
         p.page = 1;
         loadedFrom = 1;
+        viewPage = 1;
         if (pageSizeKey) storageSet(pageSizeKey, sel.value);
         options.onPageSizeChange?.(p.pageSize);
         table.dispatchEvent(new CustomEvent('b24:page-size-change', { detail: { pageSize: p.pageSize }, bubbles: true }));
@@ -698,23 +724,25 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       pager.append(h('label', { class: 'b24-grid-panel__size' }, h('span', {}, t('На странице:')), sel));
       const pages = pagesCount();
       if (loadedFrom > p.page) loadedFrom = p.page;
+      // текущая — порция под шапкой (viewPage), в пределах подгруженных loadedFrom…page; остальные подгруженные — .is-loaded (без заливки)
+      const cur = Math.min(Math.max(viewPage, loadedFrom), p.page);
       if (pm !== 'more') {
         const nav = h('nav', { class: 'b24-pagination', 'aria-label': t('Страницы') });
-        const go = (n: number) => { p.page = n; loadedFrom = n; options.onPageChange?.(n); table.dispatchEvent(new CustomEvent('b24:page-change', { detail: { page: n, pageSize: p.pageSize }, bubbles: true })); renderPager(); };
-        // после «Показать ещё» подгруженные страницы loadedFrom…page подсвечены (.is-loaded), текущая — последняя из них
+        const go = (n: number) => { p.page = n; loadedFrom = n; viewPage = n; options.onPageChange?.(n); table.dispatchEvent(new CustomEvent('b24:page-change', { detail: { page: n, pageSize: p.pageSize }, bubbles: true })); renderPager(); };
         const item = (label: string | number, n: number | null, current = false, aria?: string, loaded = false) => {
           const b = h('button', { type: 'button', class: `b24-pagination__item${loaded ? ' is-loaded' : ''}`, 'aria-label': aria, 'aria-current': current ? 'page' : undefined }, String(label)) as HTMLButtonElement;
           if (n == null) b.disabled = true; else b.addEventListener('click', () => go(n));
           return b;
         };
+        const pageItem = (n: number) => item(n, n === cur ? null : n, n === cur, undefined, n !== cur && n >= loadedFrom && n <= p.page);
         nav.append(item('‹', loadedFrom > 1 ? loadedFrom - 1 : null, false, t('Назад')));
         if (pages) {
-          for (const n of pageWindow(p.page, pages, loadedFrom)) {
+          for (const n of pageWindow(cur, pages, loadedFrom, p.page)) {
             if (n === '…') nav.append(h('span', { class: 'b24-pagination__gap', 'aria-hidden': 'true' }, '…'));
-            else nav.append(item(n, n === p.page ? null : n, n === p.page, undefined, n >= loadedFrom && n < p.page));
+            else nav.append(pageItem(n));
           }
         } else {
-          for (let n = loadedFrom; n <= p.page; n++) nav.append(item(n, n === p.page ? null : n, n === p.page, undefined, n < p.page));
+          for (let n = loadedFrom; n <= p.page; n++) nav.append(pageItem(n));
         }
         const hasNext = pages ? p.page < pages : p.hasMore !== false && pageRows() >= p.pageSize;
         nav.append(item('›', hasNext ? p.page + 1 : null, false, t('Вперёд')));
@@ -1042,7 +1070,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     toggleRow(id, expanded) { const row = rowById(id); if (row) setExpanded(row, expanded ?? !isOpen(row)); },
     setEmpty(empty) { emptyOpt = empty ?? null; emptyRow?.remove(); emptyRow = null; syncEmpty(); },
     setTotal(next) { total = next; updatePanel(); },
-    setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; if (next.page) loadedFrom = next.page; updatePanel(); },
+    setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; if (next.page) { loadedFrom = next.page; viewPage = next.page; } updatePanel(); },
     getPagination: () => (pagination ? { ...pagination } : null),
     replaceRows: (rows, meta) => putRows(rows, true, meta),
     appendRows: (rows, meta) => putRows(rows, false, meta),

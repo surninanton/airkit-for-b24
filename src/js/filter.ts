@@ -263,7 +263,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
         if (p.pinned) row.append(html(icon('pin', { size: 12 })));
         if (p.favorite) row.append(html(icon('star', { size: 12 })));
-        if (p.count != null) row.append(h('span', { class: 'b24-filter-popup__count' }, countText(p.count)));
+        if (p.count != null) row.append(h('span', { class: `b24-counter b24-counter--${p.tone ?? 'gray'} b24-filter-popup__pcount` }, countText(p.count)));
         if (!p.system) {
           const del = h('span', { class: 'b24-filter__chip-remove b24-filter-popup__preset-remove', role: 'button', 'aria-label': t('Удалить пресет {name}', { name: p.name }) }, html(icon('close')));
           del.addEventListener('click', (e) => {
@@ -592,7 +592,7 @@ export function createFilterQuickBar(filter: FilterHandle, host: HTMLElement, op
     for (const p of favs) {
       const active = state.presetId === p.id;
       const b = h('button', { type: 'button', class: `b24-filter-quick__item${active ? ' is-active' : ''}`, 'aria-pressed': String(active), 'data-id': p.id }, h('span', { class: 'b24-filter-quick__label' }, p.name));
-      if (p.count != null) b.append(h('span', { class: `b24-counter${p.tone ? ` b24-counter--${p.tone}` : ''}` }, countText(p.count)));
+      if (p.count != null) b.append(h('span', { class: `b24-counter b24-counter--${p.tone ?? 'gray'}` }, countText(p.count)));
       b.addEventListener('click', () => {
         if (active) filter.setState({ presetId: null, values: {} }, true);
         else filter.setState({ presetId: p.id, values: structuredClone(p.values) }, true);

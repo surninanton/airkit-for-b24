@@ -97,11 +97,21 @@ test.describe('подвал грида', () => {
     const more = page.locator('.b24-grid-more');
     await more.click();
     await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(6);
-    // пейджер идёт за «Показать ещё»: текущая — последняя подгруженная, предыдущие подсвечены, «‹» ведёт на страницу до серии
+    // пейджер идёт за «Показать ещё»: текущая — порция под шапкой таблицы; «›» — за последней подгруженной, «‹» — перед первой
+    const toRow = (id: string) => page.evaluate((id) => {
+      const r = document.querySelector(`tr[data-id="${id}"]`)!.getBoundingClientRect();
+      const head = document.querySelector('table[data-b24-grid] thead')!.getBoundingClientRect();
+      window.scrollBy(0, r.top - head.height + 4);   // шапка липнет к верху окна (в демо нет шапки оболочки): строка уходит под неё
+
+    }, id);
+    await toRow('200');   // первая строка второй порции ушла под шапку → активна 2
     await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('2');
     await expect(bar.locator('.b24-pagination__item.is-loaded')).toHaveText(['1']);
     await expect(bar.locator('.b24-pagination__item[aria-label="Назад"]')).toBeDisabled();
     await expect(bar.locator('.b24-pagination__item[aria-label="Вперёд"]')).toBeEnabled();
+    await page.evaluate(() => window.scrollTo(0, 0));   // назад вверх — номер уменьшается
+    await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('1');
+    await expect(bar.locator('.b24-pagination__item.is-loaded')).toHaveText(['2']);
     await expect(page.locator('.b24-grid-panel__selected')).toHaveText('Отмечено: 0 / 6');
     // у догруженных строк работают отметка и меню
     await grid(page).locator('tbody tr[data-id="200"] input[type="checkbox"]').check();
@@ -109,6 +119,7 @@ test.describe('подвал грида', () => {
     await expect(grid(page).locator('thead input[data-b24-check-all]')).toHaveJSProperty('indeterminate', true);
     await expect(grid(page).locator('tr[data-id="200"] .b24-table__row-menu')).toHaveCount(1);
     await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(9);
+    await toRow('203');
     await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('3');
     await expect(bar.locator('.b24-pagination__item.is-loaded')).toHaveText(['1', '2']);
     await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(12);

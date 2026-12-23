@@ -43,7 +43,7 @@ export interface FilterPreset {
   pinned?: boolean;
   /** избранный — чип в панели быстрых фильтров (createFilterQuickBar / quickBar / <FilterQuickBar>); ★ в настройке пресетов */
   favorite?: boolean;
-  /** цвет счётчика у чипа быстрого фильтра (по умолчанию красный) */
+  /** цвет бейджа count в списке пресетов и на чипе быстрого фильтра (по умолчанию серый) */
   tone?: 'danger' | 'primary' | 'success' | 'warning' | 'gray';
 }
 /** числа у пресетов и вариантов полей: { presets: { hired: 68 }, fields: { stage: { new: 12 } } } */

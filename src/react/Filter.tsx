@@ -310,7 +310,7 @@ export function Filter({
               <span className="b24-filter-popup__preset-name">{p.name}</span>
               {p.pinned && <Icon name="pin" size={12} />}
               {p.favorite && <Icon name="star" size={12} />}
-              {p.count != null && <span className="b24-filter-popup__count">{countText(p.count)}</span>}
+              {p.count != null && <span className={`b24-counter b24-counter--${p.tone ?? 'gray'} b24-filter-popup__pcount`}>{countText(p.count)}</span>}
               {!p.system && onPresetsChange && (
                 <span
                   role="button"
@@ -430,7 +430,7 @@ export function FilterQuickBar({ presets, fields = [], value, onChange, glass, c
             onClick={() => pick(active ? { ...value, presetId: null, values: {} } : { ...value, presetId: p.id, values: structuredClone(p.values) })}
           >
             <span className="b24-filter-quick__label">{p.name}</span>
-            {p.count != null && <span className={cx('b24-counter', p.tone && `b24-counter--${p.tone}`)}>{countText(p.count)}</span>}
+            {p.count != null && <span className={`b24-counter b24-counter--${p.tone ?? 'gray'}`}>{countText(p.count)}</span>}
           </button>
         );
       })}

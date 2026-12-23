@@ -93,8 +93,8 @@
 }
 .b24-pagination__item:hover { background: var(--b24-bg-hover); }
 .b24-pagination__item[aria-current="page"] { background: var(--b24-color-soft-blue-2); color: var(--b24-color-soft-text-blue); font-weight: var(--b24-font-weight-semibold); }
-/* страницы, уже подгруженные «Показать ещё» (до текущей) */
-.b24-pagination__item.is-loaded { background: var(--b24-color-soft-blue-3); color: var(--b24-color-soft-text-blue); }
+/* страницы, подгруженные «Показать ещё» (кроме текущей): без заливки, только чуть заметнее */
+.b24-pagination__item.is-loaded { color: var(--b24-text-primary); font-weight: var(--b24-font-weight-medium); }
 .b24-pagination__item:disabled { opacity: 0.4; pointer-events: none; }
 
 /* ── Тон строки: ошибка, расхождение, совпадение ──

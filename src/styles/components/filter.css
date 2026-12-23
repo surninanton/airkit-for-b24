@@ -109,6 +109,8 @@
 /* число у пресета или варианта: «Нанят 68» */
 .b24-filter-popup__count { margin-left: 6px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-regular); color: var(--b24-text-subtle); font-variant-numeric: tabular-nums; }
 .b24-filter-popup__preset > .b24-filter-popup__count { flex: 0 0 auto; overflow: visible; }
+/* счётчик пресета — бейдж цвета preset.tone (без tone — серый), как на чипе быстрых фильтров */
+.b24-filter-popup__preset > .b24-filter-popup__pcount { flex: 0 0 auto; margin-left: 6px; }
 .b24-filter-popup__preset-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .b24-filter-popup__preset > svg { flex: 0 0 auto; width: 12px; height: 12px; color: var(--b24-text-subtle); }
 .b24-filter-popup__preset-remove { display: none; }
