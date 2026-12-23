@@ -4,8 +4,8 @@ import { PERIOD_OPTIONS, type PeriodType, type PeriodValue } from './date';
 import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { modal } from './modal';
 import {
-  chips, cleanValues, countActive, countText, optionText, toBitrixFilter, toQuery, type FilterCounts,
-  type FilterField, type FilterPreset, type FilterState, type FilterValues, type NumberRange,
+  chips, cleanValues, countActive, countText, isMode, optionText, toBitrixFilter, toQuery, type FilterCounts,
+  type FilterField, type FilterMode, type FilterPreset, type FilterState, type FilterValues, type NumberRange,
 } from './filter-model';
 import { t } from './i18n';
 
@@ -27,7 +27,15 @@ export interface FilterOptions {
   /** поиск по мере ввода (мс задержки); 0 — только по Enter */
   searchDebounce?: number;
   onApply?: (state: FilterState, restFilter: Record<string, unknown>) => void;
-  onPresetsChange?: (presets: FilterPreset[]) => void;
+  /** пресеты изменились: сохранён новый, удалён, или сохранена настройка (порядок, имена, закреплённый); meta.forAll — чекбокс «Для всех» */
+  onPresetsChange?: (presets: FilterPreset[], meta: { forAll: boolean }) => void;
+  /** какие поля показаны в попапе (id); по умолчанию — поля с default !== false. Меняется через «Добавить поле» → onFieldsChange */
+  visible?: string[];
+  onFieldsChange?: (visible: string[]) => void;
+  /** настройка пресетов по ⚙ (порядок, закрепить, переименовать, удалить, «Вернуть по умолчанию»); по умолчанию да */
+  presetsEditable?: boolean;
+  /** в настройке пресетов — чекбокс «Для всех» (сохранить всем пользователям): onPresetsChange получит { forAll: true } */
+  forAll?: boolean;
 }
 
 export interface FilterHandle {
@@ -39,6 +47,11 @@ export interface FilterHandle {
   close(): void;
   /** обновить числа у пресетов и вариантов полей (undefined — убрать) */
   setCounts(counts: FilterCounts): void;
+  getPresets(): FilterPreset[];
+  setPresets(presets: FilterPreset[]): void;
+  /** какие поля показаны в попапе */
+  getVisibleFields(): string[];
+  setVisibleFields(ids: string[]): void;
   destroy(): void;
 }
 
@@ -46,11 +59,22 @@ export interface FilterHandle {
 export function createFilter(container: HTMLElement, options: FilterOptions): FilterHandle {
   const { placeholder = t('Фильтр и поиск'), glass, submit = 'event', queryPrefix = 'filter', searchDebounce = 400 } = options;
   let presets = [...(options.presets ?? [])];
+  /** для «Вернуть по умолчанию» в настройке пресетов */
+  const initialPresets = structuredClone(presets);
   let fields = options.fields;
   let state: FilterState = { presetId: null, values: {}, search: '', ...options.state };
+  // закреплённый пресет — начальное состояние пустого фильтра (как в портале)
+  const pinned = presets.find((p) => p.pinned);
+  if (pinned && !state.presetId && !Object.keys(state.values).length && !state.search) state = { ...state, presetId: pinned.id, values: structuredClone(pinned.values) };
   // черновик значений в попапе, применяется по «Найти»
   let draft: FilterState = structuredClone(state);
-  let visibleFields = new Set(fields.filter((f) => f.default !== false).map((f) => f.id));
+  const defaultFieldIds = () => fields.filter((f) => f.default !== false).map((f) => f.id);
+  let visibleFields = new Set(options.visible ?? defaultFieldIds());
+  const emitFields = () => options.onFieldsChange?.(fields.filter((f) => visibleFields.has(f.id)).map((f) => f.id));
+  // настройка пресетов (⚙): черновик списка, пока не нажали «Сохранить»
+  let editing = false;
+  let draftPresets: FilterPreset[] = [];
+  let renaming: string | null = null;
   let opened = false;
   let releaseLayer = () => {};
   const pickers: DatePickerHandle[] = [];
@@ -74,8 +98,63 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   const applyBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--primary' }, html(icon('search')), h('span', {}, t('Найти')));
   const resetBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--link' }, t('Сбросить'));
   footer.append(applyBtn, resetBtn);
-  main.append(footer);
+  // футер настройки пресетов: [Для всех] Сохранить · Отменить
+  const editFooter = h('div', { class: 'b24-filter-popup__footer b24-filter-popup__footer--edit', hidden: '' });
+  const forAllCb = h('input', { type: 'checkbox' }) as HTMLInputElement;
+  const forAllLabel = h('label', { class: 'b24-check b24-filter-popup__for-all' }, forAllCb, h('span', {}, t('Для всех')));
+  const saveEditBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--success' }, t('Сохранить'));
+  const cancelEditBtn = h('button', { type: 'button', class: 'b24-btn' }, t('Отменить'));
+  if (options.forAll) editFooter.append(forAllLabel);
+  editFooter.append(saveEditBtn, cancelEditBtn);
+  main.append(footer, editFooter);
   popup.append(presetsEl, main);
+
+  /* ── «Добавить поле»: попап со всеми полями чекбоксами в три колонки ── */
+  const fieldsPopup = h('div', { class: 'b24-popup b24-root b24-filter-fields', hidden: true, role: 'dialog', 'aria-label': t('Добавить поле') });
+  const fieldsGrid = h('div', { class: 'b24-filter-fields__grid' });
+  fieldsPopup.append(fieldsGrid);
+  let fieldsOpen = false;
+  let offFieldsOutside = () => {};
+  let releaseFieldsLayer = () => {};
+  const addBtnEl = () => fieldsEl.querySelector<HTMLElement>('.b24-filter-popup__add');
+  const renderFieldsGrid = () => {
+    fieldsGrid.textContent = '';
+    for (const f of fields) {
+      const cb = h('input', { type: 'checkbox', value: f.id, checked: visibleFields.has(f.id) || draft.values[f.id] != null });
+      cb.addEventListener('change', () => {
+        if (cb.checked) visibleFields.add(f.id);
+        else {
+          visibleFields.delete(f.id);
+          if (draft.values[f.id] != null) { const values = { ...draft.values }; delete values[f.id]; draft.values = values; }
+        }
+        emitFields();
+        renderFields();
+      });
+      fieldsGrid.append(h('label', { class: 'b24-check b24-filter-fields__item' }, cb, h('span', {}, f.label)));
+    }
+  };
+  const placeFields = () => { const a = addBtnEl(); if (a) placeNear(a, fieldsPopup); };
+  const closeFields = () => {
+    if (!fieldsOpen) return;
+    fieldsOpen = false;
+    fieldsPopup.hidden = true;
+    offFieldsOutside();
+    releaseFieldsLayer();
+    addBtnEl()?.setAttribute('aria-expanded', 'false');
+  };
+  const openFields = () => {
+    if (fieldsOpen) return;
+    fieldsOpen = true;
+    renderFieldsGrid();
+    document.body.append(fieldsPopup);
+    fieldsPopup.hidden = false;
+    bringToFront(fieldsPopup);
+    placeFields();
+    addBtnEl()?.setAttribute('aria-expanded', 'true');
+    offFieldsOutside = onOutside([fieldsPopup, '.b24-filter-popup__add'], () => closeFields());
+    releaseFieldsLayer = pushLayer(closeFields);
+    fieldsGrid.querySelector<HTMLElement>('input')?.focus();
+  };
 
   const renderBar = () => {
     chipsEl.textContent = '';
@@ -102,54 +181,139 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     input.placeholder = list.length ? '' : placeholder;
   };
 
+  /* ── Пресеты: список, «Сохранить фильтр», ⚙ настройка (порядок, закрепить, переименовать, удалить) ── */
+  const editable = options.presetsEditable !== false;
+  const startEdit = () => { editing = true; draftPresets = structuredClone(presets); renaming = null; closeFields(); render(); };
+  const stopEdit = () => { editing = false; renaming = null; render(); };
+  const render = () => { footer.hidden = editing; editFooter.hidden = !editing; popup.classList.toggle('is-editing', editing); renderPresets(); };
+  const movePreset = (id: string, to: number) => {
+    const from = draftPresets.findIndex((p) => p.id === id);
+    if (from < 0 || to < 0 || to >= draftPresets.length || from === to) return;
+    const [it] = draftPresets.splice(from, 1);
+    draftPresets.splice(to, 0, it);
+    renderPresets();
+  };
+  let dragId: string | null = null;
   const renderPresets = () => {
     presetsEl.textContent = '';
-    for (const p of presets) {
-      const btn = h('button', { type: 'button', class: `b24-filter-popup__preset${draft.presetId === p.id ? ' is-active' : ''}` }, h('span', {}, p.name));
-      if (p.count != null) btn.append(h('span', { class: 'b24-filter-popup__count' }, countText(p.count)));
-      if (!p.system) {
-        const del = h('span', { class: 'b24-filter__chip-remove b24-filter-popup__preset-remove', role: 'button', 'aria-label': t('Удалить пресет {name}', { name: p.name }) }, html(icon('close')));
-        del.addEventListener('click', (e) => {
-          e.stopPropagation();
-          presets = presets.filter((x) => x.id !== p.id);
-          if (draft.presetId === p.id) draft.presetId = null;
-          options.onPresetsChange?.(presets);
-          renderPresets();
+    const list = editing ? draftPresets : presets;
+    list.forEach((p, idx) => {
+      const row = h('div', { class: `b24-filter-popup__preset${!editing && draft.presetId === p.id ? ' is-active' : ''}${p.pinned ? ' is-pinned' : ''}`, 'data-id': p.id });
+      if (editing) {
+        // ☰ — перетащить; с клавиатуры — стрелки вверх и вниз
+        const grip = h('button', { type: 'button', class: 'b24-filter-popup__grip', 'aria-label': `${t('Переместить: стрелки вверх и вниз')}: ${p.name}` }, html(icon('menu', { size: 14 })));
+        grip.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          movePreset(p.id, idx + (e.key === 'ArrowUp' ? -1 : 1));
+          presetsEl.querySelector<HTMLElement>(`[data-id="${p.id}"] .b24-filter-popup__grip`)?.focus();
         });
-        btn.append(del);
+        row.setAttribute('draggable', 'true');
+        row.addEventListener('dragstart', (e) => { dragId = p.id; row.classList.add('is-dragging'); e.dataTransfer?.setData('text/plain', p.id); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; });
+        row.addEventListener('dragend', () => { dragId = null; row.classList.remove('is-dragging'); });
+        row.addEventListener('dragover', (e) => {
+          if (!dragId || dragId === p.id) return;
+          e.preventDefault();
+          const r = row.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          const from = draftPresets.findIndex((x) => x.id === dragId);
+          let to = idx + (after ? 1 : 0);
+          if (from < to) to--;
+          if (from !== to) movePreset(dragId, to);
+        });
+        row.addEventListener('drop', (e) => e.preventDefault());
+        row.append(grip);
+        if (renaming === p.id) {
+          const inp = h('input', { class: 'b24-input b24-input--sm b24-filter-popup__rename', value: p.name, 'aria-label': t('Название фильтра') }) as HTMLInputElement;
+          const done = (commit: boolean) => { if (commit && inp.value.trim()) p.name = inp.value.trim(); renaming = null; renderPresets(); };
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
+          inp.addEventListener('blur', () => { if (renaming === p.id) done(true); });
+          row.append(inp);
+          queueMicrotask(() => { inp.focus(); inp.select(); });
+        } else {
+          row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
+        }
+        const tool = (name: 'pin' | 'edit' | 'close', label: string, fn: () => void, cls = '') => {
+          const b = h('button', { type: 'button', class: `b24-filter-popup__ptool${cls}`, 'aria-label': `${label}: ${p.name}`, title: label }, html(icon(name, { size: 14 })));
+          b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+          row.append(b);
+        };
+        tool('pin', p.pinned ? t('Открепить') : t('Закрепить'), () => { const on = !p.pinned; draftPresets.forEach((x) => { x.pinned = false; }); p.pinned = on; renderPresets(); }, p.pinned ? ' is-on' : '');
+        tool('edit', t('Переименовать'), () => { renaming = p.id; renderPresets(); });
+        if (!p.system) tool('close', t('Удалить'), () => { draftPresets = draftPresets.filter((x) => x.id !== p.id); renderPresets(); });
+      } else {
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
+        row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
+        if (p.pinned) row.append(html(icon('pin', { size: 12 })));
+        if (p.count != null) row.append(h('span', { class: 'b24-filter-popup__count' }, countText(p.count)));
+        if (!p.system) {
+          const del = h('span', { class: 'b24-filter__chip-remove b24-filter-popup__preset-remove', role: 'button', 'aria-label': t('Удалить пресет {name}', { name: p.name }) }, html(icon('close')));
+          del.addEventListener('click', (e) => {
+            e.stopPropagation();
+            presets = presets.filter((x) => x.id !== p.id);
+            if (draft.presetId === p.id) draft.presetId = null;
+            options.onPresetsChange?.(presets, { forAll: false });
+            renderPresets();
+          });
+          row.append(del);
+        }
+        const pick = () => {
+          draft = { ...draft, presetId: p.id, values: structuredClone(p.values) };
+          for (const id of Object.keys(p.values)) visibleFields.add(id);
+          renderPresets();
+          renderFields();
+        };
+        row.addEventListener('click', pick);
+        row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
       }
-      btn.addEventListener('click', () => {
-        draft = { ...draft, presetId: p.id, values: structuredClone(p.values) };
-        for (const id of Object.keys(p.values)) visibleFields.add(id);
-        renderPresets();
-        renderFields();
-      });
-      presetsEl.append(btn);
-    }
-    const save = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-filter-popup__save' }, html(icon('plus')), h('span', {}, t('Сохранить фильтр')));
-    save.addEventListener('click', async () => {
-      const nameInput = h('input', { class: 'b24-input', value: t('Мой фильтр'), 'aria-label': t('Название фильтра'), autofocus: true });
-      const m = modal({
-        title: t('Сохранить фильтр'),
-        size: 'sm',
-        content: nameInput,
-        buttons: [
-          { text: t('Сохранить'), variant: 'primary', value: true },
-          { text: t('Отмена'), variant: 'link', value: false },
-        ],
-      });
-      nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') void m.close(true); });
-      const ok = await m.result;
-      const name = nameInput.value.trim();
-      if (!ok || !name) return;
-      const preset: FilterPreset = { id: `user_${Date.now()}`, name, values: cleanValues(fields, draft.values) };
-      presets = [...presets, preset];
-      draft.presetId = preset.id;
-      options.onPresetsChange?.(presets);
-      renderPresets();
+      presetsEl.append(row);
     });
-    presetsEl.append(save);
+    const bottom = h('div', { class: 'b24-filter-popup__presets-bottom' });
+    if (editing) {
+      const restore = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-filter-popup__restore' }, t('Вернуть по умолчанию'));
+      restore.addEventListener('click', () => { draftPresets = structuredClone(initialPresets); renaming = null; renderPresets(); });
+      bottom.append(restore);
+    } else {
+      const save = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-filter-popup__save' }, html(icon('plus')), h('span', {}, t('Сохранить фильтр')));
+      save.addEventListener('click', async () => {
+        const nameInput = h('input', { class: 'b24-input', value: t('Мой фильтр'), 'aria-label': t('Название фильтра'), autofocus: true });
+        const m = modal({
+          title: t('Сохранить фильтр'),
+          size: 'sm',
+          content: nameInput,
+          buttons: [
+            { text: t('Сохранить'), variant: 'primary', value: true },
+            { text: t('Отмена'), variant: 'link', value: false },
+          ],
+        });
+        nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') void m.close(true); });
+        const ok = await m.result;
+        const name = nameInput.value.trim();
+        if (!ok || !name) return;
+        const preset: FilterPreset = { id: `user_${Date.now()}`, name, values: cleanValues(fields, draft.values) };
+        presets = [...presets, preset];
+        draft.presetId = preset.id;
+        options.onPresetsChange?.(presets, { forAll: false });
+        renderPresets();
+      });
+      bottom.append(save);
+    }
+    if (editable) {
+      const gear = h('button', { type: 'button', class: 'b24-filter-popup__gear', 'aria-label': t('Настроить фильтры'), title: t('Настроить фильтры'), 'aria-pressed': String(editing) }, html(icon('settings', { size: 16 })));
+      gear.addEventListener('click', () => (editing ? stopEdit() : startEdit()));
+      bottom.append(gear);
+    }
+    presetsEl.append(bottom);
   };
+  saveEditBtn.addEventListener('click', () => {
+    presets = structuredClone(draftPresets);
+    if (draft.presetId && !presets.some((p) => p.id === draft.presetId)) draft.presetId = null;
+    options.onPresetsChange?.(presets, { forAll: !!(options.forAll && forAllCb.checked) });
+    forAllCb.checked = false;
+    stopEdit();
+  });
+  cancelEditBtn.addEventListener('click', () => { forAllCb.checked = false; stopEdit(); });
 
   const setDraft = (id: string, value: unknown) => {
     draft.values = { ...draft.values, [id]: value as never };
@@ -163,8 +327,20 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     for (const f of fields) {
       if (!visibleFields.has(f.id) && draft.values[f.id] == null) continue;
       const id = `b24f-${f.id}-${Math.random().toString(36).slice(2, 6)}`;
-      const wrap = h('div', { class: 'b24-filter-popup__field' }, h('label', { class: 'b24-field__label', for: id }, f.label));
-      const v = draft.values[f.id];
+      const labelRow = h('div', { class: 'b24-filter-popup__label-row' }, h('label', { class: 'b24-field__label', for: id }, f.label));
+      const wrap = h('div', { class: 'b24-filter-popup__field' }, labelRow);
+      const raw = draft.values[f.id];
+      const mode: FilterMode | null = isMode(raw) ? raw : null;
+      const v = mode ? undefined : raw;
+      // поиск по отсутствию значения (nullable): у select — пункты в списке, у остальных — выбор «Значение / Не заполнено / Заполнено» у подписи
+      const inSelect = f.type === 'select' || f.type === 'checkbox';
+      if (f.nullable && !inSelect) {
+        const ms = h('select', { class: 'b24-select b24-select--sm b24-filter-popup__mode', 'aria-label': `${f.label}: ${t('Значение')}` },
+          h('option', { value: '' }, t('Значение')), h('option', { value: 'empty', selected: mode?.mode === 'empty' }, t('Не заполнено')), h('option', { value: 'filled', selected: mode?.mode === 'filled' }, t('Заполнено')));
+        ms.addEventListener('change', () => { setDraft(f.id, ms.value ? { mode: ms.value as FilterMode['mode'] } : undefined); renderFields(); });
+        labelRow.append(ms);
+      }
+      if (mode && !inSelect) { fieldsEl.append(wrap); continue; }
       switch (f.type) {
         case 'text': {
           const el = h('input', { id, class: 'b24-input', value: (v as string) ?? '', placeholder: f.placeholder });
@@ -176,8 +352,9 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         case 'checkbox': {
           const opts = f.type === 'checkbox' ? [{ value: 'Y', label: t('Да') }, { value: 'N', label: t('Нет') }] : f.options ?? [];
           const el = h('select', { id, class: 'b24-select' }, h('option', { value: '' }, t('Не выбрано')));
+          if (f.nullable) el.append(h('option', { value: '__empty', selected: mode?.mode === 'empty' }, t('Не заполнено')), h('option', { value: '__filled', selected: mode?.mode === 'filled' }, t('Заполнено')));
           for (const o of opts) el.append(h('option', { value: o.value, selected: o.value === v }, optionText(o)));
-          el.addEventListener('change', () => setDraft(f.id, el.value));
+          el.addEventListener('change', () => setDraft(f.id, el.value === '__empty' ? { mode: 'empty' } : el.value === '__filled' ? { mode: 'filled' } : el.value));
           wrap.append(el);
           break;
         }
@@ -234,18 +411,15 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
       fieldsEl.append(wrap);
     }
 
-    const hidden = fields.filter((f) => !visibleFields.has(f.id) && draft.values[f.id] == null);
     const links = h('div', { class: 'b24-filter-popup__links' });
-    if (hidden.length) {
-      const add = h('select', { class: 'b24-select b24-select--sm', 'aria-label': t('Добавить поле'), style: 'width:auto' }, h('option', { value: '' }, t('+ Добавить поле')));
-      hidden.forEach((f) => add.append(h('option', { value: f.id }, f.label)));
-      add.addEventListener('change', () => { visibleFields.add(add.value); renderFields(); });
-      links.append(add);
-    }
-    const restore = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, t('Вернуть поля по умолчанию'));
-    restore.addEventListener('click', () => { visibleFields = new Set(fields.filter((f) => f.default !== false).map((f) => f.id)); renderFields(); });
+    const add = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-filter-popup__add', 'aria-haspopup': 'dialog', 'aria-expanded': String(fieldsOpen) }, t('Добавить поле'));
+    add.addEventListener('click', () => (fieldsOpen ? closeFields() : openFields()));
+    links.append(add);
+    const restore = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-filter-popup__restore-fields' }, t('Вернуть поля по умолчанию'));
+    restore.addEventListener('click', () => { visibleFields = new Set(defaultFieldIds()); emitFields(); renderFields(); });
     links.append(restore);
     fieldsEl.append(links);
+    if (fieldsOpen) { renderFieldsGrid(); placeFields(); }
   };
 
   const position = () => { placeNear(bar, popup); };
@@ -256,7 +430,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     opened = true;
     draft = structuredClone(state);
     for (const id of Object.keys(state.values)) visibleFields.add(id);
-    renderPresets();
+    render();
     renderFields();
     document.body.append(popup);
     popup.hidden = false;
@@ -265,7 +439,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     filterBtn.setAttribute('aria-expanded', 'true');
     position();
     // клики в попапах календаря и в окнах считаем «внутри»
-    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay'], () => close());
+    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay, .b24-filter-fields'], () => close());
     addEventListener('resize', position);
     releaseLayer = pushLayer(() => { close(); container.dispatchEvent(new CustomEvent('b24:filter-esc', { bubbles: true })); });
     if (opts.focus !== false) popup.querySelector<HTMLElement>('input,select')?.focus();
@@ -273,6 +447,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   function close() {
     if (!opened) return;
     opened = false;
+    closeFields();
+    if (editing) { editing = false; renaming = null; forAllCb.checked = false; }
     popup.hidden = true;
     pickers.splice(0).forEach((p) => p.destroy());
     bar.classList.remove('is-open');
@@ -310,7 +486,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   });
   resetBtn.addEventListener('click', () => {
     draft = { presetId: null, values: {}, search: '' };
-    renderPresets();
+    render();
     renderFields();
   });
   filterBtn.addEventListener('click', (e) => { e.stopPropagation(); if (opened) close(); else open(); });
@@ -349,9 +525,13 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         const m = c.fields![f.id];
         return m && f.options ? { ...f, options: f.options.map((o) => (o.value in m ? { ...o, count: m[o.value] } : o)) } : f;
       });
-      if (opened) { renderPresets(); renderFields(); }
+      if (opened) { render(); renderFields(); }
     },
-    destroy() { close(); popup.remove(); bar.remove(); clearTimeout(timer); },
+    getPresets: () => structuredClone(presets),
+    setPresets(list) { presets = structuredClone(list); if (opened) render(); },
+    getVisibleFields: () => fields.filter((f) => visibleFields.has(f.id)).map((f) => f.id),
+    setVisibleFields(ids) { visibleFields = new Set(ids); if (opened) renderFields(); },
+    destroy() { close(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); },
   };
 }
 

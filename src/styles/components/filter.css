@@ -103,9 +103,38 @@
 /* число у пресета или варианта: «Нанят 68» */
 .b24-filter-popup__count { margin-left: 6px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-regular); color: var(--b24-text-subtle); font-variant-numeric: tabular-nums; }
 .b24-filter-popup__preset > .b24-filter-popup__count { flex: 0 0 auto; overflow: visible; }
+.b24-filter-popup__preset-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-filter-popup__preset > svg { flex: 0 0 auto; width: 12px; height: 12px; color: var(--b24-text-subtle); }
 .b24-filter-popup__preset-remove { display: none; }
 .b24-filter-popup__preset:hover .b24-filter-popup__preset-remove { display: inline-grid; }
-.b24-filter-popup__save { margin-top: auto; padding-top: 8px; }
+/* низ колонки: «+ Сохранить фильтр» и ⚙; в настройке — «Вернуть по умолчанию» */
+.b24-filter-popup__presets-bottom { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: auto; padding-top: 8px; }
+.b24-filter-popup__save { flex: 1 1 auto; justify-content: flex-start; }
+.b24-filter-popup__restore { flex: 1 1 auto; justify-content: flex-start; color: var(--b24-text-secondary); }
+.b24-filter-popup__gear { display: inline-grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0; color: var(--b24-text-subtle); background: transparent; border: 0; border-radius: var(--b24-radius-sm); cursor: pointer; }
+.b24-filter-popup__gear:hover, .b24-filter-popup__gear[aria-pressed="true"] { color: var(--b24-color-primary); background: var(--b24-bg-hover); }
+/* настройка пресетов (⚙): ☰ · имя · закрепить · переименовать · удалить */
+.b24-filter-popup.is-editing .b24-filter-popup__presets { flex-basis: 236px; }
+.b24-filter-popup.is-editing .b24-filter-popup__preset { gap: 2px; padding: 4px 6px; cursor: default; background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-2xs); }
+.b24-filter-popup.is-editing .b24-filter-popup__preset.is-dragging { opacity: 0.5; }
+.b24-filter-popup.is-editing .b24-filter-popup__preset-name { padding: 0 4px; }
+.b24-filter-popup__grip, .b24-filter-popup__ptool { display: inline-grid; place-items: center; flex: 0 0 auto; width: 22px; height: 22px; padding: 0; color: var(--b24-text-subtle); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.b24-filter-popup__grip { cursor: grab; }
+.b24-filter-popup__grip:hover, .b24-filter-popup__ptool:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-filter-popup__ptool.is-on { color: var(--b24-color-primary); }
+.b24-filter-popup__rename { flex: 1 1 auto; min-width: 0; height: 26px; }
+.b24-filter-popup__footer--edit { justify-content: flex-end; gap: 12px; }
+.b24-filter-popup__for-all { margin-right: auto; }
+/* выбор «Значение / Не заполнено / Заполнено» у подписи поля (nullable) */
+.b24-filter-popup__label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.b24-filter-popup__label-row > .b24-field__label { margin: 0; }
+.b24-filter-popup__mode { width: auto; height: 24px; padding: 0 22px 0 6px; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); }
+/* «Добавить поле»: все поля чекбоксами в три колонки */
+.b24-filter-fields { width: min(640px, calc(100vw - 16px)); max-width: none; padding: 12px 16px; }
+.b24-filter-fields__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
+.b24-filter-fields__item { min-width: 0; align-items: flex-start; }
+.b24-filter-fields__item > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .b24-filter-fields__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .b24-filter-popup__main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
 .b24-filter-popup__fields {

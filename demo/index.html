@@ -79,8 +79,14 @@
                 { "id": "OPPORTUNITY", "label": "Сумма", "type": "number" },
                 { "id": "DATE_CREATE", "label": "Дата создания", "type": "date" },
                 { "id": "SOURCE_ID", "label": "Источник", "type": "multiselect", "default": false, "options": [
-                  { "value": "CALL", "label": "Звонок" }, { "value": "WEB", "label": "Сайт" }, { "value": "EMAIL", "label": "E-mail" } ] }
+                  { "value": "CALL", "label": "Звонок" }, { "value": "WEB", "label": "Сайт" }, { "value": "EMAIL", "label": "E-mail" } ] },
+                { "id": "COMMENTS", "label": "Комментарий", "type": "text", "default": false, "nullable": true },
+                { "id": "ASSIGNED_BY_ID", "label": "Ответственный", "type": "select", "default": false, "nullable": true, "options": [
+                  { "value": "1", "label": "Елена Операторова" }, { "value": "2", "label": "Игорь Менеджеров" } ] },
+                { "id": "UF_CRM_PROMO", "label": "UF_CRM_PROMO", "type": "text", "default": false, "nullable": true },
+                { "id": "DATE_MODIFY", "label": "Дата изменения", "type": "date", "default": false }
               ],
+              "forAll": true,
               "presets": [
                 { "id": "work", "name": "Сделки в работе", "system": true, "values": { "STAGE_ID": "NEW" } },
                 { "id": "month", "name": "Созданы в этом месяце", "system": true, "values": { "DATE_CREATE": { "type": "month" } } }

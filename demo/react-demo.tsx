@@ -89,6 +89,8 @@ const FILTER_FIELDS: FilterField[] = [
   { id: 'created', label: 'Дата создания', type: 'date', b24Field: 'DATE_CREATE' },
   { id: 'kind', label: 'Тип', type: 'select', default: false, options: [{ value: 'Первичная', label: 'Первичная' }, { value: 'Повторная', label: 'Повторная' }] },
   { id: 'missed', label: 'Пропущенный звонок', type: 'checkbox', default: false },
+  { id: 'comment', label: 'Комментарий', type: 'text', default: false, nullable: true, b24Field: 'COMMENTS' },
+  { id: 'promo', label: 'UF_CRM_PROMO', type: 'text', default: false, nullable: true },
 ];
 
 const INITIAL_PRESETS: FilterPreset[] = [
@@ -175,6 +177,7 @@ function DealsPage() {
             fields={FILTER_FIELDS}
             presets={presets}
             onPresetsChange={setPresets}
+            forAll
             value={filter}
             onChange={(st, rest) => { setFilter(st); setRestFilter(rest); setPage(1); }}
           />

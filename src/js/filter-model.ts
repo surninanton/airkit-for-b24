@@ -20,10 +20,15 @@ export interface FilterField {
   b24Field?: string;
   /** показывать в попапе по умолчанию; остальные — через «Добавить поле» */
   default?: boolean;
+  /** можно искать по отсутствию значения: у поля появляется выбор «не заполнено / заполнено» (значение { mode }) */
+  nullable?: boolean;
 }
 
 export interface NumberRange { from?: string; to?: string }
-export type FilterValue = string | string[] | NumberRange | PeriodValue | undefined;
+/** «не заполнено» / «заполнено» вместо значения (поле с nullable) */
+export interface FilterMode { mode: 'empty' | 'filled' }
+export type FilterValue = string | string[] | NumberRange | PeriodValue | FilterMode | undefined;
+export const isMode = (v: unknown): v is FilterMode => !!v && typeof v === 'object' && 'mode' in (v as object) && ((v as FilterMode).mode === 'empty' || (v as FilterMode).mode === 'filled');
 export type FilterValues = Record<string, FilterValue>;
 
 export interface FilterPreset {
@@ -34,6 +39,8 @@ export interface FilterPreset {
   system?: boolean;
   /** число рядом с названием */
   count?: number;
+  /** закреплённый — применяется при открытии страницы, если фильтр пуст (не больше одного) */
+  pinned?: boolean;
 }
 /** числа у пресетов и вариантов полей: { presets: { hired: 68 }, fields: { stage: { new: 12 } } } */
 export interface FilterCounts {
@@ -53,6 +60,7 @@ export interface FilterState {
 
 export function isEmptyValue(field: FilterField, value: FilterValue): boolean {
   if (value == null || value === '' || (typeof value === 'string' && !value.trim())) return true; // только пробелы — не фильтр
+  if (isMode(value)) return false;
   switch (field.type) {
     case 'multiselect': return !(value as string[]).length;
     case 'number': { const v = value as NumberRange; return !v.from && !v.to; }
@@ -78,6 +86,7 @@ export function sameValues(fields: FilterField[], a: FilterValues, b: FilterValu
 
 /** «Стадия: В работе», «Сумма: от 1000», «Дата: Текущий месяц» */
 export function valueLabel(field: FilterField, value: FilterValue): string {
+  if (isMode(value)) return value.mode === 'empty' ? t('не заполнено') : t('заполнено');
   const opt = (v: string) => field.options?.find((o) => o.value === v)?.label ?? v;
   switch (field.type) {
     case 'select': return opt(value as string);
@@ -113,6 +122,8 @@ export function toBitrixFilter(fields: FilterField[], state: FilterState, search
     const v = state.values[f.id];
     if (isEmptyValue(f, v)) continue;
     const key = f.b24Field ?? f.id;
+    // «не заполнено» / «заполнено»: как в ORM Битрикс24 — '=FIELD' => false (IS NULL) и '!=FIELD' => false
+    if (isMode(v)) { out[`${v.mode === 'empty' ? '=' : '!='}${key}`] = false; continue; }
     switch (f.type) {
       case 'text': out[`%${key}`] = v; break;
       case 'select': out[`=${key}`] = v; break;

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PeriodValue } from '../js/date';
 import {
-  chips, cleanValues, countActive, countText, optionText, toBitrixFilter,
-  type FilterField, type FilterPreset, type FilterState, type FilterValue, type NumberRange,
+  chips, cleanValues, countActive, countText, isMode, optionText, toBitrixFilter,
+  type FilterField, type FilterMode, type FilterPreset, type FilterState, type FilterValue, type NumberRange,
 } from '../js/filter-model';
 import { Button } from './Button';
 import { Checkbox, Input, Select } from './Form';
@@ -15,8 +15,16 @@ import { t } from '../js/i18n';
 export interface FilterProps {
   fields: FilterField[];
   presets?: FilterPreset[];
-  onPresetsChange?: (presets: FilterPreset[]) => void;
-  /** контролируемое состояние */
+  /** пресеты изменились: сохранён новый, удалён или сохранена настройка (⚙: порядок, имена, закреплённый); meta.forAll — чекбокс «Для всех» */
+  onPresetsChange?: (presets: FilterPreset[], meta: { forAll: boolean }) => void;
+  /** какие поля показаны в попапе; по умолчанию — с default !== false; меняется через «Добавить поле» → onFieldsChange */
+  visible?: string[];
+  onFieldsChange?: (visible: string[]) => void;
+  /** настройка пресетов по ⚙; по умолчанию да (если есть onPresetsChange) */
+  presetsEditable?: boolean;
+  /** чекбокс «Для всех» в настройке пресетов */
+  forAll?: boolean;
+  /** контролируемое состояние. Закреплённый пресет (pinned) для начального состояния — pinnedState(presets) */
   value: FilterState;
   onChange: (state: FilterState, restFilter: Record<string, unknown>) => void;
   placeholder?: string;
@@ -29,14 +37,37 @@ export interface FilterProps {
 }
 
 export const emptyFilterState: FilterState = { presetId: null, values: {}, search: '' };
+/** начальное состояние по закреплённому пресету (pinned), иначе пустое — для value контролируемого <Filter> */
+export const pinnedState = (presets: FilterPreset[]): FilterState => {
+  const p = presets.find((x) => x.pinned);
+  return p ? { presetId: p.id, values: structuredClone(p.values), search: '' } : emptyFilterState;
+};
 
 export function Filter({
   fields, presets = [], onPresetsChange, value, onChange, placeholder = t('Фильтр и поиск'), glass, searchDebounce = 400, className, maxWidth,
+  visible: visibleProp, onFieldsChange, presetsEditable = true, forAll,
 }: FilterProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterState>(value);
   const [search, setSearch] = useState(value.search);
-  const [visible, setVisible] = useState<Set<string>>(() => new Set(fields.filter((f) => f.default !== false).map((f) => f.id)));
+  const defaultIds = () => fields.filter((f) => f.default !== false).map((f) => f.id);
+  const [visible, setVisibleRaw] = useState<Set<string>>(() => new Set(visibleProp ?? defaultIds()));
+  const setVisible = (upd: (v: Set<string>) => Set<string>, notify = false) => setVisibleRaw((v) => { const n = upd(v); if (notify) onFieldsChange?.(fields.filter((f) => n.has(f.id)).map((f) => f.id)); return n; });
+  const [fieldsOpen, setFieldsOpen] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // настройка пресетов (⚙)
+  const [editing, setEditing] = useState(false);
+  const [draftPresets, setDraftPresets] = useState<FilterPreset[]>([]);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [forAllOn, setForAllOn] = useState(false);
+  const startEdit = () => { setDraftPresets(structuredClone(presets)); setRenaming(null); setFieldsOpen(false); setEditing(true); };
+  const stopEdit = () => { setEditing(false); setRenaming(null); setForAllOn(false); };
+  const movePreset = (id: string, to: number) => setDraftPresets((list) => {
+    const from = list.findIndex((p) => p.id === id);
+    if (from < 0 || to < 0 || to >= list.length || from === to) return list;
+    const next = [...list]; const [it] = next.splice(from, 1); next.splice(to, 0, it); return next;
+  });
+  const dragId = useRef<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
   const [presetName, setPresetName] = useState(() => t('Мой фильтр'));
   const barRef = useRef<HTMLDivElement>(null);
@@ -63,10 +94,13 @@ export function Filter({
   const hasAny = list.length > 0 || !!value.search;
 
   const renderField = (f: FilterField) => {
-    const v = draft.values[f.id];
+    const raw = draft.values[f.id];
+    const mode: FilterMode | null = isMode(raw) ? raw : null;
+    const v = mode ? undefined : raw;
     const id = `b24f-${f.id}`;
-    let control: React.ReactNode;
-    switch (f.type) {
+    const inSelect = f.type === 'select' || f.type === 'checkbox';
+    let control: React.ReactNode = null;
+    switch (mode && !inSelect ? 'none' : f.type) {
       case 'text':
         control = <Input id={id} value={(v as string) ?? ''} placeholder={f.placeholder} onChange={(e) => setField(f.id, e.target.value)} />;
         break;
@@ -75,9 +109,9 @@ export function Filter({
         control = (
           <Select
             id={id}
-            value={(v as string) ?? ''}
-            onChange={(e) => setField(f.id, e.target.value)}
-            options={[{ value: '', label: t('Не выбрано') }, ...(f.type === 'checkbox' ? [{ value: 'Y', label: t('Да') }, { value: 'N', label: t('Нет') }] : (f.options ?? []).map((o) => ({ value: o.value, label: optionText(o) })))]}
+            value={mode ? `__${mode.mode}` : (v as string) ?? ''}
+            onChange={(e) => setField(f.id, e.target.value === '__empty' ? { mode: 'empty' } : e.target.value === '__filled' ? { mode: 'filled' } : e.target.value)}
+            options={[{ value: '', label: t('Не выбрано') }, ...(f.nullable ? [{ value: '__empty', label: t('Не заполнено') }, { value: '__filled', label: t('Заполнено') }] : []), ...(f.type === 'checkbox' ? [{ value: 'Y', label: t('Да') }, { value: 'N', label: t('Нет') }] : (f.options ?? []).map((o) => ({ value: o.value, label: optionText(o) })))]}
           />
         );
         break;
@@ -118,13 +152,25 @@ export function Filter({
     }
     return (
       <div className="b24-filter-popup__field" key={f.id}>
-        <label className="b24-field__label" htmlFor={id}>{f.label}</label>
+        <div className="b24-filter-popup__label-row">
+          <label className="b24-field__label" htmlFor={id}>{f.label}</label>
+          {f.nullable && !inSelect && (
+            <select className="b24-select b24-select--sm b24-filter-popup__mode" aria-label={`${f.label}: ${t('Значение')}`} value={mode?.mode ?? ''}
+              onChange={(e) => setField(f.id, e.target.value ? { mode: e.target.value as FilterMode['mode'] } : undefined)}>
+              <option value="">{t('Значение')}</option>
+              <option value="empty">{t('Не заполнено')}</option>
+              <option value="filled">{t('Заполнено')}</option>
+            </select>
+          )}
+        </div>
         {control}
       </div>
     );
   };
 
-  const hidden = fields.filter((f) => !visible.has(f.id) && draft.values[f.id] == null);
+  const presetTool = (p: FilterPreset, name: 'pin' | 'edit' | 'close', label: string, fn: () => void, on = false) => (
+    <button type="button" className={cx('b24-filter-popup__ptool', on && 'is-on')} aria-label={`${label}: ${p.name}`} title={label} onClick={(e) => { e.stopPropagation(); fn(); }}><Icon name={name} size={14} /></button>
+  );
 
   return (
     <>
@@ -201,57 +247,129 @@ export function Filter({
         open={open}
         onClose={() => { setOpen(false); barRef.current?.dispatchEvent(new CustomEvent('b24:filter-esc', { bubbles: true })); }}
         anchorRef={barRef}
-        className="b24-filter-popup"
-        ignoreOutside=".b24-datepicker-popup, .b24-overlay"
+        className={cx('b24-filter-popup', editing && 'is-editing')}
+        ignoreOutside=".b24-datepicker-popup, .b24-overlay, .b24-filter-fields"
         role="dialog"
         aria-label={t('Фильтр')}
       >
         <div className="b24-filter-popup__presets">
-          {presets.map((p) => (
-            <button
+          {editing ? draftPresets.map((p, idx) => (
+            <div
               key={p.id}
-              type="button"
-              className={cx('b24-filter-popup__preset', draft.presetId === p.id && 'is-active')}
+              data-id={p.id}
+              className={cx('b24-filter-popup__preset', p.pinned && 'is-pinned')}
+              draggable
+              onDragStart={(e) => { dragId.current = p.id; e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}
+              onDragEnd={() => { dragId.current = null; }}
+              onDragOver={(e) => {
+                const id = dragId.current;
+                if (!id || id === p.id) return;
+                e.preventDefault();
+                const r = e.currentTarget.getBoundingClientRect();
+                const from = draftPresets.findIndex((x) => x.id === id);
+                let to = idx + (e.clientY > r.top + r.height / 2 ? 1 : 0);
+                if (from < to) to--;
+                if (from !== to) movePreset(id, to);
+              }}
+              onDrop={(e) => e.preventDefault()}
+            >
+              <button type="button" className="b24-filter-popup__grip" aria-label={`${t('Переместить: стрелки вверх и вниз')}: ${p.name}`}
+                onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); movePreset(p.id, idx + (e.key === 'ArrowUp' ? -1 : 1)); requestAnimationFrame(() => (document.querySelector(`.b24-filter-popup__preset[data-id="${p.id}"] .b24-filter-popup__grip`) as HTMLElement | null)?.focus()); } }}>
+                <Icon name="menu" size={14} />
+              </button>
+              {renaming === p.id ? (
+                <input autoFocus className="b24-input b24-input--sm b24-filter-popup__rename" defaultValue={p.name} aria-label={t('Название фильтра')}
+                  onFocus={(e) => e.target.select()}
+                  onKeyDown={(e) => {
+                    const val = (e.target as HTMLInputElement).value.trim();
+                    if (e.key === 'Enter') { e.preventDefault(); if (val) setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, name: val } : x))); setRenaming(null); }
+                    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRenaming(null); }
+                  }}
+                  onBlur={(e) => { const val = e.target.value.trim(); if (val) setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, name: val } : x))); setRenaming(null); }} />
+              ) : <span className="b24-filter-popup__preset-name">{p.name}</span>}
+              {presetTool(p, 'pin', p.pinned ? t('Открепить') : t('Закрепить'), () => setDraftPresets((l) => l.map((x) => ({ ...x, pinned: x.id === p.id ? !p.pinned : false }))), !!p.pinned)}
+              {presetTool(p, 'edit', t('Переименовать'), () => setRenaming(p.id))}
+              {!p.system && presetTool(p, 'close', t('Удалить'), () => setDraftPresets((l) => l.filter((x) => x.id !== p.id)))}
+            </div>
+          )) : presets.map((p) => (
+            <div
+              key={p.id}
+              role="button"
+              tabIndex={0}
+              className={cx('b24-filter-popup__preset', draft.presetId === p.id && 'is-active', p.pinned && 'is-pinned')}
               onClick={() => {
                 setDraft({ ...draft, presetId: p.id, values: structuredClone(p.values) });
                 setVisible((v) => new Set([...v, ...Object.keys(p.values)]));
               }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
             >
-              <span>{p.name}</span>
+              <span className="b24-filter-popup__preset-name">{p.name}</span>
+              {p.pinned && <Icon name="pin" size={12} />}
               {p.count != null && <span className="b24-filter-popup__count">{countText(p.count)}</span>}
               {!p.system && onPresetsChange && (
                 <span
                   role="button"
                   aria-label={t('Удалить пресет {name}', { name: p.name })}
                   className="b24-filter__chip-remove b24-filter-popup__preset-remove"
-                  onClick={(e) => { e.stopPropagation(); onPresetsChange(presets.filter((x) => x.id !== p.id)); }}
+                  onClick={(e) => { e.stopPropagation(); onPresetsChange(presets.filter((x) => x.id !== p.id), { forAll: false }); }}
                 >
                   <Icon name="close" />
                 </span>
               )}
-            </button>
+            </div>
           ))}
           {onPresetsChange && (
-            <Button variant="plain" size="sm" icon="plus" className="b24-filter-popup__save" onClick={() => setSaveOpen(true)}>{t('Сохранить фильтр')}</Button>
+            <div className="b24-filter-popup__presets-bottom">
+              {editing
+                ? <Button variant="link" size="sm" className="b24-filter-popup__restore" onClick={() => { setDraftPresets(structuredClone(presets)); setRenaming(null); }}>{t('Вернуть по умолчанию')}</Button>
+                : <Button variant="plain" size="sm" icon="plus" className="b24-filter-popup__save" onClick={() => setSaveOpen(true)}>{t('Сохранить фильтр')}</Button>}
+              {presetsEditable && (
+                <button type="button" className="b24-filter-popup__gear" aria-label={t('Настроить фильтры')} title={t('Настроить фильтры')} aria-pressed={editing} onClick={() => (editing ? stopEdit() : startEdit())}><Icon name="settings" size={16} /></button>
+              )}
+            </div>
           )}
         </div>
         <div className="b24-filter-popup__main">
           <div className="b24-filter-popup__fields">
             {fields.filter((f) => visible.has(f.id) || draft.values[f.id] != null).map(renderField)}
             <div className="b24-filter-popup__links">
-              {hidden.length > 0 && (
-                <Select size="sm" style={{ width: 'auto' }} aria-label={t('Добавить поле')} value="" onChange={(e) => setVisible((v) => new Set([...v, e.target.value]))}
-                  options={[{ value: '', label: t('+ Добавить поле') }, ...hidden.map((f) => ({ value: f.id, label: f.label }))]} />
-              )}
-              <Button variant="link" size="sm" onClick={() => setVisible(new Set(fields.filter((f) => f.default !== false).map((f) => f.id)))}>{t('Вернуть поля по умолчанию')}</Button>
+              <button ref={addRef} type="button" className="b24-btn b24-btn--link b24-btn--sm b24-filter-popup__add" aria-haspopup="dialog" aria-expanded={fieldsOpen} onClick={() => setFieldsOpen((o) => !o)}>{t('Добавить поле')}</button>
+              <Button variant="link" size="sm" className="b24-filter-popup__restore-fields" onClick={() => setVisible(() => new Set(defaultIds()), true)}>{t('Вернуть поля по умолчанию')}</Button>
             </div>
           </div>
-          <div className="b24-filter-popup__footer">
-            <Button variant="primary" icon="search" onClick={() => { setOpen(false); emit({ ...draft, search }); }}>
-              {t('Найти')}{countActive(fields, draft.values) ? ` (${countActive(fields, draft.values)})` : ''}
-            </Button>
-            <Button variant="link" onClick={() => setDraft({ presetId: null, values: {}, search: '' })}>{t('Сбросить')}</Button>
-          </div>
+          {editing ? (
+            <div className="b24-filter-popup__footer b24-filter-popup__footer--edit">
+              {forAll && <Checkbox className="b24-filter-popup__for-all" label={t('Для всех')} checked={forAllOn} onChange={(e) => setForAllOn(e.target.checked)} />}
+              <Button variant="success" onClick={() => {
+                const next = structuredClone(draftPresets);
+                onPresetsChange?.(next, { forAll: !!(forAll && forAllOn) });
+                if (draft.presetId && !next.some((p) => p.id === draft.presetId)) setDraft({ ...draft, presetId: null });
+                stopEdit();
+              }}>{t('Сохранить')}</Button>
+              <Button onClick={stopEdit}>{t('Отменить')}</Button>
+            </div>
+          ) : (
+            <div className="b24-filter-popup__footer">
+              <Button variant="primary" icon="search" onClick={() => { setOpen(false); emit({ ...draft, search }); }}>
+                {t('Найти')}{countActive(fields, draft.values) ? ` (${countActive(fields, draft.values)})` : ''}
+              </Button>
+              <Button variant="link" onClick={() => setDraft({ presetId: null, values: {}, search: '' })}>{t('Сбросить')}</Button>
+            </div>
+          )}
+        </div>
+      </Popover>
+
+      {/* «Добавить поле»: все поля чекбоксами в три колонки; снятая галка убирает поле и его значение */}
+      <Popover open={open && fieldsOpen} onClose={() => setFieldsOpen(false)} anchorRef={addRef} className="b24-filter-fields" role="dialog" aria-label={t('Добавить поле')}>
+        <div className="b24-filter-fields__grid">
+          {fields.map((f) => (
+            <Checkbox key={f.id} className="b24-filter-fields__item" label={f.label} checked={visible.has(f.id) || draft.values[f.id] != null}
+              onChange={(e) => {
+                const on = e.target.checked;
+                if (!on && draft.values[f.id] != null) setDraft((d) => { const values = { ...d.values }; delete values[f.id]; return { ...d, values }; });
+                setVisible((v) => { const n = new Set(v); if (on) n.add(f.id); else n.delete(f.id); return n; }, true);
+              }} />
+          ))}
         </div>
       </Popover>
 
@@ -266,7 +384,7 @@ export function Filter({
               const name = presetName.trim();
               if (!name || !onPresetsChange) return;
               const preset: FilterPreset = { id: `user_${Date.now()}`, name, values: cleanValues(fields, draft.values) };
-              onPresetsChange([...presets, preset]);
+              onPresetsChange([...presets, preset], { forAll: false });
               setDraft({ ...draft, presetId: preset.id });
               setSaveOpen(false);
             }}>{t('Сохранить')}</Button>
