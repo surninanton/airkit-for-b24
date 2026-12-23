@@ -70,3 +70,52 @@ test.describe('видео-файл в ленте чата', () => {
     await expect(page.locator('.b24-chat-attchip').first().locator('[role=progressbar]')).toHaveAttribute('aria-valuenow', '40');
   });
 });
+
+test('ширина видео: горизонтальное — на весь пузырь, одно без текста — как альбом (400), вертикальное — по высоте, внешний плеер так же', async ({ page }, info) => {
+  test.skip(info.project.name === 'mobile', 'десктопная раскладка ленты');
+  await open(page, '/chat.html');
+  const res = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div'); host.style.cssText = 'width:700px'; document.body.append(host);
+    const long = 'Длинная подпись к ролику, чтобы пузырь стал широким и было видно пустое место справа от плеера. '.repeat(2);
+    B.createChatFeed(host, { messages: [
+      { id: 'a', dir: 'in', time: new Date(), text: long, attachments: [{ type: 'video', src: 'media/clip.webm', width: 1920, height: 1080 }] },
+      { id: 'b', dir: 'in', time: new Date(), attachments: [{ type: 'video', src: 'media/clip.webm', width: 1920, height: 1080 }] },
+      { id: 'c', dir: 'in', time: new Date(), attachments: [{ type: 'video', src: 'media/clip.webm', width: 180, height: 320 }] },
+      { id: 'd', dir: 'in', time: new Date(), text: 'ок', attachments: [{ type: 'video', src: 'media/clip.webm', width: 1920, height: 1080 }] },
+      { id: 'e', dir: 'in', time: new Date(), text: long, attachments: [{ type: 'video', player: 'https://vk.com/video_ext.php?oid=1&id=2', thumb: 'media/clip.jpg', width: 1280, height: 720 }] },
+      { id: 'f', dir: 'in', time: new Date(), text: long, attachments: [{ type: 'video', url: 'https://example.com/v.mp4', thumb: 'media/clip.jpg' }] },
+      { id: 'g', dir: 'in', time: new Date(), attachments: [{ type: 'photo', url: 'media/clip.jpg', width: 320, height: 180 }, { type: 'photo', url: 'media/clip.jpg', width: 320, height: 180 }] },
+    ] });
+    const m = (id: string) => {
+      const msg = host.querySelector(`.b24-chat-msg[data-id="${id}"]`)!;
+      const bEl = msg.querySelector<HTMLElement>('.b24-chat-msg__bubble')!;
+      const bubble = bEl.getBoundingClientRect();
+      const cs = getComputedStyle(bEl);
+      // «вся ширина» = контент пузыря плюс заход на поля по 6px с каждой стороны (как у фото и альбома)
+      const full = Math.round(bubble.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 12);
+      const att = (msg.querySelector('.b24-chat-att--video, .b24-chat-album') as HTMLElement).getBoundingClientRect();
+      return { bubble: Math.round(bubble.width), full, w: Math.round(att.width), h: Math.round(att.height), over: Math.round(att.right - bubble.right), cls: msg.querySelector('.b24-chat-att--video, .b24-chat-album')!.className };
+    };
+    return { a: m('a'), b: m('b'), c: m('c'), d: m('d'), e: m('e'), f: m('f'), g: m('g') };
+  });
+  // широкий пузырь: плеер во всю ширину (с заходом на поля −6px), пропорция 16:9
+  expect(res.a.bubble).toBeGreaterThan(400);
+  expect(res.a.w).toBe(res.a.full);
+  expect(Math.abs(res.a.w / res.a.h - 16 / 9)).toBeLessThan(0.03);
+  expect(res.a.over).toBeLessThanOrEqual(0);
+  // одно видео без текста — ширина как у фото-альбома
+  expect(res.b.cls).toContain('is-solo');
+  expect(res.b.w).toBe(res.g.w);
+  expect(res.b.w).toBe(400);
+  // вертикальное — по высоте 320
+  expect(res.c.cls).toContain('is-portrait');
+  expect(res.c.h).toBeLessThanOrEqual(321);
+  expect(Math.abs(res.c.w / res.c.h - 180 / 320)).toBeLessThan(0.03);
+  // короткий текст: плеер не меньше 240 и не вылезает из пузыря
+  expect(res.d.w).toBeGreaterThanOrEqual(240);
+  expect(res.d.over).toBeLessThanOrEqual(0);
+  // внешний плеер и ссылка — так же на весь пузырь
+  expect(res.e.w).toBe(res.e.full);
+  expect(res.f.w).toBe(res.f.full);
+});

@@ -933,12 +933,19 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     const i = Math.max(0, all.findIndex((x) => x.a === target));
     openLightbox(all.map((x) => x.item), i, { label: t('Просмотр изображения'), prevLabel: t('Предыдущее'), nextLabel: t('Следующее') });
   };
+  /** форма плеера: горизонтальное — на всю ширину пузыря (CSS), одно без текста — как фото-альбом (is-solo, 400px),
+   *  вертикальное — по высоте 320 (is-portrait, ширина по пропорции) */
+  const videoShape = (a: ChatAttachment & { type: 'video' }, m: ChatMessage) => {
+    const ratio = a.width && a.height ? a.width / a.height : 16 / 9;
+    const portrait = ratio < 1;
+    const solo = !m.text && (m.attachments?.length ?? 0) === 1;
+    return { ratio, cls: portrait ? ' is-portrait' : solo ? ' is-solo' : '', style: `${portrait ? `width:${Math.round(320 * ratio)}px;` : ''}aspect-ratio:${ratio}` };
+  };
   /** видео-файл: превью → нативный <video controls>; processing — плашка без плеера */
   const videoFile = (a: ChatAttachment & { type: 'video' }, m: ChatMessage): HTMLElement => {
     const label = a.name ?? t('Видео');
-    const ratio = a.width && a.height ? a.width / a.height : 16 / 9;
-    const w = Math.round(Math.min(320, 320 * ratio));
-    const box = h('div', { class: `b24-chat-att b24-chat-att--video b24-chat-att--vfile${a.processing ? ' is-processing' : ''}`, style: `width:${w}px;aspect-ratio:${ratio}` });
+    const shape = videoShape(a, m);
+    const box = h('div', { class: `b24-chat-att b24-chat-att--video b24-chat-att--vfile${shape.cls}${a.processing ? ' is-processing' : ''}`, style: shape.style });
     const cover = a.poster ?? a.thumb;
     if (a.processing) {
       box.append(...(cover ? [h('img', { src: cover, alt: '', loading: 'lazy' })] : []), h('span', { class: 'b24-chat-att__proc', role: 'status' }, html(icon('clock', { size: 20 })), t('Видео обрабатывается…')));
@@ -1067,8 +1074,9 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
           ...(a.duration != null ? [h('span', { class: 'b24-chat-att__dur' }, fmtDur(a.duration))] : []),
         ];
         const frameUrl = (() => { try { const u = new URL(a.player ?? '', location.href); return a.player && /^https?:$/.test(u.protocol) ? u.href : ''; } catch { return ''; } })();
+        const shape = videoShape(a, m);
         if (frameUrl) {
-          const box = h('div', { class: `b24-chat-att b24-chat-att--video${a.thumb ? '' : ' is-nothumb'}` });
+          const box = h('div', { class: `b24-chat-att b24-chat-att--video${shape.cls}${a.thumb ? '' : ' is-nothumb'}`, style: shape.style });
           const btn = h('button', { type: 'button', class: 'b24-chat-att__poster', 'aria-label': `${t('Смотреть')}: ${label}`, title: label }, ...poster());
           btn.addEventListener('click', () => {
             const frame = h('iframe', {
@@ -1082,7 +1090,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
           return box;
         }
         const link = a.url && /^(https?:|\/|\.)/i.test(a.url) ? a.url : '';
-        if (link) return h('a', { class: `b24-chat-att b24-chat-att--video${a.thumb ? '' : ' is-nothumb'}`, href: link, target: '_blank', rel: 'noopener', title: label, 'aria-label': `${t('Смотреть')}: ${label}` }, ...poster());
+        if (link) return h('a', { class: `b24-chat-att b24-chat-att--video${shape.cls}${a.thumb ? '' : ' is-nothumb'}`, style: shape.style, href: link, target: '_blank', rel: 'noopener', title: label, 'aria-label': `${t('Смотреть')}: ${label}` }, ...poster());
         return h('div', { class: 'b24-chat-att b24-chat-att--file is-disabled', title: t('Видео недоступно') }, html(icon('play')), h('span', { class: 'b24-chat-att__body' }, h('span', { class: 'b24-chat-att__name' }, label), a.duration != null ? h('span', { class: 'b24-chat-att__meta' }, fmtDur(a.duration)) : ''));
       }
       case 'geo': {

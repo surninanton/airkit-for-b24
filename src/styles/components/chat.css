@@ -478,7 +478,12 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-composer.is-editing .b24-chat-composer__attach, .b24-chat-composer.is-editing .b24-chat-composer__attachments { display: none; }
 
 /* видео во вложениях: превью с ▶, по клику — плеер 16:9 */
-.b24-chat-att--video { position: relative; display: block; width: 320px; max-width: 100%; min-width: min(240px, 100%); aspect-ratio: 16 / 9; margin: -3px -6px 0; overflow: hidden; padding: 0; color: #fff; background: #1b1f26; border: 0; border-radius: 10px; }
+/* горизонтальное видео — на всю ширину пузыря (ширину задаёт текст, предел — max-width сообщения); min-width в px: проценты
+ * в min-width при подгонке пузыря под содержимое считаются нулём, и короткий текст дал бы плеер в 30px */
+.b24-chat-att--video { position: relative; display: block; width: calc(100% + 12px); max-width: calc(100% + 12px); min-width: 240px; aspect-ratio: 16 / 9; margin: -3px -6px 0; overflow: hidden; padding: 0; color: #fff; background: #1b1f26; border: 0; border-radius: 10px; }
+/* одно видео без текста — как фото-альбом; вертикальное — по высоте 320, ширина inline по пропорции */
+.b24-chat-att--video.is-solo { width: 400px; }
+.b24-chat-att--video.is-portrait { min-width: 0; }
 .b24-chat-att--video.is-playing { margin: -3px -6px 0; background: #000; }
 .b24-chat-att--video.is-nothumb { background: linear-gradient(135deg, var(--b24-bg-tooltip), color-mix(in srgb, var(--b24-bg-tooltip) 70%, var(--b24-color-primary))); }
 /* Классы-хуки без стилей (для тестов и стилей приложения): .b24-chat-msg__reply.is-quote, .b24-chat-composer.is-replying,
@@ -488,7 +493,6 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-att__play { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 52px; height: 52px; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.55); border-radius: 50%; transition: background var(--b24-duration-fast); }
 .b24-chat-att--video:hover .b24-chat-att__play { background: rgba(0, 0, 0, 0.75); }
 .b24-chat-att__poster:focus-visible, .b24-chat-att--video:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
-.b24-chat-att--vfile { max-width: 100%; min-width: 0; }
 .b24-chat-att--vfile video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: #000; object-fit: contain; }
 .b24-chat-att__expand { position: absolute; top: 6px; right: 6px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; color: #fff; background: rgba(0, 0, 0, 0.55); border: 0; border-radius: 8px; cursor: pointer; opacity: 0.85; transition: opacity var(--b24-duration-fast), background var(--b24-duration-fast); }
 .b24-chat-att--vfile:hover .b24-chat-att__expand, .b24-chat-att__expand:focus-visible { opacity: 1; background: rgba(0, 0, 0, 0.75); }
