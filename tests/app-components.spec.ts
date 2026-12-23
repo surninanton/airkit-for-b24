@@ -97,6 +97,11 @@ test.describe('подвал грида', () => {
     const more = page.locator('.b24-grid-more');
     await more.click();
     await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(6);
+    // пейджер идёт за «Показать ещё»: текущая — последняя подгруженная, предыдущие подсвечены, «‹» ведёт на страницу до серии
+    await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('2');
+    await expect(bar.locator('.b24-pagination__item.is-loaded')).toHaveText(['1']);
+    await expect(bar.locator('.b24-pagination__item[aria-label="Назад"]')).toBeDisabled();
+    await expect(bar.locator('.b24-pagination__item[aria-label="Вперёд"]')).toBeEnabled();
     await expect(page.locator('.b24-grid-panel__selected')).toHaveText('Отмечено: 0 / 6');
     // у догруженных строк работают отметка и меню
     await grid(page).locator('tbody tr[data-id="200"] input[type="checkbox"]').check();
@@ -104,8 +109,13 @@ test.describe('подвал грида', () => {
     await expect(grid(page).locator('thead input[data-b24-check-all]')).toHaveJSProperty('indeterminate', true);
     await expect(grid(page).locator('tr[data-id="200"] .b24-table__row-menu')).toHaveCount(1);
     await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(9);
+    await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('3');
+    await expect(bar.locator('.b24-pagination__item.is-loaded')).toHaveText(['1', '2']);
     await more.click(); await expect(grid(page).locator('tbody tr[data-id]:not([data-parent])')).toHaveCount(12);
     await expect(more).toBeHidden();
+    // всего 137 при 50 на странице — три страницы, дальше пейджер не уходит
+    await expect(bar.locator('.b24-pagination__item[aria-current="page"]')).toHaveText('3');
+    await expect(bar.locator('.b24-pagination__item[aria-label="Вперёд"]')).toBeDisabled();
   });
 });
 

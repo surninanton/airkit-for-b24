@@ -32,7 +32,7 @@ import { initTableSelection, syncTableSelection } from './table';
  * rowOpen: true / onRowOpen / table[data-row-open]. Клики по ссылкам, кнопкам, чекбоксу, ☰ и редактируемым
  * ячейкам строку не открывают. Событие b24:row-open { id, row, href, newTab } (preventDefault — не переходить по href).
  * События: b24:grid-change { state }, b24:row-action { action, id, row }, b24:group-action { action, ids, scope },
- * b24:page-change { page, pageSize }, b24:page-size-change { pageSize }, b24:load-more { respond(rows) }.
+ * b24:page-change { page, pageSize }, b24:page-size-change { pageSize }, b24:load-more { page, next, from, loaded, respond(rows) }.
  */
 
 export interface GridRowAction {
@@ -126,7 +126,7 @@ export interface GridOptions {
   /** размер страницы запоминается в localStorage вместе с состоянием грида */
   onPageSizeChange?: (size: number) => void;
   /** «Показать ещё»: вернуть строки (HTML <tr>…, массив tr) и, если известно, есть ли ещё */
-  onLoadMore?: () => Promise<string | HTMLTableRowElement[] | { rows: string | HTMLTableRowElement[]; hasMore?: boolean }>;
+  onLoadMore?: () => Promise<string | HTMLTableRowElement[] | { rows: string | HTMLTableRowElement[]; hasMore?: boolean; page?: number }>;
   onChange?: (state: GridState) => void;
   onRowAction?: (action: string, id: string, row: HTMLTableRowElement) => void;
   /** открывать запись кликом по любой строке (tr[data-href] открываются и без этого) */
@@ -559,6 +559,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
    */
   let total: number | null = options.total ?? null;
   let pagination: GridPagination | null = options.pagination ? { ...options.pagination } : null;
+  /** с какой страницы начата текущая серия «Показать ещё»: в пейджере подсвечены страницы loadedFrom…page, «‹» ведёт на loadedFrom − 1 */
+  let loadedFrom = pagination?.page ?? 1;
+  const pagesCount = () => (pagination && total != null ? Math.max(1, Math.ceil(total / pagination.pageSize)) : null);
   const pageSizeKey = storageKey ? `${storageKey}:pageSize` : null;
   if (pagination && pageSizeKey) {
     try { const saved = Number(storageGet(pageSizeKey)); if (saved && saved !== pagination.pageSize) {
@@ -611,8 +614,12 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       : rows;
     if (replace) body.replaceChildren(...list); else body.append(...list);
     if (pagination && 'hasMore' in meta) pagination.hasMore = meta.hasMore;
-    if (pagination && meta.page) pagination.page = meta.page;
     if ('total' in meta) total = meta.total ?? null;
+    if (pagination && meta.page) {
+      const pages = pagesCount();
+      pagination.page = pages ? Math.min(meta.page, pages) : meta.page;
+      if (replace) loadedFrom = pagination.page;
+    } else if (pagination && replace) loadedFrom = pagination.page;
     await new Promise((r) => setTimeout(r, 0)); // строки размечает MutationObserver
     if (dead) return;
     syncEmpty();
@@ -682,35 +689,40 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       sel.addEventListener('change', () => {
         p.pageSize = Number(sel.value);
         p.page = 1;
+        loadedFrom = 1;
         if (pageSizeKey) storageSet(pageSizeKey, sel.value);
         options.onPageSizeChange?.(p.pageSize);
         table.dispatchEvent(new CustomEvent('b24:page-size-change', { detail: { pageSize: p.pageSize }, bubbles: true }));
         renderPager();
       });
       pager.append(h('label', { class: 'b24-grid-panel__size' }, h('span', {}, t('На странице:')), sel));
-      const pages = total != null ? Math.max(1, Math.ceil(total / p.pageSize)) : null;
+      const pages = pagesCount();
+      if (loadedFrom > p.page) loadedFrom = p.page;
       if (pm !== 'more') {
         const nav = h('nav', { class: 'b24-pagination', 'aria-label': t('Страницы') });
-        const go = (n: number) => { p.page = n; options.onPageChange?.(n); table.dispatchEvent(new CustomEvent('b24:page-change', { detail: { page: n, pageSize: p.pageSize }, bubbles: true })); renderPager(); };
-        const item = (label: string | number, n: number | null, current = false, aria?: string) => {
-          const b = h('button', { type: 'button', class: 'b24-pagination__item', 'aria-label': aria, 'aria-current': current ? 'page' : undefined }, String(label)) as HTMLButtonElement;
+        const go = (n: number) => { p.page = n; loadedFrom = n; options.onPageChange?.(n); table.dispatchEvent(new CustomEvent('b24:page-change', { detail: { page: n, pageSize: p.pageSize }, bubbles: true })); renderPager(); };
+        // после «Показать ещё» подгруженные страницы loadedFrom…page подсвечены (.is-loaded), текущая — последняя из них
+        const item = (label: string | number, n: number | null, current = false, aria?: string, loaded = false) => {
+          const b = h('button', { type: 'button', class: `b24-pagination__item${loaded ? ' is-loaded' : ''}`, 'aria-label': aria, 'aria-current': current ? 'page' : undefined }, String(label)) as HTMLButtonElement;
           if (n == null) b.disabled = true; else b.addEventListener('click', () => go(n));
           return b;
         };
-        nav.append(item('‹', p.page > 1 ? p.page - 1 : null, false, t('Назад')));
+        nav.append(item('‹', loadedFrom > 1 ? loadedFrom - 1 : null, false, t('Назад')));
         if (pages) {
-          for (const n of pageWindow(p.page, pages)) {
+          for (const n of pageWindow(p.page, pages, loadedFrom)) {
             if (n === '…') nav.append(h('span', { class: 'b24-pagination__gap', 'aria-hidden': 'true' }, '…'));
-            else nav.append(item(n, n === p.page ? null : n, n === p.page));
+            else nav.append(item(n, n === p.page ? null : n, n === p.page, undefined, n >= loadedFrom && n < p.page));
           }
-        } else nav.append(item(p.page, null, true));
+        } else {
+          for (let n = loadedFrom; n <= p.page; n++) nav.append(item(n, n === p.page ? null : n, n === p.page, undefined, n < p.page));
+        }
         const hasNext = pages ? p.page < pages : p.hasMore !== false && pageRows() >= p.pageSize;
         nav.append(item('›', hasNext ? p.page + 1 : null, false, t('Вперёд')));
         pager.append(nav);
       }
       const shown = pageRows();
       // явный ответ сервера «больше нет» главнее подсчёта по total
-      const canMore = canLoad && p.hasMore !== false && (total == null || shown < total - (p.page - 1) * p.pageSize);
+      const canMore = canLoad && p.hasMore !== false && (total == null || shown < total - (loadedFrom - 1) * p.pageSize);
       more.hidden = !canMore;
     };
     /** без onLoadMore — событие b24:load-more { respond(rows | Promise) } для серверных шаблонов */
@@ -719,7 +731,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       return new Promise((resolve, reject) => {
         let answered = false;
         const ev = new CustomEvent('b24:load-more', { bubbles: true, detail: {
-          page: pagination?.page, pageSize: pagination?.pageSize, loaded: pageRows(),
+          page: pagination?.page, next: pagination ? pagination.page + 1 : undefined, from: pagination ? loadedFrom : undefined, pageSize: pagination?.pageSize, loaded: pageRows(),
           respond: (r: unknown) => { answered = true; Promise.resolve(r).then(resolve as (v: unknown) => void, reject); },
         } });
         table.dispatchEvent(ev);
@@ -731,7 +743,10 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       try {
         const res = await loadMore();
         const payload = typeof res === 'object' && !Array.isArray(res) && 'rows' in res ? res : { rows: res as string | HTMLTableRowElement[] };
-        await putRows(payload.rows, false, 'hasMore' in payload ? { hasMore: payload.hasMore } : {});
+        const got = typeof payload.rows === 'string' ? payload.rows.trim().length > 0 : payload.rows.length > 0;
+        // подгрузили следующую страницу — пейджер идёт дальше: page = последняя подгруженная (или page из ответа), «›» ведёт на следующую
+        const page = payload.page ?? (got && pagination ? pagination.page + 1 : undefined);
+        await putRows(payload.rows, false, { ...('hasMore' in payload ? { hasMore: payload.hasMore } : {}), ...(page ? { page } : {}) });
       } finally {
         more.classList.remove('is-loading');
         updatePanel();
@@ -1027,7 +1042,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     toggleRow(id, expanded) { const row = rowById(id); if (row) setExpanded(row, expanded ?? !isOpen(row)); },
     setEmpty(empty) { emptyOpt = empty ?? null; emptyRow?.remove(); emptyRow = null; syncEmpty(); },
     setTotal(next) { total = next; updatePanel(); },
-    setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; updatePanel(); },
+    setPagination(next) { pagination = { ...(pagination ?? { page: 1, pageSize: 20 }), ...next }; if (next.page) loadedFrom = next.page; updatePanel(); },
     getPagination: () => (pagination ? { ...pagination } : null),
     replaceRows: (rows, meta) => putRows(rows, true, meta),
     appendRows: (rows, meta) => putRows(rows, false, meta),
