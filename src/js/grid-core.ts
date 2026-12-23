@@ -398,7 +398,12 @@ export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): D
  * (нет max-height), шапка сдвигается на `--b24-head-shift` — на сколько обёртка ушла выше `top`. Горизонтальная прокрутка сохраняется.
  * `top` — отступ сверху (px или функция), например высота закреплённой шапки приложения; по умолчанию CSS-переменная `--b24-sticky-top` на <html>, иначе низ закреплённой `.b24-shell__header`.
  */
+const stickyHeads = new WeakMap<HTMLElement, Destroyable>();
+const setShift = (head: HTMLTableSectionElement, transform: string) => {
+  for (const row of Array.from(head.rows)) for (const th of Array.from(row.cells)) if (th.style.transform !== transform) th.style.transform = transform;
+};
 export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top?: number | (() => number)): Destroyable {
+  stickyHeads.get(wrap)?.destroy(); // повторное включение на той же обёртке (авто + initGrid) — не дублируем слушатели
   let raf = 0;
   const topPx = () => {
     if (typeof top === 'number') return top;
@@ -420,6 +425,8 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     const shift = ownScroll ? 0 : Math.max(0, Math.min(Math.round(topPx() - wrapTop), limit));
     wrap.style.setProperty('--b24-head-shift', `${shift}px`);
     wrap.classList.toggle('is-head-float', shift > 0);
+    // сдвиг — инлайном на каждой th: transform через var() Chromium применяет на кадр позже, шапка дёргалась бы при прокрутке
+    setShift(head, shift > 0 ? `translateY(${shift}px)` : '');
   };
   watchShellScroll();
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
@@ -428,14 +435,21 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
   ro?.observe(table);
   schedule();
-  return destroyable(() => {
+  let done = false;
+  const handle = destroyable(() => {
+    if (done) return; // повторный destroy (авто-реестр после замены хэндла) не трогает чужие стили
+    done = true;
     if (raf) cancelAnimationFrame(raf);
     window.removeEventListener('scroll', schedule, { capture: true } as EventListenerOptions);
     window.removeEventListener('resize', schedule);
     ro?.disconnect();
     wrap.style.removeProperty('--b24-head-shift');
     wrap.classList.remove('is-head-float');
+    if (table.tHead) setShift(table.tHead, '');
+    if (stickyHeads.get(wrap) === handle) stickyHeads.delete(wrap);
   });
+  stickyHeads.set(wrap, handle);
+  return handle;
 }
 
 /** Шапка оболочки прозрачная только в верхней точке страницы: когда содержимое прокручено под неё, ставим `html.b24-scrolled`

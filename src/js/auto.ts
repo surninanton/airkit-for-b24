@@ -31,7 +31,7 @@ import { createRating, getRating } from './rating';
 import { setAutoInit, setAutoDestroy } from './dom';
 import { initTopnavMore } from './topnav-more';
 import { initChatLayout } from './chat-layout';
-import { watchShellScroll } from './grid-core';
+import { enableStickyHead, watchShellScroll } from './grid-core';
 
 /**
  * Декларативная инициализация по data-атрибутам (удобно для PHP/Jinja-шаблонов):
@@ -84,6 +84,7 @@ import { watchShellScroll } from './grid-core';
  *   [data-b24-sparkline="3,5,4,8"] — спарклайн (data-color — свой цвет)
  *   .b24-settings[data-b24-settings] — страница настроек: подсветка раздела, панель сохранения, событие b24:settings-save
  *   .b24-wizard[data-b24-wizard]   — мастер по шагам: проверка полей, события b24:wizard-next / b24:wizard-finish
+ *   .b24-table-wrap > table.b24-table — шапка липнет под шапку оболочки при прокрутке страницы (data-sticky-head="false" — выключить)
  *   table[data-b24-grid="ключ"]    — грид: ширина/порядок/видимость столбцов th[data-key] (сохраняются), меню ☰ строк,
  *                                    групповые действия; JSON-конфиг GridOptions в <script> внутри .b24-table-wrap
  *                                    или data-b24-grid-config="#id"; data-resizable / data-reorderable / data-settings="false"
@@ -283,7 +284,16 @@ export function init(root: ParentNode = document): void {
       resizable: flag(d.resizable) ?? config.resizable,
       reorderable: flag(d.reorderable) ?? config.reorderable,
       settings: flag(d.settings) ?? config.settings,
+      stickyHead: flag(d.stickyHead ?? wrap?.dataset.stickyHead) ?? config.stickyHead,
     }));
+  });
+  // простые таблицы (без грида): шапка липнет под шапку оболочки при прокрутке страницы; data-sticky-head="false" на обёртке или таблице — выключить
+  root.querySelectorAll<HTMLTableElement>('.b24-table-wrap > table.b24-table:not([data-b24-grid])').forEach((table) => {
+    const wrap = table.parentElement as HTMLElement;
+    if (wrap.dataset.b24Ready || !table.tHead) return;
+    if (wrap.dataset.stickyHead === 'false' || table.dataset.stickyHead === 'false') return;
+    wrap.dataset.b24Ready = '1';
+    keep(wrap, enableStickyHead(wrap, table));
   });
   root.querySelectorAll<HTMLElement>('[data-b24-gallery]').forEach((el) => {
     if (el.dataset.b24Ready) return;

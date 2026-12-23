@@ -3,7 +3,7 @@ import { storageGet, storageSet } from './storage';
 import { h, html } from './dom';
 import { dropdown, type DropdownHandle } from './dropdown';
 import {
-  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, layoutWidths, loadGridState, measureColumn, MIN_COL_WIDTH, normalizeGridState,
+  applyStickyColumns, clearGridState, enableColumnGuide, enableColumnReorder, enableStickyHead, layoutWidths, loadGridState, measureColumn, MIN_COL_WIDTH, normalizeGridState,
   pageWindow, reorderWithPins, round1, saveGridState, SERVICE_WIDTH, startColumnResize, togglePinned, type GridState,
 } from './grid-core';
 import { confirm } from './modal';
@@ -113,6 +113,10 @@ export interface GridOptions {
   groupActions?: GridGroupAction[];
   /** панель действий: появляется при отметке (auto) или видна всегда; по умолчанию always, если есть действия «по фильтру» или пагинация */
   actionPanel?: 'auto' | 'always';
+  /** шапка таблицы видна при прокрутке страницы — липнет под закреплённую шапку оболочки (по умолчанию включено; разметкой — data-sticky-head="false") */
+  stickyHead?: boolean;
+  /** отступ липкой шапки сверху, px или функция; по умолчанию `--b24-sticky-top` на <html>, иначе низ закреплённой .b24-shell__header */
+  stickyTop?: number | (() => number);
   /** всего записей по фильтру — «Всего: N» в подвале */
   total?: number | null;
   /** посчитать total по запросу: вместо числа — ссылка «Показать количество» */
@@ -967,6 +971,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
 
   // новые строки (подгрузка, сортировка) — размечаем и приводим к текущему порядку
   if (resizable) cleanups.push(enableColumnGuide(table, wrap));
+  if (options.stickyHead !== false && wrap.classList.contains('b24-table-wrap')) cleanups.push(enableStickyHead(wrap, table, options.stickyTop));
 
   const onScrollX = () => wrap.classList.toggle('is-scrolled-x', wrap.scrollLeft > 0);
   wrap.addEventListener('scroll', onScrollX, { passive: true });

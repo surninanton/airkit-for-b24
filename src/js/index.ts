@@ -83,7 +83,7 @@ export { chatMarkup } from './chat-markup';
 export { pickWallpaper, type WallpaperItem, type WallpaperCategory, type WallpaperPickerOptions } from './wallpaper';
 export { createDisclosure, type DisclosureOptions, type DisclosureHandle } from './disclosure';
 export { setStorage, getStorage, type B24Storage } from './storage';
-export { loadGridState, saveGridState, clearGridState, normalizeGridState, moveColumn, togglePinned, reorderWithPins, pinFirst, layoutWidths, measureColumn, startColumnResize, enableColumnReorder, pageWindow, type GridState } from './grid-core';
+export { loadGridState, saveGridState, clearGridState, normalizeGridState, moveColumn, togglePinned, reorderWithPins, pinFirst, layoutWidths, measureColumn, startColumnResize, enableColumnReorder, enableStickyHead, pageWindow, type GridState } from './grid-core';
 export { createChart, sparkline, chartColor, type ChartOptions, type ChartSeries, type ChartType, type ChartHandle } from './chart';
 export { initSettings, initWizard, type SettingsHandle, type WizardHandle } from './screens';
 export {
