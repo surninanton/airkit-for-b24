@@ -7,9 +7,15 @@
   border-radius: var(--b24-radius-md);
   box-shadow: var(--b24-shadow-2xs);
 }
-/* шапка «плывёт» вслед за прокруткой страницы (enableStickyHead): выше закреплённых ячеек tbody (.b24-col-pinned z 1) */
-.b24-table-wrap.is-head-float thead th { transform: translateY(var(--b24-head-shift, 0px)); z-index: 4; }
-.b24-table-wrap.is-head-float .b24-datagrid thead th.b24-col-pinned { z-index: 5; }
+/* шапка «плывёт» вслед за прокруткой страницы (enableStickyHead): выше закреплённых ячеек tbody (.b24-col-pinned z 1);
+ * сдвиг — инлайн transform или scroll-driven animation на th (см. grid-core), var() — запасной путь */
+.b24-table-wrap.is-head-float thead th { transform: translateY(var(--b24-head-shift, 0px)); }
+.b24-table-wrap.is-head-sticky thead th { z-index: 4; }
+.b24-table-wrap.is-head-sticky .b24-datagrid thead th.b24-col-pinned { z-index: 5; }
+/* при prefers-reduced-motion base.css ставит всем animation-duration 1ms — анимация по таймлайну прокрутки не движение, ей нужна полная длина */
+@media (prefers-reduced-motion: reduce) {
+  .b24-root .b24-table-wrap.is-head-sticky thead th { animation-duration: auto !important; }
+}
 .b24-table {
   width: 100%;
   border-collapse: separate;

@@ -401,12 +401,28 @@ export function enableColumnGuide(table: HTMLTableElement, wrap: HTMLElement): D
  * `top` — отступ сверху (px или функция), например высота закреплённой шапки приложения; по умолчанию CSS-переменная `--b24-sticky-top` на <html>, иначе низ закреплённой `.b24-shell__header`.
  */
 const stickyHeads = new WeakMap<HTMLElement, Destroyable>();
-const setShift = (head: HTMLTableSectionElement, transform: string) => {
-  for (const row of Array.from(head.rows)) for (const th of Array.from(row.cells)) if (th.style.transform !== transform) th.style.transform = transform;
+const eachTh = (head: HTMLTableSectionElement, fn: (th: HTMLTableCellElement) => void) => {
+  for (const row of Array.from(head.rows)) for (const th of Array.from(row.cells)) fn(th);
+};
+const setShift = (head: HTMLTableSectionElement, transform: string) => eachTh(head, (th) => { if (th.style.transform !== transform) th.style.transform = transform; });
+/* Прокрутка идёт в композиторе, а сдвиг из JS приходит на кадр позже — при быстрой прокрутке шапка дрожала. Где есть scroll-driven
+ * animations (Chrome 115+, Safari 26+), сдвиг задаёт CSS-анимация по таймлайну прокрутки документа: translateY растёт 1:1 с прокруткой
+ * от момента, когда обёртка ушла под `top`, и до конца таблицы (animation-range в px). Композитор двигает шапку сам, без задержки;
+ * JS только пересчитывает начало и предел при изменении раскладки. Без поддержки — прежний сдвиг по scroll + rAF. */
+const scrollDriven = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline: scroll()') && CSS.supports('animation-range: 0px 1px');
+let headStyle: HTMLStyleElement | null = null;
+const headRules = new Map<string, string>();
+let headSeq = 0;
+const setHeadRule = (name: string, css: string | null) => {
+  if (css == null) { if (!headRules.delete(name)) return; } else { if (headRules.get(name) === css) return; headRules.set(name, css); }
+  if (!headStyle) { headStyle = document.createElement('style'); headStyle.dataset.b24 = 'sticky-head'; document.head.append(headStyle); }
+  headStyle.textContent = Array.from(headRules.values()).join('\n');
 };
 export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top?: number | (() => number)): Destroyable {
   stickyHeads.get(wrap)?.destroy(); // повторное включение на той же обёртке (авто + initGrid) — не дублируем слушатели
   let raf = 0;
+  const name = `b24-head-${++headSeq}`;
+  let anim: { start: number; limit: number } | null = null;
   const topPx = () => {
     if (typeof top === 'number') return top;
     if (typeof top === 'function') return top();
@@ -417,6 +433,12 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     if (bar && /sticky|fixed/.test(getComputedStyle(bar).position)) return Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
     return 0;
   };
+  const clearAnim = (head: HTMLTableSectionElement) => {
+    if (!anim) return;
+    anim = null;
+    setHeadRule(name, null);
+    eachTh(head, (th) => { th.style.animation = ''; th.style.removeProperty('animation-timeline'); th.style.removeProperty('animation-range'); });
+  };
   const apply = () => {
     raf = 0;
     const head = table.tHead;
@@ -424,18 +446,38 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     const ownScroll = wrap.scrollHeight > wrap.clientHeight + 1;
     const wrapTop = wrap.getBoundingClientRect().top;
     const limit = table.offsetHeight - head.offsetHeight - 1;
-    const shift = ownScroll ? 0 : Math.max(0, Math.min(Math.round(topPx() - wrapTop), limit));
+    const topNow = topPx();
+    const shift = ownScroll ? 0 : Math.max(0, Math.min(Math.round(topNow - wrapTop), limit));
     wrap.style.setProperty('--b24-head-shift', `${shift}px`);
     wrap.classList.toggle('is-head-float', shift > 0);
+    if (scrollDriven && !ownScroll && limit > 0) {
+      // начало диапазона — положение обёртки в документе минус отступ сверху; переписываем правило только при смене раскладки
+      const start = Math.max(0, Math.round(wrapTop + window.scrollY - topNow));
+      if (!anim || Math.abs(anim.start - start) > 1 || anim.limit !== limit) {
+        anim = { start, limit };
+        setHeadRule(name, `@keyframes ${name}{from{transform:translateY(0)}to{transform:translateY(${limit}px)}}`);
+        const range = `${start}px ${start + limit}px`;
+        eachTh(head, (th) => {
+          th.style.transform = '';
+          th.style.animation = `${name} linear both`;   // сокращённая запись сбрасывает timeline/range — они ниже
+          th.style.setProperty('animation-timeline', 'scroll(root block)');
+          th.style.setProperty('animation-range', range);
+        });
+      }
+      return;
+    }
+    clearAnim(head);
     // сдвиг — инлайном на каждой th: transform через var() Chromium применяет на кадр позже, шапка дёргалась бы при прокрутке
     setShift(head, shift > 0 ? `translateY(${shift}px)` : '');
   };
   watchShellScroll();
+  wrap.classList.add('is-head-sticky');
   const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
   window.addEventListener('scroll', schedule, { passive: true, capture: true });
   window.addEventListener('resize', schedule);
   const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null;
   ro?.observe(table);
+  ro?.observe(document.body);   // раскладка выше таблицы изменилась — начало диапазона сдвинулось
   schedule();
   let done = false;
   const handle = destroyable(() => {
@@ -446,8 +488,8 @@ export function enableStickyHead(wrap: HTMLElement, table: HTMLTableElement, top
     window.removeEventListener('resize', schedule);
     ro?.disconnect();
     wrap.style.removeProperty('--b24-head-shift');
-    wrap.classList.remove('is-head-float');
-    if (table.tHead) setShift(table.tHead, '');
+    wrap.classList.remove('is-head-float', 'is-head-sticky');
+    if (table.tHead) { clearAnim(table.tHead); setShift(table.tHead, ''); }
     if (stickyHeads.get(wrap) === handle) stickyHeads.delete(wrap);
   });
   stickyHeads.set(wrap, handle);
