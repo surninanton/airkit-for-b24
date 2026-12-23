@@ -162,6 +162,8 @@ export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
   if (footerEl && footerKeep > 0) stopFooter = collapseFooter(footerEl, panel, footerKeep);
   if (autoInit && !url) runAutoInit(panel);
   bringToFront(overlay);
+  // окна чата (openChatDock) поднимаются над слайдером: из переписки можно копировать в открытую карточку
+  document.dispatchEvent(new CustomEvent('b24:sidepanel-open', { detail: { element: panel, overlay } }));
   openPanels.push(handle);
   focusFirst(panel);
   return handle;

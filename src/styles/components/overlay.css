@@ -135,6 +135,8 @@
   animation: b24-fade-in var(--b24-duration-slow) var(--b24-ease-panel);
 }
 .b24-sidepanel-overlay[hidden] { display: none; }
+/* панель мессенджера справа (createMessengerBar): слайдер с подложкой выезжает от её левого края, панель остаётся кликабельной */
+@media (min-width: 769px) { html.b24-has-im-bar .b24-sidepanel-overlay { right: var(--b24-im-bar-width, 64px); } }
 .b24-sidepanel {
   position: absolute;
   top: 0;

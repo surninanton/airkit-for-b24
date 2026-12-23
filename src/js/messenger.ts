@@ -318,6 +318,12 @@ const dropHosts = () => {
   freeHost?.remove(); freeHost = null;
   window.removeEventListener('resize', fitDocks);
 };
+/** окна чата — над слайдерами (openSidePanel) и их подложками: при открытии слайдера и по щелчку в окно */
+const raiseDocks = () => {
+  if (dockHost) bringToFront(dockHost);
+  freeHost?.querySelectorAll<HTMLElement>(':scope > .b24-chat-dock').forEach((el) => bringToFront(el));
+};
+if (typeof document !== 'undefined') document.addEventListener('b24:sidepanel-open', raiseDocks);
 const docks = new Map<string, ChatDockHandle>();
 /** порядок «свежести»: последний — самый новый (открыт или развёрнут последним) */
 const dockOrder: string[] = [];
@@ -389,7 +395,7 @@ const fitDocks = () => {
 export function openChatDock(options: ChatDockOptions): ChatDockHandle {
   const existing = docks.get(options.id);
   if (existing) { existing.restore(); touchDock(options.id); existing.focus(); return existing; }
-  ensureDockHost();
+  bringToFront(ensureDockHost()); // новое окно — над открытым слайдером
   const el = h('section', { class: 'b24-chat-dock', role: 'dialog', 'aria-label': options.name, 'data-id': options.id });
   const avatarBox = h('span', { class: 'b24-chat-dock__avatar' });
   const nameEl = h('span', { class: 'b24-chat-dock__name' });
@@ -546,9 +552,10 @@ export function openChatDock(options: ChatDockOptions): ChatDockHandle {
     el.dispatchEvent(new CustomEvent('b24:chat-dock-detach', { bubbles: true, detail: { id: options.id, detached: false } }));
     options.onDetach?.(false);
   };
-  // откреплённое окно — поверх остальных, стоит в него ткнуть
-  el.addEventListener('pointerdown', () => { if (el.classList.contains('is-detached')) bringToFront(el); }, true);
-  el.addEventListener('focusin', () => { if (el.classList.contains('is-detached')) bringToFront(el); });
+  // окно — поверх остальных слоёв (других окон, слайдеров), стоит в него ткнуть: откреплённое само, прикреплённые — всем рядом
+  const raise = () => bringToFront(el.classList.contains('is-detached') ? el : dockHost);
+  el.addEventListener('pointerdown', raise, true);
+  el.addEventListener('focusin', raise);
   // перетаскивание за шапку (только откреплённое; кнопки шапки и свой слот — не ручка)
   head.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !el.classList.contains('is-detached')) return;
