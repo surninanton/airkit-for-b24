@@ -112,9 +112,26 @@ test('ширина видео: горизонтальное — на весь п
   expect(res.c.cls).toContain('is-portrait');
   expect(res.c.h).toBeLessThanOrEqual(321);
   expect(Math.abs(res.c.w / res.c.h - 180 / 320)).toBeLessThan(0.03);
-  // короткий текст: плеер не меньше 240 и не вылезает из пузыря
-  expect(res.d.w).toBeGreaterThanOrEqual(240);
+  // короткий текст: плеер не уже прежних 320 и не вылезает из пузыря
+  expect(res.d.w).toBe(320);
   expect(res.d.over).toBeLessThanOrEqual(0);
+  // в окне чата у правого края (пузырь ≤ 310px) — плеер не вылезает
+  const dock = await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    B.getChatDocks().forEach((d: any) => d.close());
+    const d = B.openChatDock({ id: 'vd', name: 'Видео', feed: { messages: [
+      { id: 'a', dir: 'in', time: new Date(), text: 'ок', attachments: [{ type: 'video', src: 'media/clip.webm', width: 1920, height: 1080 }] },
+      { id: 'b', dir: 'in', time: new Date(), attachments: [{ type: 'video', src: 'media/clip.webm', width: 1920, height: 1080 }] },
+    ] } });
+    const r = (id: string) => { const msg = d.element.querySelector(`.b24-chat-msg[data-id="${id}"]`); const b = msg.querySelector('.b24-chat-msg__bubble').getBoundingClientRect(); const v = msg.querySelector('.b24-chat-att--video').getBoundingClientRect(); return { w: Math.round(v.width), over: Math.round(v.right - b.right), feedOver: Math.round(v.right - d.element.getBoundingClientRect().right) }; };
+    const out = { a: r('a'), b: r('b') };
+    d.close();
+    return out;
+  });
+  expect(dock.a.w).toBeGreaterThanOrEqual(240);
+  expect(dock.a.over).toBeLessThanOrEqual(0);
+  expect(dock.b.over).toBeLessThanOrEqual(0);
+  expect(dock.b.feedOver).toBeLessThan(0);
   // внешний плеер и ссылка — так же на весь пузырь
   expect(res.e.w).toBe(res.e.full);
   expect(res.f.w).toBe(res.f.full);

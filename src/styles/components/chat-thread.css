@@ -14,6 +14,7 @@
 .b24-chat-thread-col__root .b24-chat-feed { flex: none; overflow: visible; padding: 10px 12px; }
 .b24-chat-thread-col__root img, .b24-chat-thread-col__root video, .b24-chat-thread-col__root iframe { max-width: 100%; }
 .b24-chat-thread-col__root .b24-chat-msg__bubble { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.b24-chat-thread-col__root .b24-chat-att--video:not(.is-portrait) { min-width: 240px; } /* колонка узкая: 320 дали бы горизонтальную прокрутку */
 .b24-chat-thread-col__strip { position: static; flex: 0 0 auto; margin: 0; }
 .b24-chat-thread-col__strip-msg { display: flex; align-items: center; gap: 4px; }
 .b24-chat-thread-col__strip-msg > svg { flex: 0 0 auto; color: var(--b24-text-subtle); }

@@ -478,12 +478,14 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-chat-composer.is-editing .b24-chat-composer__attach, .b24-chat-composer.is-editing .b24-chat-composer__attachments { display: none; }
 
 /* видео во вложениях: превью с ▶, по клику — плеер 16:9 */
-/* горизонтальное видео — на всю ширину пузыря (ширину задаёт текст, предел — max-width сообщения); min-width в px: проценты
- * в min-width при подгонке пузыря под содержимое считаются нулём, и короткий текст дал бы плеер в 30px */
-.b24-chat-att--video { position: relative; display: block; width: calc(100% + 12px); max-width: calc(100% + 12px); min-width: 240px; aspect-ratio: 16 / 9; margin: -3px -6px 0; overflow: hidden; padding: 0; color: #fff; background: #1b1f26; border: 0; border-radius: 10px; }
+/* горизонтальное видео — на всю ширину пузыря (ширину задаёт текст, предел — max-width сообщения); при короткой подписи —
+ * не уже прежних 320px. min-width в px: проценты в min-width при подгонке пузыря под содержимое считаются нулём,
+ * и короткий текст дал бы плеер в 30px; в узких лентах (окно чата, телефон ≤400px) минимум 240 */
+.b24-chat-att--video { position: relative; display: block; width: calc(100% + 12px); max-width: calc(100% + 12px); min-width: 320px; aspect-ratio: 16 / 9; margin: -3px -6px 0; overflow: hidden; padding: 0; color: #fff; background: #1b1f26; border: 0; border-radius: 10px; }
 /* одно видео без текста — как фото-альбом; вертикальное — по высоте 320, ширина inline по пропорции */
 .b24-chat-att--video.is-solo { width: 400px; }
 .b24-chat-att--video.is-portrait { min-width: 0; }
+@media (max-width: 400px) { .b24-chat-att--video:not(.is-portrait) { min-width: 240px; } }
 .b24-chat-att--video.is-playing { margin: -3px -6px 0; background: #000; }
 .b24-chat-att--video.is-nothumb { background: linear-gradient(135deg, var(--b24-bg-tooltip), color-mix(in srgb, var(--b24-bg-tooltip) 70%, var(--b24-color-primary))); }
 /* Классы-хуки без стилей (для тестов и стилей приложения): .b24-chat-msg__reply.is-quote, .b24-chat-composer.is-replying,

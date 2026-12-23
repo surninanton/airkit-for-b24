@@ -105,6 +105,7 @@ html.b24-has-im-bar .b24-chat-docks { right: calc(var(--b24-im-bar-width) + 8px)
 .b24-chat-dock__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--b24-chat-feed-bg, var(--b24-bg-surface-2)); }
 .b24-chat-dock .b24-chat-feed { padding: 10px; }
 .b24-chat-dock .b24-chat-msg { max-width: 86%; }
+.b24-chat-dock .b24-chat-att--video:not(.is-portrait) { min-width: 240px; } /* пузырь тут не шире 310px */
 .b24-chat-dock .b24-chat-composer { padding: 8px; }
 .b24-chat-dock.is-overflow { display: none; }
 .b24-chat-docks__more { pointer-events: auto; flex: 0 0 auto; align-self: flex-end; min-width: 56px; height: 44px; padding: 0 12px; font: inherit; font-weight: var(--b24-font-weight-medium); color: var(--b24-text-primary); background: var(--b24-bg-surface); border: 0; border-radius: var(--b24-radius-lg) var(--b24-radius-lg) 0 0; box-shadow: var(--b24-shadow-3xl); cursor: pointer; }
