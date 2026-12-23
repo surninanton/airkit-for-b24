@@ -51,5 +51,5 @@ test('React <Filter>: «Добавить поле» чекбоксами, nullab
   await popup.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await expect(popup).not.toHaveClass(/is-editing/);
   await expect(rows.nth(n - 2)).toContainText(movedName);
-  await expect(rows.nth(n - 2).locator(':scope > svg')).toHaveCount(1);
+  await expect(rows.nth(n - 2).locator(':scope > svg')).toHaveCount(2);   // 📌 закреплён + ★ избранный («Крупные» в демо — favorite)
 });

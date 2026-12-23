@@ -87,9 +87,11 @@
                 { "id": "DATE_MODIFY", "label": "Дата изменения", "type": "date", "default": false }
               ],
               "forAll": true,
+              "quickBar": "#quick-filters",
               "presets": [
-                { "id": "work", "name": "Сделки в работе", "system": true, "values": { "STAGE_ID": "NEW" } },
-                { "id": "month", "name": "Созданы в этом месяце", "system": true, "values": { "DATE_CREATE": { "type": "month" } } }
+                { "id": "work", "name": "Сделки в работе", "system": true, "favorite": true, "count": 12, "tone": "primary", "values": { "STAGE_ID": "NEW" } },
+                { "id": "month", "name": "Созданы в этом месяце", "system": true, "values": { "DATE_CREATE": { "type": "month" } } },
+                { "id": "stuck", "name": "Не ушли во Frontpad", "favorite": true, "count": 1, "values": { "STAGE_ID": "PREPARATION" } }
               ],
               "state": { "presetId": "work", "values": { "STAGE_ID": "NEW" }, "search": "" }
             }
@@ -112,6 +114,7 @@
           </div>
         </div>
         <div class="b24-page-header__counters">
+          <div id="quick-filters"></div>
           <button class="b24-btn b24-btn--glass b24-btn--sm"><span class="b24-counter b24-counter--success">23</span> Входящие</button>
           <button class="b24-btn b24-btn--glass b24-btn--sm"><span class="b24-counter">1</span> Запланированные</button>
         </div>

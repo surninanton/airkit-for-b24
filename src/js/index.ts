@@ -14,7 +14,7 @@ export {
   type KanbanMove, type KanbanDropZone, type KanbanDndOptions, type KanbanQuickField, type KanbanQuickAddOptions, type KanbanQuickAddHandle,
   type StagePickerStage, type StagePickerOptions, type StagePickerHandle,
 } from './kanban';
-export { createFilter, readJsonConfig, type FilterOptions, type FilterHandle } from './filter';
+export { createFilter, readJsonConfig, type FilterOptions, type FilterHandle , createFilterQuickBar, type FilterQuickBarOptions, type FilterQuickBarHandle } from './filter';
 export * from './filter-model';
 export { openEntityDialog, bx24UserLoader, itemKey, isCreatedItem, type DialogItem, type DialogTab, type EntityDialogOptions, type EntityDialogHandle } from './entity-dialog';
 export { enhanceSelect, createCombobox, type ComboboxOptions, type ComboboxHandle, type ComboItem, type CreateComboboxOptions, type CreateComboboxHandle } from './combobox';

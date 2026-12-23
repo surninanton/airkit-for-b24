@@ -279,6 +279,8 @@ export const enData: Record<string, string> = {
   'Вернуть по умолчанию': 'Restore defaults',
   'Настроить фильтры': 'Manage filters',
   'Закрепить': 'Pin',
+  'Убрать из избранного': 'Remove from favorites',
+  'Быстрые фильтры': 'Quick filters',
   'Переместить: стрелки вверх и вниз': 'Move: arrow up and down',
   'Отменить': 'Cancel',
   'Сохранить': 'Save',

@@ -128,6 +128,23 @@
 .b24-filter-popup__grip { cursor: grab; }
 .b24-filter-popup__grip:hover, .b24-filter-popup__ptool:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
 .b24-filter-popup__ptool.is-on { color: var(--b24-color-primary); }
+
+/* ── Быстрые фильтры: избранные пресеты чипами (createFilterQuickBar / quickBar / <FilterQuickBar>); геометрия — как у b24-tabs--glass ── */
+.b24-filter-quick { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 2px; border-radius: var(--b24-radius-sm); background: var(--b24-bg-surface-2); }
+.b24-filter-quick[hidden] { display: none; }
+.b24-filter-quick__item {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+  font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); white-space: nowrap;
+  background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+  transition: background-color var(--b24-duration-fast), color var(--b24-duration-fast);
+}
+.b24-filter-quick__item:hover { color: var(--b24-text-primary); }
+.b24-filter-quick__item.is-active { color: var(--b24-text-primary); font-weight: var(--b24-font-weight-medium); background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-2xs); }
+.b24-filter-quick__item:focus-visible { outline: 2px solid var(--b24-color-primary); outline-offset: -2px; }
+.b24-filter-quick--glass { background: var(--b24-glass-bg); }
+.b24-filter-quick--glass .b24-filter-quick__item { color: var(--b24-glass-text-secondary); }
+.b24-filter-quick--glass .b24-filter-quick__item:hover { color: var(--b24-glass-text); }
+.b24-filter-quick--glass .b24-filter-quick__item.is-active { color: #333; background: rgba(255, 255, 255, 0.92); box-shadow: none; }
 .b24-filter-popup__rename { flex: 1 1 auto; min-width: 0; height: 26px; }
 .b24-filter-popup__footer--edit { justify-content: flex-end; gap: 12px; }
 .b24-filter-popup__for-all { margin-right: auto; }

@@ -6,7 +6,7 @@ import {
   Button, DataTable, Pagination, Badge, User, StageMini, Stages,
   SidePanel, Modal, Dropdown, Card, SectionTitle, Props, Field, Input, Select, Textarea, Switch,
   Alert, Stat, Kpi, Chart, toast, confirm, type Column, type Stage,
-  Filter, emptyFilterState, Kanban, KanbanCard, applyKanbanMove, DatePicker, DateRangePicker, resolvePeriod, parseDate,
+  Filter, emptyFilterState, FilterQuickBar, Kanban, KanbanCard, applyKanbanMove, DatePicker, DateRangePicker, resolvePeriod, parseDate,
   type FilterField, type FilterPreset, type FilterState, type DateRange,
   Combobox, EntitySelector, Uploader, EntityEditor, Timeline, TimelineItem, TimelineActivity, TimelineDivider, TimelineComposer,
   formatTimelineTime, Icon, Credit, openSidePanel, modal, type DialogItem, type EditorField, type EditorSection, type EditorValues,
@@ -94,9 +94,9 @@ const FILTER_FIELDS: FilterField[] = [
 ];
 
 const INITIAL_PRESETS: FilterPreset[] = [
-  { id: 'work', name: 'Сделки в работе', system: true, values: { stage: ['new', 'prep', 'invoice', 'work'] } },
+  { id: 'work', name: 'Сделки в работе', system: true, favorite: true, values: { stage: ['new', 'prep', 'invoice', 'work'] } },
   { id: 'won', name: 'Успешные', system: true, values: { stage: ['won'] } },
-  { id: 'big', name: 'Крупные (от 100 000)', values: { sum: { from: '100000' } } },
+  { id: 'big', name: 'Крупные (от 100 000)', favorite: true, count: 3, tone: 'primary', values: { sum: { from: '100000' } } },
 ];
 
 /** Клиентская фильтрация демо-данных тем же состоянием, что уходит в REST. */
@@ -201,7 +201,7 @@ function DealsPage() {
           ],
         }}
         counters={[{ label: 'Входящие', count: 23, tone: 'success' }, { label: 'Запланированные', count: 0 }]}
-        extra={<Button variant="glass" size="sm">Роботы</Button>}
+        extra={<><FilterQuickBar glass presets={presets} fields={FILTER_FIELDS} value={filter} onChange={(st, rest) => { setFilter(st); setRestFilter(rest); setPage(1); }} /><Button variant="glass" size="sm">Роботы</Button></>}
       />
 
       {view === 'list' ? (

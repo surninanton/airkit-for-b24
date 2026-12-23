@@ -171,7 +171,7 @@ export function Filter({
     );
   };
 
-  const presetTool = (p: FilterPreset, name: 'pin' | 'edit' | 'close', label: string, fn: () => void, on = false) => (
+  const presetTool = (p: FilterPreset, name: 'pin' | 'star' | 'edit' | 'close', label: string, fn: () => void, on = false) => (
     <button type="button" className={cx('b24-filter-popup__ptool', on && 'is-on')} aria-label={`${label}: ${p.name}`} title={label} onClick={(e) => { e.stopPropagation(); fn(); }}><Icon name={name} size={14} /></button>
   );
 
@@ -291,6 +291,7 @@ export function Filter({
                   onBlur={(e) => { const val = e.target.value.trim(); if (val) setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, name: val } : x))); setRenaming(null); }} />
               ) : <span className="b24-filter-popup__preset-name">{p.name}</span>}
               {presetTool(p, 'pin', p.pinned ? t('Открепить') : t('Закрепить'), () => setDraftPresets((l) => l.map((x) => ({ ...x, pinned: x.id === p.id ? !p.pinned : false }))), !!p.pinned)}
+              {presetTool(p, 'star', p.favorite ? t('Убрать из избранного') : t('В избранное'), () => setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, favorite: !x.favorite } : x))), !!p.favorite)}
               {presetTool(p, 'edit', t('Переименовать'), () => setRenaming(p.id))}
               {!p.system && presetTool(p, 'close', t('Удалить'), () => setDraftPresets((l) => l.filter((x) => x.id !== p.id)))}
             </div>
@@ -308,6 +309,7 @@ export function Filter({
             >
               <span className="b24-filter-popup__preset-name">{p.name}</span>
               {p.pinned && <Icon name="pin" size={12} />}
+              {p.favorite && <Icon name="star" size={12} />}
               {p.count != null && <span className="b24-filter-popup__count">{countText(p.count)}</span>}
               {!p.system && onPresetsChange && (
                 <span
@@ -398,6 +400,41 @@ export function Filter({
         <Input autoFocus value={presetName} onChange={(e) => setPresetName(e.target.value)} aria-label={t('Название фильтра')} />
       </Modal>
     </>
+  );
+}
+
+export interface FilterQuickBarProps {
+  presets: FilterPreset[];
+  /** поля нужны, чтобы отдать restFilter в onChange; без них — {} */
+  fields?: FilterField[];
+  value: FilterState;
+  onChange: (state: FilterState, restFilter: Record<string, unknown>) => void;
+  /** стекло на тёмной шапке */
+  glass?: boolean;
+  className?: string;
+}
+
+/** Панель быстрых фильтров: избранные пресеты (favorite) чипами, клик применяет пресет, повторный — снимает; счётчик — preset.count (tone — цвет). Нет избранных — ничего не рисует. */
+export function FilterQuickBar({ presets, fields = [], value, onChange, glass, className }: FilterQuickBarProps) {
+  const favs = presets.filter((p) => p.favorite);
+  if (!favs.length) return null;
+  const pick = (st: FilterState) => onChange(st, toBitrixFilter(fields, st));
+  return (
+    <div className={cx('b24-filter-quick', glass && 'b24-filter-quick--glass', className)} role="group" aria-label={t('Быстрые фильтры')}>
+      {favs.map((p) => {
+        const active = value.presetId === p.id;
+        return (
+          <button
+            key={p.id} type="button" data-id={p.id} aria-pressed={active}
+            className={cx('b24-filter-quick__item', active && 'is-active')}
+            onClick={() => pick(active ? { ...value, presetId: null, values: {} } : { ...value, presetId: p.id, values: structuredClone(p.values) })}
+          >
+            <span className="b24-filter-quick__label">{p.name}</span>
+            {p.count != null && <span className={cx('b24-counter', p.tone && `b24-counter--${p.tone}`)}>{countText(p.count)}</span>}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

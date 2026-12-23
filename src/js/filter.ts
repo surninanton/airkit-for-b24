@@ -35,11 +35,20 @@ export interface FilterOptions {
   onFieldsChange?: (visible: string[]) => void;
   /** настройка пресетов по ⚙ (порядок, закрепить, переименовать, удалить, «Вернуть по умолчанию»); по умолчанию да */
   presetsEditable?: boolean;
+  /**
+   * Панель быстрых фильтров — избранные пресеты (favorite) чипами: клик применяет пресет, повторный — снимает; активный подсвечен.
+   * Контейнер (элемент или селектор) или { host, glass }; стекло по умолчанию — как у фильтра. Хэндл — filter.quickBar; отдельно — createFilterQuickBar(filter, host).
+   */
+  quickBar?: HTMLElement | string | { host: HTMLElement | string; glass?: boolean };
   /** в настройке пресетов — чекбокс «Для всех» (сохранить всем пользователям): onPresetsChange получит { forAll: true } */
   forAll?: boolean;
 }
 
 export interface FilterHandle {
+  /** контейнер фильтра — на нём события b24:filter-apply, b24:filter-change { state }, b24:filter-presets { presets } */
+  element: HTMLElement;
+  /** панель быстрых фильтров, если задана опцией quickBar */
+  quickBar?: FilterQuickBarHandle;
   getState(): FilterState;
   /** без второго аргумента — только перерисовать фишки; `{ apply: true }` (или true) — применить (onApply, b24:filter-apply) */
   setState(state: Partial<FilterState>, apply?: boolean | { apply?: boolean }): void;
@@ -62,6 +71,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   let presets = [...(options.presets ?? [])];
   /** для «Вернуть по умолчанию» в настройке пресетов */
   const initialPresets = structuredClone(presets);
+  /** пресеты изменились (сохранён, удалён, настроены, setPresets/setCounts) — панель быстрых фильтров перерисовывается */
+  const emitPresets = () => container.dispatchEvent(new CustomEvent('b24:filter-presets', { detail: { presets } }));
   let fields = options.fields;
   let state: FilterState = { presetId: null, values: {}, search: '', ...options.state };
   // закреплённый пресет — начальное состояние пустого фильтра (как в портале)
@@ -181,6 +192,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     clearBtn.hidden = !list.length && !state.search;
     input.placeholder = list.length ? '' : placeholder;
     fitFilterChips(bar);
+    container.dispatchEvent(new CustomEvent('b24:filter-change', { detail: { state } }));
   };
   const stopChips = watchFilterChips(bar);
 
@@ -236,12 +248,13 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         } else {
           row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
         }
-        const tool = (name: 'pin' | 'edit' | 'close', label: string, fn: () => void, cls = '') => {
+        const tool = (name: 'pin' | 'star' | 'edit' | 'close', label: string, fn: () => void, cls = '') => {
           const b = h('button', { type: 'button', class: `b24-filter-popup__ptool${cls}`, 'aria-label': `${label}: ${p.name}`, title: label }, html(icon(name, { size: 14 })));
           b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
           row.append(b);
         };
         tool('pin', p.pinned ? t('Открепить') : t('Закрепить'), () => { const on = !p.pinned; draftPresets.forEach((x) => { x.pinned = false; }); p.pinned = on; renderPresets(); }, p.pinned ? ' is-on' : '');
+        tool('star', p.favorite ? t('Убрать из избранного') : t('В избранное'), () => { p.favorite = !p.favorite; renderPresets(); }, p.favorite ? ' is-on' : '');
         tool('edit', t('Переименовать'), () => { renaming = p.id; renderPresets(); });
         if (!p.system) tool('close', t('Удалить'), () => { draftPresets = draftPresets.filter((x) => x.id !== p.id); renderPresets(); });
       } else {
@@ -249,6 +262,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         row.setAttribute('tabindex', '0');
         row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
         if (p.pinned) row.append(html(icon('pin', { size: 12 })));
+        if (p.favorite) row.append(html(icon('star', { size: 12 })));
         if (p.count != null) row.append(h('span', { class: 'b24-filter-popup__count' }, countText(p.count)));
         if (!p.system) {
           const del = h('span', { class: 'b24-filter__chip-remove b24-filter-popup__preset-remove', role: 'button', 'aria-label': t('Удалить пресет {name}', { name: p.name }) }, html(icon('close')));
@@ -256,7 +270,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
             e.stopPropagation();
             presets = presets.filter((x) => x.id !== p.id);
             if (draft.presetId === p.id) draft.presetId = null;
-            options.onPresetsChange?.(presets, { forAll: false });
+            options.onPresetsChange?.(presets, { forAll: false }); emitPresets();
             renderPresets();
           });
           row.append(del);
@@ -297,7 +311,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         const preset: FilterPreset = { id: `user_${Date.now()}`, name, values: cleanValues(fields, draft.values) };
         presets = [...presets, preset];
         draft.presetId = preset.id;
-        options.onPresetsChange?.(presets, { forAll: false });
+        options.onPresetsChange?.(presets, { forAll: false }); emitPresets();
         renderPresets();
       });
       bottom.append(save);
@@ -312,7 +326,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   saveEditBtn.addEventListener('click', () => {
     presets = structuredClone(draftPresets);
     if (draft.presetId && !presets.some((p) => p.id === draft.presetId)) draft.presetId = null;
-    options.onPresetsChange?.(presets, { forAll: !!(options.forAll && forAllCb.checked) });
+    options.onPresetsChange?.(presets, { forAll: !!(options.forAll && forAllCb.checked) }); emitPresets();
     forAllCb.checked = false;
     stopEdit();
   });
@@ -517,7 +531,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   });
 
   renderBar();
-  return {
+  const handle: FilterHandle = {
+    element: container,
     getState: () => structuredClone(state),
     setState,
     open,
@@ -529,13 +544,73 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         return m && f.options ? { ...f, options: f.options.map((o) => (o.value in m ? { ...o, count: m[o.value] } : o)) } : f;
       });
       if (opened) { render(); renderFields(); }
+      emitPresets();
     },
     getPresets: () => structuredClone(presets),
-    setPresets(list) { presets = structuredClone(list); if (opened) render(); },
+    setPresets(list) { presets = structuredClone(list); if (opened) render(); emitPresets(); },
     getVisibleFields: () => fields.filter((f) => visibleFields.has(f.id)).map((f) => f.id),
     setVisibleFields(ids) { visibleFields = new Set(ids); if (opened) renderFields(); },
-    destroy() { close(); stopChips(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); },
+    destroy() { close(); stopChips(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); handle.quickBar?.destroy(); },
   };
+  if (options.quickBar) {
+    const q = options.quickBar;
+    const cfg = typeof q === 'object' && !(q instanceof Element) ? q : { host: q as HTMLElement | string };
+    const host = typeof cfg.host === 'string' ? document.querySelector<HTMLElement>(cfg.host) : cfg.host;
+    if (host) handle.quickBar = createFilterQuickBar(handle, host, { glass: cfg.glass ?? glass });
+    else console.warn('[airkit-for-b24] createFilter: контейнер quickBar не найден', cfg.host);
+  }
+  return handle;
+}
+
+export interface FilterQuickBarOptions {
+  /** стекло на тёмной шапке; по умолчанию — если контейнер внутри .b24-shell__header или шапки раздела без --light */
+  glass?: boolean;
+  /** aria-label панели (по умолчанию «Быстрые фильтры») */
+  label?: string;
+}
+export interface FilterQuickBarHandle {
+  element: HTMLElement;
+  /** перерисовать (панель сама следит за b24:filter-change и b24:filter-presets) */
+  refresh(): void;
+  destroy(): void;
+}
+
+/**
+ * Панель быстрых фильтров: избранные пресеты (preset.favorite) чипами, как сегменты «Канбан | Список» на шапке.
+ * Клик применяет пресет (как выбор в попапе), повторный клик по активному — снимает; счётчик — preset.count (цвет — preset.tone),
+ * обновляется через filter.setCounts({ presets: { id: n } }). Пустая панель (нет избранных) скрыта.
+ */
+export function createFilterQuickBar(filter: FilterHandle, host: HTMLElement, opts: FilterQuickBarOptions = {}): FilterQuickBarHandle {
+  const glass = opts.glass ?? !!host.closest('.b24-shell__header, .b24-page-header:not(.b24-page-header--light)');
+  const el = h('div', { class: `b24-filter-quick${glass ? ' b24-filter-quick--glass' : ''}`, role: 'group', 'aria-label': opts.label ?? t('Быстрые фильтры') });
+  host.append(el);
+  const refresh = () => {
+    el.textContent = '';
+    const state = filter.getState();
+    const favs = filter.getPresets().filter((p) => p.favorite);
+    el.hidden = !favs.length;
+    for (const p of favs) {
+      const active = state.presetId === p.id;
+      const b = h('button', { type: 'button', class: `b24-filter-quick__item${active ? ' is-active' : ''}`, 'aria-pressed': String(active), 'data-id': p.id }, h('span', { class: 'b24-filter-quick__label' }, p.name));
+      if (p.count != null) b.append(h('span', { class: `b24-counter${p.tone ? ` b24-counter--${p.tone}` : ''}` }, countText(p.count)));
+      b.addEventListener('click', () => {
+        if (active) filter.setState({ presetId: null, values: {} }, true);
+        else filter.setState({ presetId: p.id, values: structuredClone(p.values) }, true);
+      });
+      el.append(b);
+    }
+  };
+  const src = filter.element;
+  src.addEventListener('b24:filter-change', refresh);
+  src.addEventListener('b24:filter-presets', refresh);
+  refresh();
+  const bar: FilterQuickBarHandle = {
+    element: el,
+    refresh,
+    destroy() { src.removeEventListener('b24:filter-change', refresh); src.removeEventListener('b24:filter-presets', refresh); el.remove(); if (filter.quickBar === bar) filter.quickBar = undefined; },
+  };
+  if (!filter.quickBar) filter.quickBar = bar;   // filter.destroy() уберёт и панель
+  return bar;
 }
 
 /** Прочитать JSON-конфиг из <script type="application/json"> для data-b24-filter. */
