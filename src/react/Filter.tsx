@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PeriodValue } from '../js/date';
 import {
   chips, cleanValues, countActive, countText, isMode, optionText, toBitrixFilter,
@@ -11,6 +11,7 @@ import { Modal, Popover } from './Overlay';
 import { PeriodPicker } from './DatePicker';
 import { cx } from './utils';
 import { t } from '../js/i18n';
+import { fitFilterChips, watchFilterChips } from '../js/filter-chips';
 
 export interface FilterProps {
   fields: FilterField[];
@@ -75,6 +76,9 @@ export function Filter({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => setSearch(value.search), [value.search]);
+  // чипы: поле ввода ужимается первым, лишние чипы — в «ещё N» (см. filter-chips.ts)
+  useLayoutEffect(() => (barRef.current ? watchFilterChips(barRef.current) : undefined), []);
+  useLayoutEffect(() => { if (barRef.current) fitFilterChips(barRef.current); });
 
   const emit = (next: FilterState) => {
     const clean = { ...next, values: cleanValues(fields, next.values) };
@@ -90,7 +94,6 @@ export function Filter({
   const setField = (id: string, v: FilterValue) => setDraft((d) => ({ ...d, presetId: null, values: { ...d.values, [id]: v } }));
 
   const list = chips(fields, value, presets);
-  const shown = list.slice(0, 2);
   const hasAny = list.length > 0 || !!value.search;
 
   const renderField = (f: FilterField) => {
@@ -183,7 +186,7 @@ export function Filter({
         onClick={(e) => { if (e.target === e.currentTarget) inputRef.current?.focus(); }}
       >
         <div className="b24-filter__chips">
-          {shown.map((c) => (
+          {list.map((c) => (
             <span key={c.key} className="b24-filter__chip" title={c.label} onClick={openPopup}>
               <span>{c.label}</span>
               <button
@@ -200,7 +203,7 @@ export function Filter({
               </button>
             </span>
           ))}
-          {list.length > shown.length && <span className="b24-filter__chip b24-filter__chip--more" onClick={openPopup}>{t('ещё {n}', { n: list.length - shown.length })}</span>}
+          {list.length > 1 && <span className="b24-filter__chip b24-filter__chip--more" hidden data-total={list.length} data-label={t('ещё {n}', { n: '{n}' })} onClick={openPopup} />}
         </div>
         <input
           ref={inputRef}

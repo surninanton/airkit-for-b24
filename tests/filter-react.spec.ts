@@ -32,7 +32,10 @@ test('React <Filter>: «Добавить поле» чекбоксами, nullab
   await comment.locator('.b24-filter-popup__mode').selectOption('empty');
   await expect(comment.locator('input.b24-input')).toHaveCount(0);
   await popup.getByRole('button', { name: /Найти/ }).click();
-  await expect(page.locator('.b24-page-header .b24-filter__chip', { hasText: 'Комментарий: не заполнено' })).toBeVisible();
+  const chip = page.locator('.b24-page-header .b24-filter__chip', { hasText: 'Комментарий: не заполнено' });
+  await expect(chip).toHaveCount(1);
+  // в узкой строке шапки чип мог уйти в «ещё N» — тогда виден он
+  if (await chip.isHidden()) await expect(page.locator('.b24-page-header .b24-filter__chip--more')).toBeVisible();
   // ⚙ настройка пресетов
   await page.locator('.b24-page-header .b24-filter__icon[aria-label="Открыть фильтр"]').click();
   await popup.getByRole('button', { name: 'Настроить фильтры' }).click();

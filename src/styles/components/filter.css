@@ -23,7 +23,9 @@
 .b24-filter:hover { border-color: var(--b24-text-disabled); }
 .b24-filter.is-open,
 .b24-filter:focus-within { border-color: var(--b24-color-primary-light); box-shadow: 0 0 0 3px rgba(88, 177, 255, 0.22); }
-.b24-filter__chips { display: flex; gap: 4px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+/* не сжимается: сколько чипов видно, считает fitFilterChips — поле ввода ужимается до min-width первым, лишние чипы уходят в «ещё N» */
+.b24-filter__chips { display: flex; gap: 4px; min-width: 0; flex: 0 0 auto; overflow: hidden; }
+.b24-filter__chip[hidden] { display: none; }
 .b24-filter__chip {
   display: inline-flex; align-items: center; gap: 2px;
   flex: 0 0 auto;

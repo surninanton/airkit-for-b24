@@ -93,7 +93,7 @@ test.describe('фильтр: «Добавить поле», поиск по от
     const last = await page.evaluate(() => (window as any).__applied.at(-1));
     expect(last.f).toEqual({ '=EMAIL': false, '!=SRC': false });
     expect(last.s.values).toEqual({ EMAIL: { mode: 'empty' }, SRC: { mode: 'filled' } });
-    await expect(page.locator('#fa .b24-filter__chip')).toHaveText(['E-Mail: не заполнено', 'Источник регистрации: заполнено']);
+    await expect(page.locator('#fa .b24-filter__chip:not(.b24-filter__chip--more)')).toHaveText(['E-Mail: не заполнено', 'Источник регистрации: заполнено']);
     // снова открыли — режим на месте, «Значение» возвращает поле ввода
     await page.locator('#fa .b24-filter__chip').first().click();
     await expect(email.locator('.b24-filter-popup__mode')).toHaveValue('empty');
@@ -161,4 +161,41 @@ test.describe('фильтр: «Добавить поле», поиск по от
     await expect(page.locator('#fa .b24-filter__chip')).toHaveText(['Доставка']);
     expect(await page.evaluate(() => (window as any).__filter.getState().presetId)).toBe('d');
   });
+});
+
+test('чипы в строке: поле ввода ужимается первым, лишние чипы уходят в «ещё N» целиком, на широкой строке видны все', async ({ page }) => {
+  test.skip(isMobile(page), 'десктопная раскладка');
+  await setup(page);
+  await page.evaluate(() => {
+    const host = document.getElementById('fa')!; host.style.width = '320px';
+    (window as any).__filter.setState({ presetId: null, values: { LOGIN: 'ivanov', EMAIL: { mode: 'empty' }, GROUPS: ['op', 'adm'], ID: { from: '10' } } });
+  });
+  const bar = page.locator('#fa .b24-filter');
+  const chips = bar.locator('.b24-filter__chip:not(.b24-filter__chip--more)');
+  const more = bar.locator('.b24-filter__chip--more');
+  const visible = async () => chips.evaluateAll((els) => els.filter((e) => !(e as HTMLElement).hidden).length);
+  await expect(more).toBeVisible();
+  const n1 = await visible();
+  expect(n1).toBeGreaterThanOrEqual(1);
+  expect(n1).toBeLessThan(4);
+  await expect(more).toHaveText(`ещё ${4 - n1}`);
+  // ничего не срезано: каждый видимый чип целиком левее поля ввода, крестик виден; поле не уже 60
+  const geo = await bar.evaluate((b) => {
+    const input = b.querySelector('.b24-filter__input')!.getBoundingClientRect();
+    const cs = Array.from(b.querySelectorAll<HTMLElement>('.b24-filter__chip')).filter((c) => !c.hidden).map((c) => ({ right: c.getBoundingClientRect().right, x: c.querySelector('.b24-filter__chip-remove')?.getBoundingClientRect().right ?? 0, w: c.getBoundingClientRect().width }));
+    const wrap = b.querySelector('.b24-filter__chips')!.getBoundingClientRect();
+    return { input: input.width, inputLeft: input.left, chips: cs, wrapRight: wrap.right, barRight: b.getBoundingClientRect().right };
+  });
+  expect(geo.input).toBeGreaterThanOrEqual(60);
+  for (const c of geo.chips) { expect(c.right).toBeLessThanOrEqual(geo.inputLeft + 1); expect(c.right).toBeLessThanOrEqual(geo.wrapRight + 1); if (c.x) expect(c.x).toBeLessThanOrEqual(c.right + 1); }
+  // шире — все четыре видны, «ещё» пропадает
+  await page.evaluate(() => { document.getElementById('fa')!.style.width = '900px'; });
+  await expect.poll(visible).toBe(4);
+  await expect(more).toBeHidden();
+  // совсем узко: первый чип с многоточием, но крестик на месте
+  await page.evaluate(() => { document.getElementById('fa')!.style.width = '230px'; });
+  await expect.poll(visible).toBe(1);
+  const first = await chips.first().evaluate((c) => ({ max: (c as HTMLElement).style.maxWidth, w: c.getBoundingClientRect().width, xVisible: (() => { const x = c.querySelector('.b24-filter__chip-remove')!.getBoundingClientRect(); const r = c.getBoundingClientRect(); return x.right <= r.right + 1 && x.width > 0; })() }));
+  expect(first.xVisible).toBe(true);
+  await expect(more).toHaveText('ещё 3');
 });

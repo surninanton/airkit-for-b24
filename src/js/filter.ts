@@ -8,6 +8,7 @@ import {
   type FilterField, type FilterMode, type FilterPreset, type FilterState, type FilterValues, type NumberRange,
 } from './filter-model';
 import { t } from './i18n';
+import { fitFilterChips, watchFilterChips } from './filter-chips';
 
 export interface FilterOptions {
   fields: FilterField[];
@@ -159,8 +160,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
   const renderBar = () => {
     chipsEl.textContent = '';
     const list = chips(fields, state, presets);
-    const shown = list.slice(0, 2);
-    for (const c of shown) {
+    // все чипы в разметке; сколько видно — считает fitFilterChips (поле ввода ужимается первым, лишние — в «ещё N»)
+    for (const c of list) {
       const remove = h('button', { type: 'button', class: 'b24-filter__chip-remove', 'aria-label': t('Убрать {name}', { name: c.label }) }, html(icon('close')));
       remove.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -171,15 +172,17 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
       chip.addEventListener('click', () => open());
       chipsEl.append(chip);
     }
-    if (list.length > shown.length) {
-      const more = h('span', { class: 'b24-filter__chip b24-filter__chip--more' }, t('ещё {n}', { n: list.length - shown.length }));
+    if (list.length > 1) {
+      const more = h('span', { class: 'b24-filter__chip b24-filter__chip--more', hidden: '', 'data-total': String(list.length), 'data-label': t('ещё {n}', { n: '{n}' }) });
       more.addEventListener('click', () => open());
       chipsEl.append(more);
     }
     if (input.value !== state.search) input.value = state.search;
     clearBtn.hidden = !list.length && !state.search;
     input.placeholder = list.length ? '' : placeholder;
+    fitFilterChips(bar);
   };
+  const stopChips = watchFilterChips(bar);
 
   /* ── Пресеты: список, «Сохранить фильтр», ⚙ настройка (порядок, закрепить, переименовать, удалить) ── */
   const editable = options.presetsEditable !== false;
@@ -531,7 +534,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     setPresets(list) { presets = structuredClone(list); if (opened) render(); },
     getVisibleFields: () => fields.filter((f) => visibleFields.has(f.id)).map((f) => f.id),
     setVisibleFields(ids) { visibleFields = new Set(ids); if (opened) renderFields(); },
-    destroy() { close(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); },
+    destroy() { close(); stopChips(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); },
   };
 }
 
