@@ -199,3 +199,17 @@ test('чипы в строке: поле ввода ужимается перв�
   expect(first.xVisible).toBe(true);
   await expect(more).toHaveText('ещё 3');
 });
+
+test('поле поиска: нативный крестик type="search" спрятан — остаётся только наш «Сбросить фильтр»', async ({ page }) => {
+  await setup(page);
+  const input = page.locator('#fa .b24-filter__input');
+  await input.fill('пицца');
+  // computed style псевдоэлемента UA-тени Chromium не отдаёт, поэтому проверяем правило в таблице стилей и appearance поля
+  const css = await input.evaluate((el) => ({
+    rule: Array.from(document.styleSheets).some((s) => { try { return Array.from(s.cssRules).some((r) => r.cssText.includes('.b24-filter__input::-webkit-search-cancel-button') && /display:\s*none/.test(r.cssText)); } catch { return false; } }),
+    appearance: getComputedStyle(el).appearance,
+  }));
+  expect(css.rule).toBe(true);
+  expect(css.appearance).toBe('none');
+  await expect(page.locator('#fa .b24-filter__icon[aria-label="Сбросить фильтр"]')).toBeVisible();
+});

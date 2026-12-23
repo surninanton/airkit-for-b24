@@ -25,7 +25,7 @@ export interface FilterOptions {
    */
   submit?: 'event' | 'get';
   queryPrefix?: string;
-  /** поиск по мере ввода (мс задержки); 0 — только по Enter */
+  /** поиск по мере ввода (мс задержки, по умолчанию 400) при submit: 'event'; 0 — только по Enter. Если onApply перезагружает страницу, ставьте 0 — иначе ввод оборвётся через 0,4 с */
   searchDebounce?: number;
   onApply?: (state: FilterState, restFilter: Record<string, unknown>) => void;
   /** пресеты изменились: сохранён новый, удалён, или сохранена настройка (порядок, имена, закреплённый); meta.forAll — чекбокс «Для всех» */

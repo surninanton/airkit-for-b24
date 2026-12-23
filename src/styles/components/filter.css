@@ -55,6 +55,10 @@
   background: transparent; border: 0; outline: none;
 }
 .b24-filter__input::placeholder { color: var(--b24-text-disabled); }
+/* нативный крестик type="search" (Chrome/Safari) — у поля свой clearBtn, иначе два крестика */
+.b24-filter__input { -webkit-appearance: none; appearance: none; }
+.b24-filter__input::-webkit-search-cancel-button,
+.b24-filter__input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
 .b24-filter__icon {
   display: inline-grid; place-items: center; flex: 0 0 auto;
   width: 26px; height: 26px; padding: 0;
