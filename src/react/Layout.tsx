@@ -234,8 +234,9 @@ export interface ShellProps {
   dockMenuOnScroll?: boolean;
   /** с какого края выезжает меню на телефоне (по умолчанию слева; 'right' — справа, рядом с «Ещё» нижней панели) */
   drawer?: 'left' | 'right';
-  /** стеклянная шапка на любом фоне (.b24-shell--header-glass): полупрозрачная заливка и размытие —
-   *  главное меню отделено от шапки раздела под ним. На обоях setAirWallpaper включается само */
+  /** стеклянная шапка (.b24-shell--header-glass): полупрозрачная заливка и размытие — главное меню отделено от шапки раздела под ним.
+   *  Не задано — само на обоях setAirWallpaper; true — на любом фоне; false — прозрачная даже на обоях (.b24-shell--header-plain),
+   *  когда под шапкой сразу белый каркас (чаты) */
   headerGlass?: boolean;
 }
 export function AppShell({ sidebar, header, children, collapsed: collapsedProp, onCollapsedChange, vendor, embed, title, titleSize, search, searchCollapsible, dockMenuOnScroll = true, drawer, headerGlass }: ShellProps) {
@@ -306,7 +307,7 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
     else setInner(!collapsed);
   };
   return (
-    <div ref={shellRef} className={cx('b24-shell b24-root', collapsed && 'is-collapsed', menuOpen && 'is-menu-open', embed && 'is-embed', drawer === 'right' && 'b24-shell--drawer-right', headerGlass && 'b24-shell--header-glass')}>
+    <div ref={shellRef} className={cx('b24-shell b24-root', collapsed && 'is-collapsed', menuOpen && 'is-menu-open', embed && 'is-embed', drawer === 'right' && 'b24-shell--drawer-right', headerGlass && 'b24-shell--header-glass', headerGlass === false && 'b24-shell--header-plain')}>
       <aside className="b24-shell__sidebar" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setMenuOpen(false); }}>
         <ShellToggleContext.Provider value={toggle}>{sidebar}</ShellToggleContext.Provider>
       </aside>

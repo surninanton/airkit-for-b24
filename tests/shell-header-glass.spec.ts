@@ -8,7 +8,7 @@ const darkImage = `(() => {
   return c.toDataURL('image/png');
 })()`;
 
-test('шапка оболочки: стекло по модификатору и на обоях — заливка и размытие без линии, панель мессенджера без скругления; при прокрутке плотная', async ({ page }) => {
+test('шапка оболочки: стекло по модификатору и на обоях — заливка и размытие без линии, панель мессенджера без скругления; --header-plain возвращает прозрачную; при прокрутке плотная', async ({ page }) => {
   const { errors } = await open(page, '/mobile.html');
   const head = page.locator('.b24-shell__header');
   const style = () => head.evaluate((el) => {
@@ -41,6 +41,17 @@ test('шапка оболочки: стекло по модификатору и
   expect(Number(wp.blur)).toBeGreaterThanOrEqual(8);
   expect(wp.line).toBe(false);
   expect(wp.imRadius).toBe(0);
+  // .b24-shell--header-plain важнее обоев и стекла: прозрачный градиент без размытия, панель мессенджера снова со скруглением
+  await page.locator('#demo-header-glass').click();
+  await page.locator('#demo-header-plain').click();
+  await expect(page.locator('.b24-shell')).toHaveClass(/b24-shell--header-plain/);
+  const plainWp = await style();
+  expect(plainWp.alpha).toBe(0);
+  expect(plainWp.blur).toBeNull();
+  expect(plainWp.imRadius).toBeGreaterThan(0);
+  expect(await head.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
+  await page.locator('#demo-header-plain').click();
+  await page.locator('#demo-header-glass').click();
   // прокрутка под шапку — плотная
   await page.evaluate(() => window.scrollTo(0, 300));
   await expect(page.locator('html')).toHaveClass(/b24-scrolled/);
