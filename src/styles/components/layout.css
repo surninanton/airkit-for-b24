@@ -265,13 +265,14 @@ html[data-b24-wallpaper] .b24-shell__sidebar {
   -webkit-backdrop-filter: blur(var(--b24-wp-blur, 12px)) saturate(1.1); backdrop-filter: blur(var(--b24-wp-blur, 12px)) saturate(1.1);
 }
 /* стеклянная шапка оболочки: на обоях (setAirWallpaper) — сама, на любом фоне — .b24-shell--header-glass / <AppShell headerGlass>.
- * Полупрозрачная заливка в тон затемнения меню, размытие того, что уезжает под шапку, и тонкая нижняя линия —
- * главное меню визуально отделено от шапки раздела под ним. Высоту не меняет (линия — box-shadow внутрь). */
+ * Полупрозрачная заливка в тон затемнения меню и размытие того, что уезжает под шапку, — главное меню визуально
+ * отделено от шапки раздела под ним. Без линий и теней: отделение даёт только стекло. */
 html[data-b24-wallpaper] .b24-shell__header, .b24-shell--header-glass > .b24-shell__header {
   background: rgba(var(--b24-wp-scrim, 8, 14, 30), max(var(--b24-wp-a-head, 0.3), 0.26));
   -webkit-backdrop-filter: blur(var(--b24-wp-blur, 14px)) saturate(1.2); backdrop-filter: blur(var(--b24-wp-blur, 14px)) saturate(1.2);
-  box-shadow: inset 0 -1px 0 var(--b24-glass-border-soft, rgba(255, 255, 255, 0.14)), 0 1px 0 rgba(0, 0, 0, 0.12);
 }
+/* к сплошной стеклянной полосе шапки панель мессенджера прилегает ровно: скруглённый верхний угол был уместен под прозрачной шапкой */
+html[data-b24-wallpaper] .b24-im-bar, html:has(.b24-shell--header-glass) .b24-im-bar { border-top-left-radius: 0; }
 /* содержимое прокручено под шапку (html.b24-scrolled): шапка плотная с размытием, белые карточки не просвечивают */
 html.b24-scrolled .b24-shell__header, html.b24-scrolled[data-b24-wallpaper] .b24-shell__header, html.b24-scrolled .b24-shell--header-glass > .b24-shell__header {
   background: rgba(var(--b24-wp-scrim, 8, 14, 30), 0.82);
