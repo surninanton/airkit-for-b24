@@ -51,6 +51,20 @@ test('важное сообщение: отмена окна оставляет 
   await page.getByRole('menuitem', { name: 'Важное сообщение…' }).click();
   await page.getByRole('dialog', { name: 'Важное сообщение' }).getByRole('button', { name: 'Отмена' }).click();
   await expect(input).toHaveValue('черновик');
+  // important: { ack: false, color } — опции окна: галочка снята, цвет выбран; отправка отдаёт ack: false
+  await page.evaluate(() => { (window as any).__imp_calls = []; (window as any).__composer.setSendMenu({ important: { ack: false, color: 'green' } }); });
+  await send.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Важное сообщение…' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Важное сообщение' });
+  await expect(dlg.getByRole('checkbox')).not.toBeChecked();
+  await expect(dlg.locator('[data-color="green"]')).toHaveAttribute('aria-checked', 'true');
+  await dlg.getByRole('button', { name: 'Отправить' }).click();
+  await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__imp_calls)).toEqual(['send:green:false']);
+  await expect(page.locator('#chat-composer .b24-chat-composer')).not.toHaveClass(/is-busy/);   // отправка завершилась (по её концу поле очищается)
+  await expect(input).toHaveValue('');
+  await input.fill('ещё черновик');   // пустое поле — кнопка стала микрофоном, меню у неё нет
+  await expect(send).toBeEnabled();
   await page.evaluate(() => (window as any).__composer.setSendMenu(null));
   await send.click({ button: 'right' });
   await expect(page.getByRole('menuitem', { name: 'Важное сообщение…' })).toHaveCount(0);

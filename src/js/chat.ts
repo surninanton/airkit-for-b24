@@ -25,7 +25,7 @@ import { openTemplateLibrary, openCollectionPopover, type ChatTemplate, type Cha
 import { openMenuUnder, contextMenu, openContextMenu, type ContextMenuItem, type ContextMenuHandle } from './context-menu';
 import { pickSendTime } from './send-time';
 import { taskCard, fillTaskRow, type ChatTask } from './chat-task';
-import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor } from './chat-important';
+import { pickImportant, importantColor, type ChatImportant, type ChatImportantColor, type PickImportantOptions } from './chat-important';
 import { plural } from './i18n';
 import { pad2, formatClock, formatCount99, formatSize, formatDuration } from './format';
 import { relativeDayKey, formatDayMonth } from './date';
@@ -1867,8 +1867,9 @@ export interface ChatMentionsOptions {
   /** символ вызова списка (по умолчанию «@») */
   trigger?: string;
 }
-/** пункты меню «Отправить»: important — «Важное сообщение…» (окно цвета и подтверждения → ctx.important); показывайте по правам и только в групповых чатах */
-export interface ChatSendMenu { silent?: boolean; schedule?: boolean; important?: boolean }
+/** пункты меню «Отправить»: important — «Важное сообщение…» (окно цвета и подтверждения → ctx.important); показывайте по правам и только в групповых чатах.
+ *  Объект вместо true — опции окна pickImportant: { ack: false } — галочка «Требовать подтверждение» по умолчанию снята, color, title, submitText */
+export interface ChatSendMenu { silent?: boolean; schedule?: boolean; important?: boolean | PickImportantOptions }
 /** полоса важного сообщения над полем ввода */
 export interface ChatImportantBar {
   id: string;
@@ -2355,7 +2356,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   const sendMenuItems = (): ContextMenuItem[] => [
     ...(sm?.silent ? [{ label: t('Отправить без звука'), icon: 'bellOff' as const, onClick: () => { void submit({ silent: true }); } }] : []),
     ...(sm?.schedule ? [{ label: t('Запланировать…'), icon: 'clock' as const, onClick: () => { void pickSendTime().then((r) => { if (r) void submit({ scheduleAt: r.at, ...(r.silent ? { silent: true } : {}) }); }); } }] : []),
-    ...(sm?.important ? [{ label: t('Важное сообщение…'), icon: 'megaphone' as const, onClick: () => { void pickImportant().then((r) => { if (r) void submit({ important: r }); }); } }] : []),
+    ...(sm?.important ? [{ label: t('Важное сообщение…'), icon: 'megaphone' as const, onClick: () => { void pickImportant(typeof sm?.important === 'object' ? sm.important : undefined).then((r) => { if (r) void submit({ important: r }); }); } }] : []),
   ];
   let sendMenuHandle: ContextMenuHandle | null = null;
   const bindSendMenu = () => { if (sm && !sendMenuHandle) sendMenuHandle = contextMenu(send, () => (canSendMenu() ? sendMenuItems() : null), { longPress: 600 }); };
