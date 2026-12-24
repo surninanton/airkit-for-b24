@@ -54,6 +54,7 @@
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-toast">Тост</button>
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-counter">Счётчик +1</button>
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-light">Стекло / светлая / сплошная</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-header-glass" aria-pressed="false">Стеклянная шапка оболочки</button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-sheet">Карточка шторкой</button>
@@ -113,6 +114,11 @@
   document.getElementById('demo-counter').addEventListener('click', () => bar.setCounter('chats', ++counter));
   document.getElementById('demo-light').addEventListener('click', () => { if (!light && !solid) light = true; else if (light) { light = false; solid = true; } else solid = false; mount(); });
   document.getElementById('demo-last').addEventListener('click', () => B24UI.toast('Кнопка видна целиком'));
+  // .b24-shell--header-glass: стеклянная шапка оболочки на любом фоне (на обоях setAirWallpaper включается сама)
+  document.getElementById('demo-header-glass').addEventListener('click', (e) => {
+    const on = document.querySelector('.b24-shell').classList.toggle('b24-shell--header-glass');
+    e.currentTarget.setAttribute('aria-pressed', String(on));
+  });
 
   /* Шторка снизу: на телефоне openSidePanel открывается снизу — ручка, свайп вниз, «назад», вложенная шторка поверх */
   // строка вкладок шире экрана — горизонтальная прокрутка внутри шторки должна работать (iOS)
