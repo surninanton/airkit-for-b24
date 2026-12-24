@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx, usePresence } from './utils';
 import { t } from '../js/i18n';
+import { enhanceSheet, isSheetMode } from '../js/sidepanel';
 
 function useLayer(active: boolean, containerRef: React.RefObject<HTMLElement | null>, onClose?: () => void) {
   const onCloseRef = useRef(onClose);
@@ -86,20 +87,33 @@ export interface SidePanelProps {
   /** вложенная панель: кнопка «← Назад» в шапке */
   onBack?: () => void;
   backLabel?: string;
+  /** на телефоне (≤768px) — шторка снизу (по умолчанию); false — справа, как на десктопе */
+  sheet?: boolean;
+  /** шторка добавляет запись в history — системный «назад» закрывает (по умолчанию); false — не трогать историю */
+  history?: boolean;
   children?: ReactNode;
 }
-export function SidePanel({ open, onClose, onBack, backLabel, title, headerActions, footer, width = 900, air, children }: SidePanelProps) {
+export function SidePanel({ open, onClose, onBack, backLabel, title, headerActions, footer, width = 900, air, sheet, history: useHistory, children }: SidePanelProps) {
   const { mounted, closing } = usePresence(open, 300);
   const ref = useRef<HTMLDivElement>(null);
   useLayer(mounted && !closing, ref, onClose);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // шторка на телефоне: ручка, свайп вниз, системный «назад» — общий код с openSidePanel
+  const asSheet = mounted && isSheetMode(sheet);
+  useEffect(() => {
+    if (!asSheet || closing || !ref.current) return;
+    return enhanceSheet(ref.current, () => onCloseRef.current(), { history: useHistory });
+  }, [asSheet, closing, useHistory]);
   if (!mounted) return null;
   return createPortal(
     <div
-      className={cx('b24-sidepanel-overlay b24-root', closing && 'is-closing')}
+      className={cx('b24-sidepanel-overlay b24-root', closing && 'is-closing', asSheet && 'is-sheet')}
       style={{ backgroundColor: 'var(--b24-bg-overlay)' }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div ref={ref} role="dialog" aria-modal="true" className={cx('b24-sidepanel', air && 'b24-sidepanel--air')} style={{ '--b24-panel-width': `${width}px` } as CSSProperties}>
+      <div ref={ref} role="dialog" aria-modal="true" className={cx('b24-sidepanel', air && 'b24-sidepanel--air', asSheet && 'b24-sidepanel--sheet')} style={{ '--b24-panel-width': `${width}px` } as CSSProperties}>
+        {asSheet && <div className="b24-sidepanel__grabber" aria-hidden="true" />}
         <button type="button" className="b24-sidepanel__close" aria-label={t('Закрыть')} onClick={onClose}><Icon name="close" /></button>
         {(title || headerActions) && (
           <div className="b24-sidepanel__header">

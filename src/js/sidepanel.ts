@@ -23,6 +23,10 @@ export interface SidePanelOptions {
   onClose?: () => void;
   /** false — не инициализировать data-b24-* в содержимом (по умолчанию init() запускается для тела панели) */
   autoInit?: boolean;
+  /** на телефоне (≤768px) панель — «шторка» снизу (по умолчанию); false — как на десктопе, справа */
+  sheet?: boolean;
+  /** шторка добавляет запись в history, чтобы системный «назад» закрывал её (по умолчанию включено); false — не трогать историю */
+  history?: boolean;
 }
 
 export interface SidePanelHandle {
@@ -35,6 +39,79 @@ export interface SidePanelHandle {
 }
 
 const openPanels: SidePanelHandle[] = [];
+
+const SHEET_MEDIA = '(max-width: 768px)';
+/** Телефон: openSidePanel открывает шторку снизу (если не sheet: false). */
+export const isSheetMode = (sheet?: boolean): boolean => sheet !== false && typeof window !== 'undefined' && window.matchMedia(SHEET_MEDIA).matches;
+
+let sheetSeq = 0;
+/**
+ * Поведение шторки (панель .b24-sidepanel--sheet в оверлее на телефоне): «ручка» сверху, свайп вниз за ручку/шапку
+ * (и за содержимое, прокрученное к верху) закрывает, запись в history — системный «назад» закрывает.
+ * Возвращает снятие (вызывать при закрытии, до анимации). Для React-обёртки и своей разметки.
+ */
+export function enhanceSheet(panel: HTMLElement, close: () => void, options: { history?: boolean } = {}): () => void {
+  panel.classList.add('b24-sidepanel--sheet');
+  if (!panel.querySelector(':scope > .b24-sidepanel__grabber')) panel.prepend(h('div', { class: 'b24-sidepanel__grabber', 'aria-hidden': 'true' }));
+  const body = panel.querySelector<HTMLElement>(':scope > .b24-sidepanel__body');
+  // свайп вниз: за ручку и шапку всегда, за содержимое — когда оно у верха; панель едет за пальцем
+  let active = false; let fromBody = false; let startY = 0; let dy = 0; let lastY = 0; let lastT = 0; let vy = 0;
+  const reset = () => { panel.classList.remove('is-dragging'); panel.style.transform = ''; };
+  const onStart = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const target = e.target as HTMLElement;
+    const handleZone = !!target.closest('.b24-sidepanel__grabber, .b24-sidepanel__header');
+    const inBody = !!body && body.contains(target);
+    if (!handleZone && !inBody) return;
+    if (inBody && !handleZone) {
+      // вложенная прокручиваемая область не у верха — это её прокрутка
+      let el: HTMLElement | null = target;
+      while (el && el !== panel) { if (el.scrollTop > 0) return; el = el.parentElement; }
+    }
+    active = true; fromBody = inBody && !handleZone; startY = lastY = e.touches[0].clientY; lastT = e.timeStamp; dy = 0; vy = 0;
+  };
+  const onMove = (e: TouchEvent) => {
+    if (!active) return;
+    const y = e.touches[0].clientY;
+    const d = y - startY;
+    if (d <= 0) { if (fromBody) { active = false; reset(); } else { dy = 0; panel.style.transform = ''; } return; }
+    if (e.cancelable) e.preventDefault();
+    dy = d;
+    const dt = Math.max(1, e.timeStamp - lastT);
+    vy = (y - lastY) / dt; lastY = y; lastT = e.timeStamp;
+    panel.classList.add('is-dragging');
+    panel.style.transform = `translateY(${dy}px)`;
+  };
+  const onEnd = () => {
+    if (!active) return;
+    active = false;
+    const far = dy > Math.min(120, panel.offsetHeight * 0.3);
+    if (far || (dy > 24 && vy > 0.5)) { panel.classList.remove('is-dragging'); close(); return; }   // inline transform остаётся: анимация закрытия идёт от текущего места
+    panel.style.transition = 'transform 200ms var(--b24-ease-panel)';
+    reset();
+    setTimeout(() => { panel.style.transition = ''; }, 220);
+  };
+  panel.addEventListener('touchstart', onStart, { passive: true });
+  panel.addEventListener('touchmove', onMove, { passive: false });
+  panel.addEventListener('touchend', onEnd);
+  panel.addEventListener('touchcancel', onEnd);
+  // системный «назад» (Android, свайп iOS): своя запись в истории; закрытие другим способом убирает её
+  let popHistory: (() => void) | null = null;
+  if (options.history !== false && typeof history !== 'undefined') {
+    const key = `b24-sheet-${++sheetSeq}`;
+    let popped = false;
+    const state = typeof history.state === 'object' && history.state ? history.state as Record<string, unknown> : {};
+    history.pushState({ ...state, b24Sheet: key }, '');
+    const onPop = () => { if ((history.state as { b24Sheet?: string } | null)?.b24Sheet !== key) { popped = true; close(); } };
+    window.addEventListener('popstate', onPop);
+    popHistory = () => { window.removeEventListener('popstate', onPop); if (!popped && (history.state as { b24Sheet?: string } | null)?.b24Sheet === key) history.back(); };
+  }
+  return () => {
+    panel.removeEventListener('touchstart', onStart); panel.removeEventListener('touchmove', onMove);
+    panel.removeEventListener('touchend', onEnd); panel.removeEventListener('touchcancel', onEnd);
+    popHistory?.(); popHistory = null;
+  };
+}
 
 /** Узкая панель: лишние кнопки футера прячутся в «Ещё ▾» (кнопки остаются в DOM, пункт меню нажимает их). */
 function collapseFooter(footer: HTMLElement, panel: HTMLElement, keep: number, minWidth = 600): () => void {
@@ -79,13 +156,15 @@ function collapseFooter(footer: HTMLElement, panel: HTMLElement, keep: number, m
   return () => ro.disconnect();
 }
 
-/** Слайдер справа — аналог BX.SidePanel.Instance.open(). Вложенные панели сдвигаются «лесенкой». */
+/** Слайдер справа — аналог BX.SidePanel.Instance.open(). Вложенные панели сдвигаются «лесенкой».
+ *  На телефоне — шторка снизу (sheet: false — справа, как на десктопе): скругление, ручка, свайп вниз, системный «назад». */
 export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
   const { title, content, url, width = 900, air = false, footer, back, footerKeep = 2, closeLabel = t('Закрыть'), onClose, autoInit = true } = options;
   const depth = openPanels.length;
-  const overlay = h('div', { class: 'b24-sidepanel-overlay b24-root', style: `background-color:var(--b24-bg-overlay)` });
+  const sheet = isSheetMode(options.sheet);
+  const overlay = h('div', { class: `b24-sidepanel-overlay b24-root${sheet ? ' is-sheet' : ''}`, style: `background-color:var(--b24-bg-overlay)` });
   const panel = h('div', {
-    class: `b24-sidepanel${air ? ' b24-sidepanel--air' : ''}`,
+    class: `b24-sidepanel${air ? ' b24-sidepanel--air' : ''}${sheet && url ? ' is-tall' : ''}`,
     role: 'dialog',
     'aria-modal': 'true',
     'aria-label': title ?? t('Панель'),
@@ -129,6 +208,7 @@ export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
   const releaseTrap = trapFocus(panel);
   const prevFocus = document.activeElement as HTMLElement | null;
   let closed = false;
+  let releaseSheet: (() => void) | null = null;
 
   const handle: SidePanelHandle = {
     element: panel,
@@ -140,6 +220,7 @@ export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
       closed = true;
       releaseLayer();
       releaseTrap();
+      releaseSheet?.();
       stopFooter?.();
       stopFooter = null;
       const i = openPanels.indexOf(handle);
@@ -159,6 +240,7 @@ export function openSidePanel(options: SidePanelOptions): SidePanelHandle {
   overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) void handle.close(); });
 
   document.body.append(overlay);
+  if (sheet) releaseSheet = enhanceSheet(panel, () => void handle.close(), { history: options.history });
   if (footerEl && footerKeep > 0) stopFooter = collapseFooter(footerEl, panel, footerKeep);
   if (autoInit && !url) runAutoInit(panel);
   bringToFront(overlay);

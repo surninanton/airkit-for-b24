@@ -55,6 +55,11 @@
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-counter">Счётчик +1</button>
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-light">Стекло / светлая / сплошная</button>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-sheet">Карточка шторкой</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-sheet-short">Короткая шторка</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-side">Справа (sheet: false)</button>
+      </div>
       <p class="b24-text-secondary" style="margin-top:8px">Последний блок страницы — проверка отступа.</p>
       <button type="button" class="b24-btn b24-btn--primary" id="demo-last">Последняя кнопка</button>
     </section>
@@ -108,6 +113,21 @@
   document.getElementById('demo-counter').addEventListener('click', () => bar.setCounter('chats', ++counter));
   document.getElementById('demo-light').addEventListener('click', () => { if (!light && !solid) light = true; else if (light) { light = false; solid = true; } else solid = false; mount(); });
   document.getElementById('demo-last').addEventListener('click', () => B24UI.toast('Кнопка видна целиком'));
+
+  /* Шторка снизу: на телефоне openSidePanel открывается снизу — ручка, свайп вниз, «назад», вложенная шторка поверх */
+  const longBody = () => { const d = document.createElement('div'); d.innerHTML = `<div class="b24-card" style="margin-top:12px">${Array.from({ length: 30 }, (_, i) => `<p>Строка содержимого ${i + 1}: описание заказа, комментарии и история.</p>`).join('')}</div>`; return d; };
+  const openCard = (nested) => {
+    const body = longBody();
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'b24-btn b24-btn--primary'; more.id = 'demo-sheet-nested'; more.textContent = 'Открыть клиента';
+    more.addEventListener('click', () => openCard(true));
+    body.prepend(more);
+    const footer = B24UI.html('<button type="button" class="b24-btn b24-btn--success">Сохранить</button><button type="button" class="b24-btn b24-btn--secondary">Отмена</button><button type="button" class="b24-btn b24-btn--link">Удалить</button>');
+    return B24UI.openSidePanel({ title: nested ? 'Клиент' : 'Заказ №1207', air: !nested, back: nested, content: body, footer, width: 760 });
+  };
+  window.__openCard = openCard;
+  document.getElementById('demo-sheet').addEventListener('click', () => openCard(false));
+  document.getElementById('demo-sheet-short').addEventListener('click', () => B24UI.openSidePanel({ title: 'Подтверждение', content: B24UI.html('<p>Короткое содержимое: шторка по высоте текста.</p>'), footer: B24UI.html('<button type="button" class="b24-btn b24-btn--primary">Готово</button>') }));
+  document.getElementById('demo-side').addEventListener('click', () => B24UI.openSidePanel({ title: 'Справа', sheet: false, content: B24UI.html('<p>Как на десктопе: справа.</p>') }));
 </script>
 <script type="module" src="./demo-nav.ts"></script>
 </body>
