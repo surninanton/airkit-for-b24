@@ -2,7 +2,7 @@
  * Нижняя панель вкладок — для мобильного приложения (оболочка Capacitor над разделом).
  *
  *   nav.b24-tabbar[aria-label]            — фиксирована снизу во всю ширину, 56px + env(safe-area-inset-bottom);
- *                                            стекло как у шапки оболочки, --light — светлая подложка, --mobile — только ≤768px
+ *                                            стекло как у шапки оболочки, --light — светлая подложка, --solid — сплошной графит, --mobile — только ≤768px
  *     a | button .b24-tabbar__item[data-id] — 2–5 пунктов поровну; активный — .is-active + aria-current="page";
  *                                            [data-action] — кнопка-действие, активной не становится; [data-action="menu"] — «Ещё»:
  *                                            открывает/закрывает меню оболочки, при открытом — aria-expanded="true" (панель .is-menu-open)
@@ -45,6 +45,8 @@ export interface TabBarOptions {
   label?: string;
   /** светлая подложка (белая, активный — primary) вместо стекла оболочки */
   light?: boolean;
+  /** сплошной графит без размытия — один цвет на любой странице (стекло над белым списком синеет, над обоями темнеет) */
+  solid?: boolean;
   /** только на телефоне (≤768px): шире панель скрыта и отступы контенту не добавляются */
   mobileOnly?: boolean;
 }
@@ -178,7 +180,7 @@ export function initTabBar(el: HTMLElement, options: Pick<TabBarOptions, 'onSele
 
 /** Собрать панель в host: createTabBar(host, { items: [{ id, label, icon, href, counter }], onSelect }). */
 export function createTabBar(host: HTMLElement, options: TabBarOptions): TabBarHandle {
-  const el = h('nav', { class: `b24-tabbar${options.light ? ' b24-tabbar--light' : ''}${options.mobileOnly ? ' b24-tabbar--mobile' : ''}`, 'aria-label': options.label ?? t('Разделы') });
+  const el = h('nav', { class: `b24-tabbar${options.light ? ' b24-tabbar--light' : ''}${options.solid ? ' b24-tabbar--solid' : ''}${options.mobileOnly ? ' b24-tabbar--mobile' : ''}`, 'aria-label': options.label ?? t('Разделы') });
   el.append(...options.items.map(renderItem));
   host.append(el);
   const inner = initTabBar(el, { items: options.items, onSelect: options.onSelect, active: options.active !== undefined ? options.active : (options.items.find((x) => x.active)?.id ?? null) });

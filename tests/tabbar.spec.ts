@@ -33,6 +33,15 @@ test('createTabBar: фиксирована снизу, 56px + safe-area, пун�
     return { iconAboveLabel: i.bottom <= l.top + 1, labelH: l.height, counterRight: c.left > i.left + i.width / 2, counterTop: c.top < i.top + 2, fs: getComputedStyle(el.querySelector('.b24-tabbar__label')!).fontSize };
   });
   expect(geo.iconAboveLabel).toBe(true);
+  // «пилюля» под значком активной вкладки ~56×30 с заливкой; у неактивной прозрачная
+  const pill = await page.evaluate(() => {
+    const box = (sel: string) => { const el = document.querySelector<HTMLElement>(sel)!.querySelector<HTMLElement>('.b24-tabbar__icon')!; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return { w: Math.round(r.width), h: Math.round(r.height), bg: s.backgroundColor, radius: s.borderRadius }; };
+    return { on: box('.b24-tabbar__item.is-active'), off: box('.b24-tabbar__item:not(.is-active)') };
+  });
+  expect(pill.on.w).toBe(56); expect(pill.on.h).toBe(30);
+  expect(pill.on.bg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(pill.on.radius).toBe('15px');
+  expect(pill.off.bg).toBe('rgba(0, 0, 0, 0)');
   expect(geo.counterRight).toBe(true);
   expect(geo.counterTop).toBe(true);
   expect(parseFloat(geo.fs)).toBeGreaterThanOrEqual(10);
@@ -73,6 +82,7 @@ test('createTabBar: фиксирована снизу, 56px + safe-area, пун�
   await page.locator('#demo-light').click();
   await expect(page.locator('.b24-tabbar')).toHaveCount(1);
   await expect(page.locator('.b24-tabbar')).toHaveClass(/b24-tabbar--light/);
+  expect(await page.evaluate(() => getComputedStyle(document.querySelector('.b24-tabbar__item.is-active .b24-tabbar__icon')!).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   const colors = await page.evaluate(() => {
     const el = document.querySelector<HTMLElement>('.b24-tabbar__item.is-active')!;
     const primary = getComputedStyle(document.documentElement).getPropertyValue('--b24-color-primary').trim();
@@ -81,6 +91,12 @@ test('createTabBar: фиксирована снизу, 56px + safe-area, пун�
     return { got: getComputedStyle(el).color, want };
   });
   expect(colors.got).toBe(colors.want);
+  // сплошной графит: непрозрачный фон без размытия
+  await page.locator('#demo-light').click();
+  await expect(page.locator('.b24-tabbar')).toHaveClass(/b24-tabbar--solid/);
+  const solid = await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.b24-tabbar')!); return { bg: s.backgroundColor, blur: s.backdropFilter || (s as unknown as Record<string, string>).webkitBackdropFilter }; });
+  expect(solid.bg).toMatch(/^rgb\(/);   // без альфы — непрозрачный
+  expect(solid.blur).toBe('none');
   // destroy снимает отметки
   await page.evaluate(() => (window as any).__tabbar.destroy());
   await expect(page.locator('.b24-tabbar')).toHaveCount(0);

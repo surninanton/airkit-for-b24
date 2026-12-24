@@ -53,7 +53,7 @@
       <div class="b24-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-toast">Тост</button>
         <button type="button" class="b24-btn b24-btn--secondary" id="demo-counter">Счётчик +1</button>
-        <button type="button" class="b24-btn b24-btn--secondary" id="demo-light">Светлая / стекло</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-light">Стекло / светлая / сплошная</button>
       </div>
       <p class="b24-text-secondary" style="margin-top:8px">Последний блок страницы — проверка отступа.</p>
       <button type="button" class="b24-btn b24-btn--primary" id="demo-last">Последняя кнопка</button>
@@ -79,13 +79,14 @@
   });
 
   let light = false;
+  let solid = false;
   let counter = 3;
   let bar;
   const sections = { chats: 'Чаты', schedule: 'График', tasks: 'Задачи' };
   const mount = () => {
     bar?.destroy();
     bar = B24UI.createTabBar(document.getElementById('shell'), {
-      light,
+      light, solid,
       items: [
         { id: 'chats', label: 'Чаты', icon: 'chat', counter, active: true },
         { id: 'schedule', label: 'График', icon: 'calendar' },
@@ -105,7 +106,7 @@
   mount();
   document.getElementById('demo-toast').addEventListener('click', () => B24UI.toast('Тост стоит над панелью'));
   document.getElementById('demo-counter').addEventListener('click', () => bar.setCounter('chats', ++counter));
-  document.getElementById('demo-light').addEventListener('click', () => { light = !light; mount(); });
+  document.getElementById('demo-light').addEventListener('click', () => { if (!light && !solid) light = true; else if (light) { light = false; solid = true; } else solid = false; mount(); });
   document.getElementById('demo-last').addEventListener('click', () => B24UI.toast('Кнопка видна целиком'));
 </script>
 <script type="module" src="./demo-nav.ts"></script>

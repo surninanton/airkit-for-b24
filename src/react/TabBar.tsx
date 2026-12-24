@@ -26,6 +26,8 @@ export interface TabBarProps {
   onChange?: (id: string) => void;
   /** светлая подложка (активный — primary) вместо стекла оболочки */
   light?: boolean;
+  /** сплошной графит без размытия — один цвет на любой странице */
+  solid?: boolean;
   /** только на телефоне (≤768px) */
   mobileOnly?: boolean;
   className?: string;
@@ -36,11 +38,11 @@ const isSvg = (v: unknown): v is string => typeof v === 'string' && v.trimStart(
 
 /** Нижняя панель вкладок мобильного приложения: фиксирована снизу, 2–5 пунктов, значок над подписью.
  *  Пока смонтирована — html.b24-has-tabbar и .b24-shell--tabbar у оболочки (контент с отступом снизу). */
-export function TabBar({ items, value, onChange, light, mobileOnly, className, 'aria-label': ariaLabel }: TabBarProps) {
+export function TabBar({ items, value, onChange, light, solid, mobileOnly, className, 'aria-label': ariaLabel }: TabBarProps) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => (ref.current ? markTabBar(ref.current) : undefined), []);
   return (
-    <nav ref={ref} className={cx('b24-tabbar', light && 'b24-tabbar--light', mobileOnly && 'b24-tabbar--mobile', className)} aria-label={ariaLabel ?? t('Разделы')} data-b24-ready="1">
+    <nav ref={ref} className={cx('b24-tabbar', light && 'b24-tabbar--light', solid && 'b24-tabbar--solid', mobileOnly && 'b24-tabbar--mobile', className)} aria-label={ariaLabel ?? t('Разделы')} data-b24-ready="1">
       {items.map((it) => {
         const active = !it.action && it.id === value;
         const body = (
