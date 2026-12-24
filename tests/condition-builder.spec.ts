@@ -17,6 +17,17 @@ test('редактор условий: строки из value, оператор
   await expect(rows.nth(1).locator('.b24-cond__op option')).toHaveText(['любое из', 'ни одно из']);
   await expect(rows.nth(1).locator('.b24-cond__value .b24-combobox')).toContainText('Сб');
   expect(await value()).toEqual([{ field: 'shift_end', op: 'gte', value: '21:00' }, { field: 'weekday', op: 'in', value: ['6', '7'] }]);
+  // крестик у чипа при открытом списке: список видит снятие, следующий выбор не возвращает убранное
+  const wd = rows.nth(1).locator('.b24-cond__value .b24-combobox');
+  await wd.click();
+  await expect(dialog().locator('.b24-dialog__item[aria-selected="true"]')).toHaveCount(2);
+  await wd.locator('.b24-tag__remove').first().click();   // убрать «Сб»
+  await expect(wd.locator('.b24-tag')).toHaveCount(1);
+  await expect(dialog().locator('.b24-dialog__item[aria-selected="true"]')).toHaveCount(1);
+  await dialog().locator('.b24-dialog__item', { hasText: 'Пн' }).click();
+  expect((await value())[1]).toEqual({ field: 'weekday', op: 'in', value: ['7', '1'] });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.b24-dialog')).toHaveCount(0);
   // «между» со временем через полночь 21:00–03:00 — валидно; прежнее значение остаётся первым
   await rows.nth(0).locator('.b24-cond__op').selectOption('between');
   const times = rows.nth(0).locator('.b24-cond__value input');

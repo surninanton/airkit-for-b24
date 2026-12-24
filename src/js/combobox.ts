@@ -276,7 +276,7 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
         chip.append(a);
       } else chip.append(h('span', {}, item?.label ?? v));
       const x = h('button', { type: 'button', class: 'b24-chip__remove', 'aria-label': t('Убрать {name}', { name: item?.label ?? v }), tabindex: '-1' }, html(icon('close')));
-      x.addEventListener('click', (e) => { e.stopPropagation(); values = []; emit(); trigger.focus(); });
+      x.addEventListener('click', (e) => { e.stopPropagation(); setValues([]); trigger.focus(); });
       chip.append(x);
       trigger.append(chip);
       return;
@@ -293,10 +293,12 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     }
     for (const v of values) {
       const remove = h('button', { type: 'button', class: 'b24-tag__remove', 'aria-label': t('Убрать {name}', { name: label(v) }), tabindex: '-1' }, html(icon('close')));
-      remove.addEventListener('click', (e) => { e.stopPropagation(); values = values.filter((x) => x !== v); emit(); });
+      remove.addEventListener('click', (e) => { e.stopPropagation(); setValues(values.filter((x) => x !== v)); });
       trigger.append(h('span', { class: `b24-tag${byValue(v) ? '' : ' is-raw'}` }, h('span', { class: 'b24-tag__text' }, label(v)), remove));
     }
   };
+  /** значение изменили со стороны поля (крестик чипа, Backspace): открытый список должен это увидеть, иначе при следующем выборе он вернёт убранный пункт */
+  const setValues = (next: string[]) => { values = next; dialog?.setSelected(selectedDialog()); emit(); };
   const emit = () => {
     render();
     o.onChange?.(out(), values.map((v) => byValue(v) ?? { value: v, label: v }));
@@ -340,7 +342,7 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
   const onClick = () => (dialog ? dialog.close() : open());
   const onKey = (e: KeyboardEvent) => {
     if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); open(); }
-    if (e.key === 'Backspace' && o.multiple && values.length) { values = values.slice(0, -1); emit(); }
+    if (e.key === 'Backspace' && o.multiple && values.length) setValues(values.slice(0, -1));
   };
   trigger.addEventListener('click', onClick);
   trigger.addEventListener('keydown', onKey);
