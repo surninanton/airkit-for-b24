@@ -8,6 +8,7 @@ import { setTheme, setAirPreset, type AirPreset, type Theme } from '../js/theme'
 import { Vendor } from './Vendor';
 import type { VendorOptions } from '../js/vendor';
 import { t } from '../js/i18n';
+import { watchShellMenu } from '../js/shell';
 import { warnLayout } from '../js/page-header';
 import { createCounterPanel, type CounterPanelHandle, type CounterPanelOptions } from '../js/counter-panel';
 import { initTopnavMore } from '../js/topnav-more';
@@ -231,8 +232,10 @@ export interface ShellProps {
   /** при прокрутке меню раздела из <PageHeader menu> прилипает в полосу шапки (после заголовка), а поле поиска сворачивается в лупу;
    *  вверху страницы всё на своих местах. По умолчанию включено; false — выключить */
   dockMenuOnScroll?: boolean;
+  /** с какого края выезжает меню на телефоне (по умолчанию слева; 'right' — справа, рядом с «Ещё» нижней панели) */
+  drawer?: 'left' | 'right';
 }
-export function AppShell({ sidebar, header, children, collapsed: collapsedProp, onCollapsedChange, vendor, embed, title, titleSize, search, searchCollapsible, dockMenuOnScroll = true }: ShellProps) {
+export function AppShell({ sidebar, header, children, collapsed: collapsedProp, onCollapsedChange, vendor, embed, title, titleSize, search, searchCollapsible, dockMenuOnScroll = true, drawer }: ShellProps) {
   const [inner, setInner] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -284,6 +287,15 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
     return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey); };
   }, [searchOpen]);
   const [menuOpen, setMenuOpen] = useState(false);
+  // подложка, Esc, свайп и блокировка прокрутки открытого меню на телефоне — общий наблюдатель кита; закрытие им приходит событием
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    watchShellMenu();
+    const el = shellRef.current;
+    const onMenu = (e: Event) => { if (!(e as CustomEvent<{ open: boolean }>).detail.open) setMenuOpen(false); };
+    el?.addEventListener('b24:shell-menu', onMenu);
+    return () => el?.removeEventListener('b24:shell-menu', onMenu);
+  }, []);
   const collapsed = collapsedProp ?? inner;
   const toggle = () => {
     if (matchMedia('(max-width: 768px)').matches) setMenuOpen((v) => !v);
@@ -291,7 +303,7 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
     else setInner(!collapsed);
   };
   return (
-    <div className={cx('b24-shell b24-root', collapsed && 'is-collapsed', menuOpen && 'is-menu-open', embed && 'is-embed')}>
+    <div ref={shellRef} className={cx('b24-shell b24-root', collapsed && 'is-collapsed', menuOpen && 'is-menu-open', embed && 'is-embed', drawer === 'right' && 'b24-shell--drawer-right')}>
       <aside className="b24-shell__sidebar" onClick={(e) => { if ((e.target as HTMLElement).closest('a')) setMenuOpen(false); }}>
         <ShellToggleContext.Provider value={toggle}>{sidebar}</ShellToggleContext.Provider>
       </aside>

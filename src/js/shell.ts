@@ -7,9 +7,10 @@
  *   watchShellActive()              — делать это по popstate / hashchange и вызовам history.pushState
  *   setSidebar(nav, groups)         — пересобрать сайдбар: группы и пункты; setSidebarCounter(url, n) — счётчик на пункте
  *   setTopNav(nav, items)           — пересобрать меню раздела (.b24-topnav); «Ещё ▾» пересчитывается само
+ *   watchShellMenu()                — выезжающее меню на телефоне (.b24-shell.is-menu-open): подложка, Esc, свайп, блокировка прокрутки
  */
 import { icon, type IconName } from '../icons';
-import { h, html, onOutside, pushLayer } from './dom';
+import { h, html, lockScroll, onOutside, pushLayer } from './dom';
 import { t } from './i18n';
 import { initTopnavMore } from './topnav-more';
 import { formatCount99 } from './format';
@@ -242,4 +243,92 @@ export function setTopNav(nav: HTMLElement | string, items: ShellNavItem[], opti
   }
   if (!items.some((i) => i.active)) setShellActive(location.href, { root: el });
   if (options.more !== false) initTopnavMore(el);
+}
+
+/* ── Выезжающее меню оболочки на телефоне ───────────────────
+ * Открывается классом .b24-shell.is-menu-open (бургер [data-b24-shell-toggle], «Ещё» нижней панели, <AppShell>).
+ * Пока открыто (≤768px): подложка .b24-shell__backdrop на весь экран (тап — закрыть), Esc, свайп панели к краю,
+ * клик по ссылке меню, прокрутка страницы заблокирована (прокручивается само меню). .b24-shell--drawer-right — панель справа.
+ * Закрытие снимает класс и шлёт b24:shell-menu { open: false } (его слушает <AppShell>). */
+const MENU_MEDIA = '(max-width: 768px)';
+const openMenus = new Map<HTMLElement, () => void>();
+
+export function closeShellMenu(shell: HTMLElement): void {
+  if (!shell.classList.contains('is-menu-open')) return;
+  shell.classList.remove('is-menu-open');
+  shell.dispatchEvent(new CustomEvent('b24:shell-menu', { bubbles: true, detail: { open: false } }));
+}
+
+function attachMenuLayer(shell: HTMLElement): void {
+  if (openMenus.has(shell)) return;
+  const aside = shell.querySelector<HTMLElement>(':scope > .b24-shell__sidebar');
+  if (!aside) return;
+  const close = () => closeShellMenu(shell);
+  const backdrop = h('div', { class: 'b24-shell__backdrop' });
+  backdrop.addEventListener('click', close);
+  shell.append(backdrop);
+  const popLayer = pushLayer(close);
+  const releaseScroll = lockScroll();
+  // iOS: overflow:hidden у body жест не останавливает — глушим touchmove мимо панели; внутри панели своя прокрутка (overscroll-behavior: contain)
+  const onTouch = (e: TouchEvent) => { if (!aside.contains(e.target as Node)) e.preventDefault(); };
+  document.addEventListener('touchmove', onTouch, { passive: false });
+  const onLink = (e: MouseEvent) => { if ((e.target as HTMLElement).closest('a[href]')) close(); };
+  aside.addEventListener('click', onLink);
+  // свайп к краю (палец): панель следует за пальцем, после 60px или быстрого жеста закрывается
+  const right = shell.classList.contains('b24-shell--drawer-right');
+  let id = -1; let sx = 0; let sy = 0; let dx = 0; let t0 = 0; let axis: 'x' | 'y' | null = null;
+  const reset = () => { id = -1; axis = null; aside.style.transform = ''; aside.style.transition = ''; };
+  const onDown = (e: PointerEvent) => { if (e.pointerType === 'mouse' || id !== -1) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = 0; t0 = e.timeStamp; axis = null; };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const mx = e.clientX - sx; const my = e.clientY - sy;
+    if (!axis) { if (Math.abs(mx) < 6 && Math.abs(my) < 6) return; axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
+    if (axis !== 'x') return;
+    dx = right ? Math.max(0, mx) : Math.min(0, mx);
+    aside.style.transition = 'none';
+    aside.style.transform = `translateX(${dx}px)`;
+  };
+  const onUp = (e: PointerEvent) => {
+    if (e.pointerId !== id) return;
+    const out = Math.abs(dx); const fast = out > 24 && e.timeStamp - t0 < 300;
+    reset();
+    if (out > 60 || fast) close();
+  };
+  aside.addEventListener('pointerdown', onDown);
+  aside.addEventListener('pointermove', onMove);
+  aside.addEventListener('pointerup', onUp);
+  aside.addEventListener('pointercancel', onUp);
+  openMenus.set(shell, () => {
+    backdrop.remove(); popLayer(); releaseScroll();
+    document.removeEventListener('touchmove', onTouch);
+    aside.removeEventListener('click', onLink);
+    aside.removeEventListener('pointerdown', onDown); aside.removeEventListener('pointermove', onMove);
+    aside.removeEventListener('pointerup', onUp); aside.removeEventListener('pointercancel', onUp);
+    reset();
+  });
+}
+
+function syncMenu(shell: HTMLElement): void {
+  const open = shell.isConnected && shell.classList.contains('is-menu-open') && window.matchMedia(MENU_MEDIA).matches;
+  if (open) attachMenuLayer(shell);
+  else { openMenus.get(shell)?.(); openMenus.delete(shell); }
+}
+
+let menuWatched = false;
+/** Следить за .b24-shell.is-menu-open на странице (init() и <AppShell> вызывают сами; повторный вызов ничего не делает). */
+export function watchShellMenu(): void {
+  if (menuWatched || typeof document === 'undefined') return;
+  menuWatched = true;
+  const all = () => document.querySelectorAll<HTMLElement>('.b24-shell').forEach(syncMenu);
+  const mo = new MutationObserver((records) => {
+    for (const r of records) {
+      const el = r.target as HTMLElement;
+      if (r.type === 'attributes' && el.classList?.contains('b24-shell')) syncMenu(el);
+      else if (r.type === 'childList') { openMenus.forEach((_, shell) => { if (!shell.isConnected) syncMenu(shell); }); }
+    }
+  });
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true });
+  const mq = window.matchMedia(MENU_MEDIA);
+  mq.addEventListener('change', all);
+  all();
 }

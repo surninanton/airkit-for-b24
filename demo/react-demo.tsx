@@ -556,6 +556,7 @@ function Demo() {
     <B24Provider theme={theme}>
       <AppShell
         dockMenuOnScroll={false}
+        drawer="right"
         vendor={{
           name: 'Кедр Софт',
           logoOnDark: 'vendor-logo-on-dark.svg',

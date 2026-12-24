@@ -99,7 +99,7 @@ test('чаты в React: выбор диалога и отправка', async (
   await expect(chat.locator('.b24-chat-list__item')).toHaveCount(3);
   if (mobile(page)) {
     // открыт первый диалог — на телефоне видна переписка; «назад» к списку
-    if (await page.locator('.b24-shell.is-menu-open').count()) await page.locator('.b24-shell__header .b24-shell__toggle').click();
+    if (await page.locator('.b24-shell.is-menu-open').count()) await page.locator('.b24-shell__backdrop').click();   // тап по подложке закрывает меню
     await chat.locator('[data-b24-chat-back]').click();
     await expect(chat).not.toHaveClass(/is-dialog-open/);
   }

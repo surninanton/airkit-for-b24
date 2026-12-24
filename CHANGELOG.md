@@ -2,6 +2,10 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.131.0
+
+- **Выезжающее меню оболочки на телефоне** (`.b24-shell.is-menu-open`, ≤768px): подложка `.b24-shell__backdrop` на весь экран над контентом и нижней панелью вкладок — тап по ней, Esc, свайп панели к краю и клик по ссылке меню закрывают; пока открыто, прокрутка страницы заблокирована (на iOS — и жестом), панель во всю высоту с `env(safe-area-inset-top/bottom)` и прокручивается сама (`overscroll-behavior: contain`). Работает для любого способа открытия (бургер, «Ещё» нижней панели, `<AppShell>`) — `watchShellMenu()` вызывают `init()` и `<AppShell>`; закрытие шлёт `b24:shell-menu { open: false }`, `closeShellMenu(shell)`. **Справа:** `.b24-shell--drawer-right` / `<AppShell drawer="right">` — на телефоне панель выезжает с правого края, на широком экране сайдбар слева как прежде. Демо `mobile.html`, React-пример.
+
 ## 0.130.0
 
 - **Нижняя панель вкладок для мобильного приложения:** `createTabBar(host, { items: [{ id, label, icon, href, counter, active, action }], onSelect, light, mobileOnly })` → `{ setActive, getActive, setCounter, setItems, destroy }`; разметка `nav.b24-tabbar > .b24-tabbar__item[data-id] > .b24-tabbar__icon + .b24-tabbar__label` (оживляет `init()`, событие `b24:tabbar-select`), React `<TabBar>`. Фиксирована снизу, 56px + `env(safe-area-inset-bottom)`, стекло как у шапки оболочки (`--light` — светлая, активный primary), 2–5 пунктов поровну, значок над подписью, счётчик в углу значка, `action: true` — кнопка «Ещё», активной не становится. Пока панель есть: `html.b24-has-tabbar` (`--b24-tabbar-height`) и `.b24-shell--tabbar` — контент с отступом снизу, тосты, нижние листы чата и панель мессенджера над панелью; `mobileOnly` — только на ≤768px. Демо `mobile.html`.

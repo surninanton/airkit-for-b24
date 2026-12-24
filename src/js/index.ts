@@ -62,7 +62,7 @@ export { createDialpad, createCallCard, createLineStatus, createMicMeter, normal
 export { contextMenu, openContextMenu, openMenuUnder, type OpenContextMenuOptions, type ContextMenuItem, type ContextMenuItems, type ContextMenuOptions, type ContextMenuHandle } from './context-menu';
 export { createAudioPlayer, formatAudioTime, type AudioPlayerOptions, type AudioPlayerHandle } from './audio-player';
 export { createCallLog, formatCallDuration, type CallLogItem, type CallLogAction, type CallLogBrand, type CallLogOptions, type CallLogHandle } from './call-log';
-export { isEmbed, setEmbed, initEmbed, initShellSearch, setShellActive, watchShellActive, setSidebar, setTopNav, setNavCounter, type ShellSearchHandle, type ShellNavItem, type ShellNavGroup, type ShellActiveOptions } from './shell';
+export { isEmbed, setEmbed, initEmbed, initShellSearch, setShellActive, watchShellActive, setSidebar, setTopNav, setNavCounter, watchShellMenu, closeShellMenu, type ShellSearchHandle, type ShellNavItem, type ShellNavGroup, type ShellActiveOptions } from './shell';
 export { createSortable, type SortableItem, type SortableOptions, type SortableHandle } from './sortable';
 export { enableBlockReorder, type BlockReorderOptions, type BlockReorderHandle } from './block-reorder';
 export { createBreakdown, breakdown, type BreakdownOptions, type BreakdownHandle, type BreakdownSection, type BreakdownGroup, type BreakdownRow, type BreakdownPart, type BreakdownBadge } from './breakdown';
