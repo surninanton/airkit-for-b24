@@ -106,3 +106,4 @@ export { escapeHtml, h, html, safeHref, debounce, destroyable, onOutside, placeN
 export { dragGesture, type DragGestureOptions, type DragGestureHandle, type DragStart } from './drag';
 export * as bx24 from './bx24';
 export { icon, iconNames, type IconName } from '../icons';
+export { createConditionBuilder, type ConditionBuilderOptions, type ConditionBuilderHandle, type ConditionField, type ConditionFieldType, type ConditionOperator, type ConditionOption, type Condition, type ConditionValue, type ConditionError } from './condition-builder';

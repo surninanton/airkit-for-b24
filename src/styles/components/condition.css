@@ -1,0 +1,37 @@
+/* Редактор условий (createConditionBuilder): строки «[условие] [оператор] [значение] ×», все через И.
+ * Контролы те же, что в фильтре; на узком экране поле сверху во всю ширину, оператор и значение второй строкой. */
+.b24-cond { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.b24-cond__list { display: flex; flex-direction: column; gap: 8px; }
+.b24-cond__list:empty { display: none; }
+.b24-cond__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.b24-cond__field { flex: 1 1 220px; min-width: 0; }
+.b24-cond__field > .b24-combobox { width: 100%; box-sizing: border-box; }
+.b24-cond__op { flex: 0 1 170px; min-width: 130px; width: auto; }
+.b24-cond__value { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.b24-cond__value:empty { display: none; }
+.b24-cond__value > .b24-input, .b24-cond__value > .b24-select { flex: 1 1 0; min-width: 0; width: auto; }
+.b24-cond__value > .b24-combobox { flex: 1 1 auto; min-width: 0; }
+.b24-cond__value > .b24-cond__time { flex: 0 1 120px; }
+.b24-cond__sep { flex: 0 0 auto; color: var(--b24-text-subtle); }
+.b24-cond__unit { flex: 0 0 auto; color: var(--b24-text-secondary); font-size: var(--b24-font-size-sm); }
+.b24-cond__remove {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: var(--b24-size-sm); height: var(--b24-size-sm); padding: 0;
+  color: var(--b24-text-subtle); background: transparent; border: 0; border-radius: var(--b24-radius-sm); cursor: pointer;
+}
+.b24-cond__remove svg { width: 16px; height: 16px; }
+.b24-cond__remove:hover { color: var(--b24-color-danger); background: var(--b24-color-soft-red-3); }
+.b24-cond__remove:focus-visible { outline: 2px solid var(--b24-color-primary); outline-offset: 1px; }
+.b24-cond__error { flex: 0 0 100%; margin-top: -4px; font-size: var(--b24-font-size-sm); line-height: 1.3; color: var(--b24-color-danger); }
+.b24-cond__empty { font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
+.b24-cond__add { align-self: flex-start; }
+.b24-cond__add svg { width: 16px; height: 16px; margin-right: 4px; }
+
+@media (max-width: 640px) {
+  .b24-cond__row { align-items: flex-start; }
+  .b24-cond__field { flex: 1 1 calc(100% - 40px); order: 0; }
+  .b24-cond__remove { order: 1; }
+  .b24-cond__op { order: 2; flex: 0 1 44%; min-width: 0; }
+  .b24-cond__value { order: 3; flex: 1 1 48%; }
+  .b24-cond__error { order: 4; }
+}

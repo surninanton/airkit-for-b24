@@ -18,6 +18,7 @@
 @import "./components/calendar.css";
 @import "./components/timepicker.css";
 @import "./components/filter.css";
+@import "./components/condition.css";
 @import "./components/kanban.css";
 @import "./components/selector.css";
 @import "./components/uploader.css";

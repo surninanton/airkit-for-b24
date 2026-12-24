@@ -130,6 +130,13 @@
         <p class="b24-text-sm" id="crm-out"></p>
       </div>
     </section>
+    <section class="b24-card" id="cond-section">
+      <div class="b24-card__header"><h2 class="b24-card__title">Редактор условий</h2><span class="b24-card__subtitle">&nbsp;createConditionBuilder — строки «условие · оператор · значение», все через И</span></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: 12px">
+        <div id="cond"></div>
+        <div class="b24-row"><button type="button" class="b24-btn b24-btn--secondary b24-btn--sm" id="cond-validate">Проверить</button><span class="b24-text-sm" id="cond-out" style="overflow-wrap:anywhere">—</span></div>
+      </div>
+    </section>
     <section class="b24-card" id="ctx-section">
       <div class="b24-card__header"><h2 class="b24-card__title">Контекстное меню, палитра, таблетка, шапка оболочки</h2><span class="b24-card__subtitle">&nbsp;contextMenu · createColors · createSegmented · b24-shell__search</span></div>
       <div class="b24-card__body" style="display:flex; flex-direction:column; gap:16px">
@@ -162,6 +169,26 @@
   import * as B24UI from '../src/js/global.ts';
   document.getElementById('demo-rating').addEventListener('b24:rating-change', (e) => { document.getElementById('rating-out').textContent = e.detail.value ? `Оценка: ${e.detail.value}` : 'Не оценено'; });
   document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // редактор условий: каталог полей с группами, значение, проверка
+  window.__cond = B24UI.createConditionBuilder(document.getElementById('cond'), {
+    fields: [
+      { id: 'shift_end', label: 'Конец смены', type: 'time', group: 'Смена' },
+      { id: 'shift_hours', label: 'Длительность смены, ч', type: 'number', min: 0, step: 0.5, group: 'Смена' },
+      { id: 'shift_kind', label: 'Курьерская смена', type: 'select', group: 'Смена', options: [{ value: 'main', label: 'Основа' }, { value: 'boost', label: 'Усиление' }] },
+      { id: 'attend', label: 'Отметка выхода', type: 'multiselect', group: 'Сотрудник', options: [{ value: 'ontime', label: 'Вовремя' }, { value: 'late', label: 'Опоздал' }, { value: 'absent', label: 'Не вышел' }] },
+      { id: 'birthday', label: 'День рождения', type: 'event', group: 'Сотрудник' },
+      { id: 'weekday', label: 'День недели', type: 'multiselect', group: 'Календарь', options: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((l, i) => ({ value: String(i + 1), label: l })) },
+      { id: 'holiday', label: 'Праздник', type: 'boolean', group: 'Календарь' },
+      { id: 'revenue', label: 'Выручка суток, ₽', type: 'money', group: 'Точка' },
+      { id: 'comment', label: 'Комментарий смены', type: 'text', group: 'Смена' },
+    ],
+    value: [{ field: 'shift_end', op: 'gte', value: '21:00' }, { field: 'weekday', op: 'in', value: ['6', '7'] }],
+    onChange: (v) => { document.getElementById('cond-out').textContent = JSON.stringify(v); },
+  });
+  document.getElementById('cond-validate').addEventListener('click', () => {
+    const r = window.__cond.validate();
+    document.getElementById('cond-out').textContent = r.ok ? 'Ок: ' + JSON.stringify(window.__cond.getValue()) : 'Ошибки: ' + r.errors.map((e) => `${e.index + 1}: ${e.message}`).join('; ');
+  });
   // переключатель темы — в «extra» шапки раздела (справа только служебное)
   const themeTabs = document.createElement('div');
   themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
