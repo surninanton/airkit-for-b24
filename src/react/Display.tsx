@@ -239,7 +239,8 @@ export function Progress({ value, tone, size, indeterminate, label }: { value?: 
 }
 
 /* ── Stages ──────────────────────────────────────────── */
-export interface Stage { id: string; name: string; color?: string; semantic?: 'process' | 'success' | 'fail' }
+/** ink — свой цвет текста на подложке стадии; без него — по контрасту с color (тёмный на светлом, белый на тёмном) */
+export interface Stage { id: string; name: string; color?: string; ink?: string; semantic?: 'process' | 'success' | 'fail' }
 export interface StagesProps {
   stages: Stage[];
   current: string;
@@ -263,7 +264,7 @@ export function Stages({ stages, current, onChange, size = 'md' }: StagesProps) 
             title={s.name}
             aria-current={s.id === current ? 'step' : undefined}
             className={cx('b24-stages__item', failed ? 'is-fail' : i < index ? 'is-done' : i === index && 'is-current')}
-            style={{ '--stage-color': s.color ?? 'var(--b24-color-primary)' } as CSSProperties}
+            style={{ '--stage-color': s.color ?? 'var(--b24-color-primary)', '--stage-ink': s.ink } as CSSProperties}
             onClick={() => onChange?.(s.id)}
           >
             {s.name}

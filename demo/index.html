@@ -762,6 +762,14 @@ B24UI.stagePicker(el, { stages: [{ id: 'new', title: 'Новая', color: '#2fc6
           <button class="b24-stages__item" style="--stage-color:#2fc6f6">Финальный счёт</button>
           <button class="b24-stages__item" style="--stage-color:#2fc6f6">Завершить</button>
         </div>
+        <!-- светлые цвета стадий: текст по контрасту тёмный, на тёмной — белый; --stage-ink — свой цвет -->
+        <div class="b24-stages" id="stages-light">
+          <button class="b24-stages__item is-done" style="--stage-color:#fde047">Новый отклик</button>
+          <button class="b24-stages__item is-done" style="--stage-color:#bef264">Созвон</button>
+          <button class="b24-stages__item is-current" style="--stage-color:#bae6fd">Собеседование</button>
+          <button class="b24-stages__item" style="--stage-color:#1f86ff">Оффер</button>
+          <button class="b24-stages__item" style="--stage-color:#6b4ea0; --stage-ink:#ffe08a">Вышел на смену</button>
+        </div>
         <div class="b24-stages b24-stages--sm">
           <button class="b24-stages__item is-done" style="--stage-color:#1bce7b">Лид</button>
           <button class="b24-stages__item is-done" style="--stage-color:#1bce7b">Квалификация</button>
