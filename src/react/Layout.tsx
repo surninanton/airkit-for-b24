@@ -292,7 +292,7 @@ export function AppShell({ sidebar, header, children, collapsed: collapsedProp, 
   useEffect(() => {
     watchShellMenu();
     const el = shellRef.current;
-    const onMenu = (e: Event) => { if (!(e as CustomEvent<{ open: boolean }>).detail.open) setMenuOpen(false); };
+    const onMenu = (e: Event) => setMenuOpen(!!(e as CustomEvent<{ open: boolean }>).detail.open);
     el?.addEventListener('b24:shell-menu', onMenu);
     return () => el?.removeEventListener('b24:shell-menu', onMenu);
   }, []);

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { IconName } from '../icons';
 import { formatCount99 } from '../js/format';
 import { t } from '../js/i18n';
-import { markTabBar } from '../js/tabbar';
+import { markTabBar, tabBarShellAction } from '../js/tabbar';
 import { Icon } from './Icon';
 import { cx } from './utils';
 
@@ -15,8 +15,8 @@ export interface TabBarItemProps {
   href?: string;
   /** счётчик в углу значка (0, null — нет; больше 99 — «99+») */
   counter?: number | null;
-  /** кнопка-действие («Ещё» → меню): onChange срабатывает, активной не становится */
-  action?: boolean;
+  /** кнопка-действие: onChange срабатывает, активной не становится; 'menu' — «Ещё»: сама открывает/закрывает меню оболочки, при открытом подсвечена */
+  action?: boolean | 'menu';
 }
 
 export interface TabBarProps {
@@ -52,7 +52,7 @@ export function TabBar({ items, value, onChange, light, mobileOnly, className, '
             <span className="b24-tabbar__label">{it.label}</span>
           </>
         );
-        const common = { className: cx('b24-tabbar__item', active && 'is-active'), 'data-id': it.id, 'data-action': it.action ? '' : undefined, 'aria-current': active ? ('page' as const) : undefined, onClick: () => onChange?.(it.id) };
+        const common = { className: cx('b24-tabbar__item', active && 'is-active'), 'data-id': it.id, 'data-action': it.action === 'menu' ? 'menu' : it.action ? '' : undefined, 'aria-expanded': it.action === 'menu' ? false : undefined, 'aria-current': active ? ('page' as const) : undefined, onClick: () => { if (ref.current) tabBarShellAction(ref.current, it.action === 'menu' ? 'menu' : it.action ? '' : undefined); onChange?.(it.id); } };
         return it.href ? <a key={it.id} href={it.href} {...common}>{body}</a> : <button key={it.id} type="button" {...common}>{body}</button>;
       })}
     </nav>

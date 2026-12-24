@@ -29,6 +29,12 @@ html.b24-has-tabbar { --b24-tabbar-height: calc(56px + env(safe-area-inset-botto
 .b24-tabbar__label { max-width: 100%; font-size: 10px; line-height: 12px; font-weight: var(--b24-font-weight-medium); letter-spacing: 0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b24-tabbar__item.is-active .b24-tabbar__label { font-weight: var(--b24-font-weight-semibold); }
 
+/* меню оболочки открыто («Ещё» с action: 'menu'): его пункт подсвечен, активная вкладка приглушена; панель остаётся рабочей */
+.b24-tabbar.is-menu-open .b24-tabbar__item.is-active { color: rgba(255, 255, 255, 0.68); }
+.b24-tabbar.is-menu-open .b24-tabbar__item.is-active .b24-tabbar__label { font-weight: var(--b24-font-weight-medium); }
+.b24-tabbar .b24-tabbar__item[aria-expanded="true"] { color: #fff; }
+.b24-tabbar .b24-tabbar__item[aria-expanded="true"] .b24-tabbar__label { font-weight: var(--b24-font-weight-semibold); }
+
 /* светлая подложка: белая карточка, активный — primary (в тёмной теме — поверхность темы) */
 .b24-tabbar--light {
   color: var(--b24-text-primary);
@@ -38,6 +44,8 @@ html.b24-has-tabbar { --b24-tabbar-height: calc(56px + env(safe-area-inset-botto
 .b24-tabbar--light .b24-tabbar__item { color: var(--b24-text-secondary); }
 .b24-tabbar--light .b24-tabbar__item:hover { color: var(--b24-text-primary); }
 .b24-tabbar--light .b24-tabbar__item.is-active { color: var(--b24-color-primary); }
+.b24-tabbar--light.is-menu-open .b24-tabbar__item.is-active { color: var(--b24-text-secondary); }
+.b24-tabbar--light .b24-tabbar__item[aria-expanded="true"] { color: var(--b24-color-primary); }
 
 /* контент не прячется под панелью; плавающее снизу — над ней */
 .b24-shell--tabbar { padding-bottom: var(--b24-tabbar-height, 56px); }

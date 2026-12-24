@@ -181,6 +181,10 @@ button.b24-topnav__item { appearance: none; margin: 0; border: 0; background: tr
   .b24-shell.is-menu-open .b24-shell__sidebar { transform: none; box-shadow: var(--b24-shadow-3xl); }
   /* подложка под открытым меню — над контентом и нижней панелью вкладок; ставит watchShellMenu() */
   .b24-shell__backdrop { position: fixed; inset: 0; z-index: calc(var(--b24-z-panel) - 1); background: var(--b24-bg-overlay); touch-action: none; animation: b24-fade-in var(--b24-duration) var(--b24-ease); }
+  /* с нижней панелью вкладок (html.b24-has-tabbar) меню и подложка заканчиваются у её верхнего края — панель видна и работает;
+     .b24-shell--drawer-full — как без панели, во весь экран */
+  html.b24-has-tabbar .b24-shell:not(.b24-shell--drawer-full) > .b24-shell__sidebar { bottom: var(--b24-tabbar-height); padding-bottom: 0; }
+  html.b24-has-tabbar .b24-shell:not(.b24-shell--drawer-full) > .b24-shell__backdrop { bottom: var(--b24-tabbar-height); }
   .b24-shell__main { padding: var(--b24-space-xs) var(--b24-space-md) var(--b24-space-3xl); }
   .b24-shell__header { padding: 0 var(--b24-space-md); }
   /* меню раздела в шапке оболочки (на одной линии с брендом, как в Битрикс24) — на телефоне отдельной строкой во всю ширину */

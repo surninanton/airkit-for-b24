@@ -90,11 +90,11 @@
         { id: 'chats', label: 'Чаты', icon: 'chat', counter, active: true },
         { id: 'schedule', label: 'График', icon: 'calendar' },
         { id: 'tasks', label: 'Задачи', icon: 'tasks', counter: 1 },
-        { id: 'more', label: 'Ещё', icon: 'menu', action: true },
+        { id: 'more', label: 'Ещё', icon: 'menu', action: 'menu' },   // сама открывает и закрывает меню оболочки
       ],
       onSelect: (id) => {
         window.__tabbar_calls.push(id);
-        if (id === 'more') { document.getElementById('shell').classList.toggle('is-menu-open'); return; }
+        if (id === 'more') return;
         document.querySelector('.b24-page-header__title').textContent = sections[id];
         document.querySelectorAll('.b24-sidebar__item').forEach((a) => { if (a.getAttribute('href') === `#${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
       },

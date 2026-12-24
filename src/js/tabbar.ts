@@ -4,7 +4,10 @@
  *   nav.b24-tabbar[aria-label]            — фиксирована снизу во всю ширину, 56px + env(safe-area-inset-bottom);
  *                                            стекло как у шапки оболочки, --light — светлая подложка, --mobile — только ≤768px
  *     a | button .b24-tabbar__item[data-id] — 2–5 пунктов поровну; активный — .is-active + aria-current="page";
- *                                            [data-action] — кнопка-действие («Ещё» → меню), активной не становится
+ *                                            [data-action] — кнопка-действие, активной не становится; [data-action="menu"] — «Ещё»:
+ *                                            открывает/закрывает меню оболочки, при открытом — aria-expanded="true" (панель .is-menu-open)
+ *   Пока меню оболочки открыто, панель остаётся видимой и рабочей: меню и подложка заканчиваются у её верхнего края;
+ *   тап по другому пункту закрывает меню и переходит.
  *       span.b24-tabbar__icon > svg + span.b24-counter.b24-tabbar__counter
  *       span.b24-tabbar__label
  *
@@ -16,6 +19,7 @@ import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
 import { formatCount99 } from './format';
 import { t } from './i18n';
+import { closeShellMenu, toggleShellMenu } from './shell';
 
 export interface TabBarItem {
   id: string;
@@ -27,8 +31,9 @@ export interface TabBarItem {
   /** счётчик в углу значка (0, null — нет; больше 99 — «99+») */
   counter?: number | null;
   active?: boolean;
-  /** кнопка-действие («Ещё» → боковое меню): onSelect срабатывает, но активной она не становится */
-  action?: boolean;
+  /** кнопка-действие: onSelect срабатывает, но активной она не становится. 'menu' — «Ещё»: сама открывает и закрывает
+   *  выезжающее меню оболочки (toggleShellMenu), пока меню открыто — подсвечена (aria-expanded="true") */
+  action?: boolean | 'menu';
 }
 
 export interface TabBarOptions {
@@ -77,6 +82,26 @@ export function markTabBar(el: HTMLElement): () => void {
   return () => { mounted.delete(el); refresh(); };
 }
 
+/** Клик по пункту панели и меню оболочки: 'menu' — открыть/закрыть, обычная вкладка — закрыть открытое меню (переход — дальше сам пункт). */
+export function tabBarShellAction(bar: HTMLElement, action: string | undefined): void {
+  const shell = mounted.get(bar) as HTMLElement | null | undefined;
+  if (!shell) return;
+  if (action === 'menu') toggleShellMenu(shell);
+  else if (action === undefined) closeShellMenu(shell);
+}
+
+/* меню оболочки открылось/закрылось — подсветить пункт «Ещё» (aria-expanded) и приглушить активную вкладку (.is-menu-open на панели) */
+if (typeof document !== 'undefined') {
+  document.addEventListener('b24:shell-menu', (e) => {
+    const open = !!(e as CustomEvent<{ open: boolean }>).detail?.open;
+    mounted.forEach((shell, bar) => {
+      if (shell !== e.target) return;
+      bar.classList.toggle('is-menu-open', open);
+      bar.querySelectorAll<HTMLElement>('.b24-tabbar__item[data-action]').forEach((n) => n.setAttribute('aria-expanded', String(open)));
+    });
+  });
+}
+
 const iconNode = (src: TabBarItem['icon']): Node | null => {
   if (!src) return null;
   return html(src.trimStart().startsWith('<') ? src : icon(src as IconName, { size: 24 }));
@@ -86,7 +111,7 @@ const counterNode = (n: number | null | undefined): HTMLElement | null =>
   n != null && n > 0 ? h('span', { class: 'b24-counter b24-tabbar__counter' }, formatCount99(n)) : null;
 
 function renderItem(it: TabBarItem): HTMLElement {
-  const attrs: Record<string, string | boolean | undefined> = { class: `b24-tabbar__item${it.active ? ' is-active' : ''}`, 'data-id': it.id, 'data-action': it.action ? '' : undefined, 'aria-current': it.active ? 'page' : undefined };
+  const attrs: Record<string, string | boolean | undefined> = { class: `b24-tabbar__item${it.active ? ' is-active' : ''}`, 'data-id': it.id, 'data-action': it.action === 'menu' ? 'menu' : it.action ? '' : undefined, 'aria-expanded': it.action === 'menu' ? 'false' : undefined, 'aria-current': it.active ? 'page' : undefined };
   const el = it.href ? h('a', { ...attrs, href: it.href }) : h('button', { ...attrs, type: 'button' });
   el.append(h('span', { class: 'b24-tabbar__icon' }, iconNode(it.icon), counterNode(it.counter)), h('span', { class: 'b24-tabbar__label' }, it.label));
   return el;
@@ -137,6 +162,7 @@ export function initTabBar(el: HTMLElement, options: Pick<TabBarOptions, 'onSele
     if (!item || !el.contains(item)) return;
     const id = item.dataset.id!;
     if (!item.hasAttribute('data-action')) handle.setActive(id);
+    tabBarShellAction(el, item.dataset.action);
     options.onSelect?.(id, items.find((x) => x.id === id));
     el.dispatchEvent(new CustomEvent('b24:tabbar-select', { bubbles: true, detail: { id } }));
   };

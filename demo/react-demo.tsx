@@ -604,8 +604,8 @@ function Demo() {
         )}
         <Credit />
         {/* нижняя панель вкладок — только на телефоне (мобильная оболочка приложения) */}
-        <TabBar mobileOnly value={section} onChange={(id) => { if (id === 'more') document.querySelector('.b24-shell__toggle')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); else setSection(id); }}
-          items={[{ id: 'chat', label: 'Чаты', icon: 'chat', counter: 3 }, { id: 'crm', label: 'CRM', icon: 'crm', counter: 37 }, { id: 'tasks', label: 'Задачи', icon: 'tasks', counter: 4 }, { id: 'more', label: 'Ещё', icon: 'menu', action: true }]} />
+        <TabBar mobileOnly value={section} onChange={(id) => { if (id !== 'more') setSection(id); }}
+          items={[{ id: 'chat', label: 'Чаты', icon: 'chat', counter: 3 }, { id: 'crm', label: 'CRM', icon: 'crm', counter: 37 }, { id: 'tasks', label: 'Задачи', icon: 'tasks', counter: 4 }, { id: 'more', label: 'Ещё', icon: 'menu', action: 'menu' }]} />
       </AppShell>
       <MessengerBar
         items={CHAT_DIALOGS.map((d) => ({ id: d.id, name: d.name, counter: d.unread, status: d.status, channel: typeof d.channel === 'string' ? d.channel : d.channel?.label }))}

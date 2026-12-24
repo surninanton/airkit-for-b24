@@ -259,6 +259,13 @@ export function closeShellMenu(shell: HTMLElement): void {
   shell.dispatchEvent(new CustomEvent('b24:shell-menu', { bubbles: true, detail: { open: false } }));
 }
 
+/** Как бургер [data-b24-shell-toggle]: на телефоне открыть/закрыть выезжающее меню, на широком экране свернуть/развернуть сайдбар. */
+export function toggleShellMenu(shell: HTMLElement): void {
+  if (!window.matchMedia(MENU_MEDIA).matches) { shell.classList.toggle('is-collapsed'); return; }
+  if (shell.classList.contains('is-menu-open')) closeShellMenu(shell);
+  else shell.classList.add('is-menu-open');
+}
+
 function attachMenuLayer(shell: HTMLElement): void {
   if (openMenus.has(shell)) return;
   const aside = shell.querySelector<HTMLElement>(':scope > .b24-shell__sidebar');
@@ -310,8 +317,11 @@ function attachMenuLayer(shell: HTMLElement): void {
 
 function syncMenu(shell: HTMLElement): void {
   const open = shell.isConnected && shell.classList.contains('is-menu-open') && window.matchMedia(MENU_MEDIA).matches;
+  const was = openMenus.has(shell);
   if (open) attachMenuLayer(shell);
   else { openMenus.get(shell)?.(); openMenus.delete(shell); }
+  // открылось (любым способом — классом, бургером, «Ещё») — сообщить слушателям (нижняя панель подсвечивает свой пункт)
+  if (open && !was) shell.dispatchEvent(new CustomEvent('b24:shell-menu', { bubbles: true, detail: { open: true } }));
 }
 
 let menuWatched = false;

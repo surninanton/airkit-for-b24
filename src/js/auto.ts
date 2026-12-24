@@ -21,7 +21,7 @@ import { initGrid, type GridOptions } from './grid';
 import { createChart, sparkline, type ChartOptions } from './chart';
 import { initSettings, initWizard } from './screens';
 import { initRepeater } from './repeater';
-import { initEmbed, initShellSearch, watchShellMenu } from './shell';
+import { initEmbed, initShellSearch, toggleShellMenu, watchShellMenu } from './shell';
 import { initCheckGroup, initColors, initRange, initSecret } from './controls';
 import { initPasswordField } from './passwords';
 import { copyText } from './logs';
@@ -455,8 +455,7 @@ export function delegateGlobalEvents(): void {
     if (toggle) {
       const shell = toggle.closest('.b24-shell') ?? document.querySelector('.b24-shell');
       if (!shell) return;
-      if (window.matchMedia('(max-width: 768px)').matches) shell.classList.toggle('is-menu-open');
-      else shell.classList.toggle('is-collapsed');
+      toggleShellMenu(shell as HTMLElement);
     }
   });
 
