@@ -33,6 +33,48 @@ const setup = async (page: import('@playwright/test').Page, extra = '') => {
 test.describe('фильтр: «Добавить поле», поиск по отсутствию, настройка пресетов', () => {
   test.beforeEach(({ page }) => { test.skip(isMobile(page), 'десктопный попап фильтра'); });
 
+  test('× у поля: справа от контрола, в столбик; скрывает поле одним кликом вместе со значением, onFieldsChange; fieldsRemovable: false — без крестиков', async ({ page }) => {
+    await setup(page);
+    await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();
+    const popup = page.locator('.b24-filter-popup');
+    await expect(popup).toBeVisible();
+    const field = (label: string) => popup.locator('.b24-filter-popup__field', { hasText: label });
+    await expect(popup.locator('.b24-filter-popup__remove')).toHaveCount(4);
+    const x = field('Логин').getByRole('button', { name: 'Скрыть поле: Логин' });
+    const geo = await x.evaluate((b) => {
+      const r = b.getBoundingClientRect(); const i = b.closest('.b24-filter-popup__field')!.querySelector('input.b24-input')!.getBoundingClientRect(); const svg = b.querySelector('svg')!.getBoundingClientRect();
+      return { rightOfControl: r.left >= i.right, centered: Math.abs(r.top + r.height / 2 - (i.top + i.height / 2)) <= 2, icon: Math.round(svg.width) };
+    });
+    expect(geo).toEqual({ rightOfControl: true, centered: true, icon: 16 });
+    const rights = await popup.locator('.b24-filter-popup__remove').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
+    expect(new Set(rights).size).toBe(1);
+    // ввели значение, нажали × — поле и значение ушли, onFieldsChange без него, «Найти» без значения
+    await field('Логин').locator('input.b24-input').fill('ivan');
+    await x.click();
+    await expect(field('Логин')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).__fields.at(-1))).toEqual(['ID', 'EMAIL', 'GROUPS']);
+    await expect(popup).toBeVisible();   // фокус перешёл на «Добавить поле», попап не закрылся
+    await popup.getByRole('button', { name: 'Найти' }).click();
+    expect(await page.evaluate(() => (window as any).__applied.at(-1).f)).toEqual({});
+    // вернуть — через «Добавить поле»
+    await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();
+    await popup.getByRole('button', { name: 'Добавить поле' }).click();
+    await page.locator('.b24-filter-fields .b24-filter-fields__item', { hasText: 'Логин' }).locator('input').check();
+    await expect(field('Логин')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // nullable в режиме «Не заполнено»: контрола нет — крестик у подписи
+    await field('E-Mail').locator('.b24-filter-popup__mode').selectOption('empty');
+    await expect(field('E-Mail').locator('.b24-filter-popup__label-row > .b24-filter-popup__remove')).toHaveCount(1);
+    await field('E-Mail').getByRole('button', { name: 'Скрыть поле: E-Mail' }).click();
+    await expect(field('E-Mail')).toHaveCount(0);
+    // fieldsRemovable: false
+    await page.evaluate(() => (window as any).__filter.destroy());
+    await setup(page, JSON.stringify({ fieldsRemovable: false }));
+    await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();
+    await expect(popup.locator('.b24-filter-popup__field')).toHaveCount(4);
+    await expect(popup.locator('.b24-filter-popup__remove')).toHaveCount(0);
+  });
+
   test('«Добавить поле» — все поля чекбоксами в три колонки; снятие убирает поле и его значение; «Вернуть поля по умолчанию»', async ({ page }) => {
     await setup(page);
     await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();

@@ -29,6 +29,7 @@ export const enForms: Record<string, string> = {
   'с': 'from',
   'по': 'to',
   'Добавить поле': 'Add field',
+  'Скрыть поле': 'Hide field',
   '+ Добавить поле': '+ Add field',
   'Вернуть поля по умолчанию': 'Restore default fields',
   'от {n}': 'from {n}',

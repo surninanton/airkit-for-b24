@@ -171,6 +171,18 @@
 .b24-filter-popup__field-row { display: flex; gap: 8px; align-items: center; }
 .b24-filter-popup__field-row > * { flex: 1 1 0; min-width: 0; }
 .b24-filter-popup__field-row > .b24-filter-popup__sep { flex: 0 0 auto; color: var(--b24-text-subtle); }
+/* контрол и крестик «Скрыть поле» справа от него (как в фильтре портала): крестики всех полей в один столбик */
+.b24-filter-popup__control { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.b24-filter-popup__control > :not(.b24-filter-popup__remove) { flex: 1 1 auto; min-width: 0; }
+.b24-filter-popup__remove {
+  flex: 0 0 auto; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0 -4px 0 0; padding: 0;
+  color: var(--b24-text-subtle); background: none; border: 0; border-radius: var(--b24-radius-sm); cursor: pointer;
+  transition: color var(--b24-duration-fast), background-color var(--b24-duration-fast);
+}
+.b24-filter-popup__remove:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-filter-popup__remove:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-filter-popup__remove > svg { width: 16px; height: 16px; }
+.b24-filter-popup__label-row > .b24-filter-popup__remove { margin-left: auto; }
 .b24-filter-popup__links { display: flex; gap: 16px; font-size: var(--b24-font-size-sm); }
 .b24-filter-popup__footer {
   display: flex; align-items: center; justify-content: center; gap: 8px;

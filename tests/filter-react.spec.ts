@@ -22,6 +22,11 @@ test('React <Filter>: «Добавить поле» чекбоксами, nullab
   await page.keyboard.press('Escape');
   await expect(fp).toBeHidden();
   await expect(popup).toBeVisible();
+  // × справа от контрола скрывает поле одним кликом
+  const added = popup.locator('.b24-filter-popup__field', { hasText: label });
+  await added.locator('.b24-filter-popup__control > .b24-filter-popup__remove').click();
+  await expect(added).toHaveCount(0);
+  await expect(popup).toBeVisible();
   // nullable: «Не заполнено» у комментария
   const comment = popup.locator('.b24-filter-popup__field', { hasText: 'Комментарий' });
   if (!(await comment.count())) {

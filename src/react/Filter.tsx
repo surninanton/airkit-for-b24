@@ -21,6 +21,8 @@ export interface FilterProps {
   /** какие поля показаны в попапе; по умолчанию — с default !== false; меняется через «Добавить поле» → onFieldsChange */
   visible?: string[];
   onFieldsChange?: (visible: string[]) => void;
+  /** крестик «Скрыть поле» справа от каждого поля: убирает поле вместе со значением одним кликом; по умолчанию да */
+  fieldsRemovable?: boolean;
   /** настройка пресетов по ⚙; по умолчанию да (если есть onPresetsChange) */
   presetsEditable?: boolean;
   /** чекбокс «Для всех» в настройке пресетов */
@@ -46,7 +48,7 @@ export const pinnedState = (presets: FilterPreset[]): FilterState => {
 
 export function Filter({
   fields, presets = [], onPresetsChange, value, onChange, placeholder = t('Фильтр и поиск'), glass, searchDebounce = 400, className, maxWidth,
-  visible: visibleProp, onFieldsChange, presetsEditable = true, forAll,
+  visible: visibleProp, onFieldsChange, fieldsRemovable = true, presetsEditable = true, forAll,
 }: FilterProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterState>(value);
@@ -153,6 +155,22 @@ export function Filter({
         control = <PeriodPicker id={id} value={(v as PeriodValue) ?? { type: 'any' }} onChange={(p) => setField(f.id, p)} />;
         break;
     }
+    // крестик «Скрыть поле» справа от контрола: поле уходит вместе со значением (как снятая галка в «Добавить поле»)
+    const remove = fieldsRemovable ? (
+      <button
+        type="button"
+        className="b24-filter-popup__remove"
+        aria-label={`${t('Скрыть поле')}: ${f.label}`}
+        title={t('Скрыть поле')}
+        onClick={() => {
+          setDraft((d) => { const values = { ...d.values }; delete values[f.id]; return { ...d, values }; });
+          setVisible((s) => { const n = new Set(s); n.delete(f.id); return n; }, true);
+          addRef.current?.focus({ preventScroll: true });
+        }}
+      >
+        <Icon name="close" size={16} />
+      </button>
+    ) : null;
     return (
       <div className="b24-filter-popup__field" key={f.id}>
         <div className="b24-filter-popup__label-row">
@@ -165,8 +183,9 @@ export function Filter({
               <option value="filled">{t('Заполнено')}</option>
             </select>
           )}
+          {!control && remove}
         </div>
-        {control}
+        {control && <div className="b24-filter-popup__control">{control}{remove}</div>}
       </div>
     );
   };

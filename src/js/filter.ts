@@ -33,6 +33,8 @@ export interface FilterOptions {
   /** какие поля показаны в попапе (id); по умолчанию — поля с default !== false. Меняется через «Добавить поле» → onFieldsChange */
   visible?: string[];
   onFieldsChange?: (visible: string[]) => void;
+  /** крестик «Скрыть поле» справа от каждого поля попапа: одним кликом убирает поле вместе со значением (как снятая галка в «Добавить поле»); по умолчанию да */
+  fieldsRemovable?: boolean;
   /** настройка пресетов по ⚙ (порядок, закрепить, переименовать, удалить, «Вернуть по умолчанию»); по умолчанию да */
   presetsEditable?: boolean;
   /**
@@ -338,6 +340,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     presetsEl.querySelectorAll('.is-active').forEach((el) => el.classList.remove('is-active'));
   };
 
+  const removable = options.fieldsRemovable !== false;
   const renderFields = () => {
     pickers.splice(0).forEach((p) => p.destroy());
     fieldsEl.textContent = '';
@@ -346,6 +349,19 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
       const id = `b24f-${f.id}-${Math.random().toString(36).slice(2, 6)}`;
       const labelRow = h('div', { class: 'b24-filter-popup__label-row' }, h('label', { class: 'b24-field__label', for: id }, f.label));
       const wrap = h('div', { class: 'b24-filter-popup__field' }, labelRow);
+      // контрол и крестик «Скрыть поле» справа от него в одной строке (у nullable в режиме «Не заполнено» контрола нет — крестик у подписи)
+      const body = h('div', { class: 'b24-filter-popup__control' });
+      const removeBtn = () => {
+        const b = h('button', { type: 'button', class: 'b24-filter-popup__remove', 'aria-label': `${t('Скрыть поле')}: ${f.label}`, title: t('Скрыть поле') }, html(icon('close', { size: 16 })));
+        b.addEventListener('click', () => {
+          visibleFields.delete(f.id);
+          if (draft.values[f.id] != null) { const values = { ...draft.values }; delete values[f.id]; draft.values = values; }
+          emitFields();
+          renderFields();
+          addBtnEl()?.focus({ preventScroll: true });
+        });
+        return b;
+      };
       const raw = draft.values[f.id];
       const mode: FilterMode | null = isMode(raw) ? raw : null;
       const v = mode ? undefined : raw;
@@ -357,12 +373,12 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         ms.addEventListener('change', () => { setDraft(f.id, ms.value ? { mode: ms.value as FilterMode['mode'] } : undefined); renderFields(); });
         labelRow.append(ms);
       }
-      if (mode && !inSelect) { fieldsEl.append(wrap); continue; }
+      if (mode && !inSelect) { if (removable) labelRow.append(removeBtn()); fieldsEl.append(wrap); continue; }
       switch (f.type) {
         case 'text': {
           const el = h('input', { id, class: 'b24-input', value: (v as string) ?? '', placeholder: f.placeholder });
           el.addEventListener('input', () => setDraft(f.id, el.value));
-          wrap.append(el);
+          body.append(el);
           break;
         }
         case 'select':
@@ -372,7 +388,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           if (f.nullable) el.append(h('option', { value: '__empty', selected: mode?.mode === 'empty' }, t('Не заполнено')), h('option', { value: '__filled', selected: mode?.mode === 'filled' }, t('Заполнено')));
           for (const o of opts) el.append(h('option', { value: o.value, selected: o.value === v }, optionText(o)));
           el.addEventListener('change', () => setDraft(f.id, el.value === '__empty' ? { mode: 'empty' } : el.value === '__filled' ? { mode: 'filled' } : el.value));
-          wrap.append(el);
+          body.append(el);
           break;
         }
         case 'multiselect': {
@@ -386,7 +402,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
             });
             row.append(h('label', { class: 'b24-check' }, cb, h('span', {}, o.label, o.count != null ? h('span', { class: 'b24-filter-popup__count' }, countText(o.count)) : '')));
           }
-          wrap.append(row);
+          body.append(row);
           break;
         }
         case 'number': {
@@ -396,7 +412,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           const upd = () => setDraft(f.id, { from: from.value, to: to.value });
           from.addEventListener('input', upd);
           to.addEventListener('input', upd);
-          wrap.append(h('div', { class: 'b24-filter-popup__field-row' }, from, h('span', { class: 'b24-filter-popup__sep' }, '—'), to));
+          body.append(h('div', { class: 'b24-filter-popup__field-row' }, from, h('span', { class: 'b24-filter-popup__sep' }, '—'), to));
           break;
         }
         case 'date': {
@@ -421,10 +437,12 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
             setDraft(f.id, { type: sel.value as PeriodType });
             renderFields();
           });
-          wrap.append(row);
+          body.append(row);
           break;
         }
       }
+      if (removable) body.append(removeBtn());
+      wrap.append(body);
       fieldsEl.append(wrap);
     }
 
