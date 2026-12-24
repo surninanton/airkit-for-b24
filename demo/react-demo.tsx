@@ -2,7 +2,7 @@ import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../src/styles/index.css';
 import {
-  B24Provider, AppShell, Sidebar, SidebarGroup, SidebarItem, TopNav, PageHeader,
+  B24Provider, AppShell, Sidebar, SidebarGroup, SidebarItem, TopNav, PageHeader, TabBar,
   Button, DataTable, Pagination, Badge, User, StageMini, Stages,
   SidePanel, Modal, Dropdown, Card, SectionTitle, Props, Field, Input, Select, Textarea, Switch,
   Alert, Stat, Kpi, Chart, toast, confirm, type Column, type Stage,
@@ -602,6 +602,9 @@ function Demo() {
           <Card><Alert title="Демо">Раздел «{section}» — заглушка. Откройте CRM.</Alert></Card>
         )}
         <Credit />
+        {/* нижняя панель вкладок — только на телефоне (мобильная оболочка приложения) */}
+        <TabBar mobileOnly value={section} onChange={(id) => { if (id === 'more') document.querySelector('.b24-shell__toggle')?.dispatchEvent(new MouseEvent('click', { bubbles: true })); else setSection(id); }}
+          items={[{ id: 'chat', label: 'Чаты', icon: 'chat', counter: 3 }, { id: 'crm', label: 'CRM', icon: 'crm', counter: 37 }, { id: 'tasks', label: 'Задачи', icon: 'tasks', counter: 4 }, { id: 'more', label: 'Ещё', icon: 'menu', action: true }]} />
       </AppShell>
       <MessengerBar
         items={CHAT_DIALOGS.map((d) => ({ id: d.id, name: d.name, counter: d.unread, status: d.status, channel: typeof d.channel === 'string' ? d.channel : d.channel?.label }))}

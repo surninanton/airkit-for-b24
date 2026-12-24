@@ -32,6 +32,7 @@
 @import "./components/tasks.css";
 @import "./components/notify.css";
 @import "./components/messenger.css";
+@import "./components/tabbar.css";
 @import "./components/members.css";
 @import "./components/emoji.css";
 @import "./components/receipt.css";

@@ -3,6 +3,7 @@ export { modal, confirm, alert, prompt, type PromptOptions, type ModalOptions, t
 export { openSidePanel, closeAllSidePanels, type SidePanelOptions, type SidePanelHandle } from './sidepanel';
 export { dropdown, type DropdownOptions, type DropdownHandle } from './dropdown';
 export { initTabs } from './tabs';
+export { createTabBar, initTabBar, markTabBar, type TabBarItem, type TabBarOptions, type TabBarHandle } from './tabbar';
 export { initStages } from './stages';
 export { createSaveStatus, type SaveStatusOptions, type SaveStatusHandle, type SaveState } from './save-status';
 export { initEntityOpen } from './entity';

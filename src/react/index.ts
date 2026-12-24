@@ -12,6 +12,7 @@ export {
   type CardProps, type BadgeProps, type CounterProps, type AlertProps, type AvatarProps, type Stage, type StagesProps, type Tone,
 } from './Display';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
+export { TabBar, type TabBarItemProps, type TabBarProps } from './TabBar';
 export { DataTable, Pagination, type Column, type DataTableProps, type SortState, type SortDir, type PaginationProps, type GroupAction, type GroupActionContext, type GroupActionParam, type GroupActionValue, type GroupActionValues, type RowsEditChange, type RowsEditErrors } from './Table';
 export type { GridState } from '../js/grid-core';
 export { Modal, SidePanel, Dropdown, Menu, Tooltip, type ModalProps, type SidePanelProps, type DropdownProps, type MenuEntry } from './Overlay';

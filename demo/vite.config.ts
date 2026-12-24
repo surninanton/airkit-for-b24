@@ -31,6 +31,7 @@ export default defineConfig({
         phone: resolve(__dirname, 'phone.html'),
         cards: resolve(__dirname, 'cards.html'),
         kb: resolve(__dirname, 'kb.html'),
+        mobile: resolve(__dirname, 'mobile.html'),
       },
     },
   },

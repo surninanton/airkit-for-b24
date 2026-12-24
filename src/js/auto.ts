@@ -1,5 +1,6 @@
 import { dropdown } from './dropdown';
 import { initTabs } from './tabs';
+import { initTabBar } from './tabbar';
 import { initEntityOpen } from './entity';
 import { enableBlockReorder } from './block-reorder';
 import { initSortableTable } from './table';
@@ -129,6 +130,7 @@ export function init(root: ParentNode = document): void {
   });
   root.querySelectorAll<HTMLElement>('.b24-shell__search--collapsible, .b24-shell__search--collapsible-mobile').forEach((el) => initShellSearch(el));
   root.querySelectorAll<HTMLElement>('[data-b24-tabs]').forEach((el) => initTabs(el));
+  root.querySelectorAll<HTMLElement>('.b24-tabbar').forEach((el) => { if (!el.dataset.b24Ready) keep(el, initTabBar(el)); });
   root.querySelectorAll<HTMLElement>('.b24-timeline').forEach((el) => initTimelinePin(el));
   initEntityOpen();
   initStages(root);

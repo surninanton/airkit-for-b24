@@ -937,6 +937,28 @@ bar.setActions([{ id: 'phone', icon: 'phone', label: 'Телефон', variant: 
 - **Подсветка по адресу**: `setShellActive(url)` ставит `aria-current="page"` на пункт сайдбара и меню раздела, который ведёт на url (точное совпадение, затем самый длинный общий путь; нет подходящего — подсветка не меняется). `watchShellActive()` делает это сам при `popstate`, `hashchange`, `history.pushState / replaceState`.
 - **Меню на лету**: `setSidebar(nav, [{ title, items: [{ label, href, icon, counter, active }] }])`, `setTopNav(nav, items)` (пункты меню раздела пересобираются, «Ещё ▾» пересчитывается сама), `setNavCounter(url | подпись, n)` — счётчик на пункте («Пропущенные 3»).
 
+## Нижняя панель вкладок: мобильное приложение
+
+Для оболочки приложения на телефоне (Capacitor над разделом) — панель разделов внизу экрана, как в мобильном Битрикс24. Демо: `mobile.html`.
+
+```js
+const bar = createTabBar(document.querySelector('.b24-shell'), {
+  items: [
+    { id: 'chats', label: 'Чаты', icon: 'chat', counter: 3, active: true },
+    { id: 'schedule', label: 'График', icon: 'calendar', href: '/staff/schedule/' },
+    { id: 'tasks', label: 'Задачи', icon: 'tasks' },
+    { id: 'more', label: 'Ещё', icon: 'menu', action: true },   // кнопка-действие: onSelect срабатывает, активной не становится
+  ],
+  onSelect: (id) => { if (id === 'more') shell.classList.toggle('is-menu-open'); else go(id); },
+});
+bar.setActive('tasks'); bar.setCounter('chats', 12); bar.setItems(items); bar.destroy();
+```
+
+- **Как устроена:** `nav.b24-tabbar` фиксирована снизу во всю ширину, высота 56px + `env(safe-area-inset-bottom)` (полоска Home на iPhone; в `<meta name="viewport">` нужен `viewport-fit=cover`). Фон — стекло, как у шапки оболочки при прокрутке; `light: true` / `.b24-tabbar--light` — светлая подложка, активный пункт цвета primary. 2–5 пунктов делят ширину поровну: значок над подписью (10px, длинная обрезается), счётчик `.b24-counter` в правом верхнем углу значка (больше 99 — «99+»). `icon` — имя иконки кита или своя svg-строка; с `href` пункт — ссылка `<a>`, без — кнопка. Активный — `.is-active` и `aria-current="page"`.
+- **Отступы:** пока панель на странице, на `<html>` стоит `b24-has-tabbar` (переменная `--b24-tabbar-height`), а у оболочки — `.b24-shell--tabbar` с `padding-bottom` в высоту панели; у страницы без оболочки отступ получает `body > .b24-app`. Тосты, нижние листы чата и панель мессенджера поднимаются над панелью. `mobileOnly: true` / `.b24-tabbar--mobile` — панель только на ≤768px, шире её нет и отступов нет. В embed-режиме (фрейм портала) панель скрыта.
+- **Разметка с сервера** (как `b24-tabs`): `<nav class="b24-tabbar"><a class="b24-tabbar__item" data-id="chats" href="…" aria-current="page"><span class="b24-tabbar__icon">…svg… <span class="b24-counter b24-tabbar__counter">3</span></span><span class="b24-tabbar__label">Чаты</span></a><button class="b24-tabbar__item" data-id="more" data-action>…</button></nav>` — `init()` оживляет сам: клик переключает активный и шлёт `b24:tabbar-select { id }`; handle — `getAuto(nav)` (или `initTabBar(nav, { onSelect })` вручную).
+- **React:** `<TabBar items={[{ id, label, icon, href, counter, action }]} value={section} onChange={setSection} light mobileOnly />` — отметки на `<html>` и оболочке ставит сам (`markTabBar(el)` — для своей разметки).
+
 ## Выдача заказов (самовывоз)
 
 `createPickupDesk(el, { orders, onIssue, onCall, requireChecklist? })` — рабочее место выдачи: поиск (№, 4+ цифры телефона, имя), очередь, карточка с проверкой состава и две кнопки: «Напечатать ФЧ и выдать» (`onIssue(order, { print: true })`) и «Выдать». `createQueueBoard(el, { cooking, ready, sound?, showMinutes?, pageSize? })` — экран очереди для клиентов. Заказ: `{ id, no, name, phone, brand, total, pay, paid, fiscal, readyAt, eta, items: [{ name, qty, done }] }`; `done` — позиция приготовлена (прогресс), `packed` — проверена при выдаче. Опции: `issueCooking` (выдача готовящегося заказа), `beforeIssue(order, { print, cooking })` (`false` — отмена; так же отменяет `onIssue`, вернувший `false`), `issueLabels(order)` → `{ print, plain, hidePrint }`. Поля заказа: `accent` (цвет полосы слева; тогда просрочка — бейдж «просрочен N мин»), `dueAt` (обещанное время готовящегося). Пример: `demo/pickup.html`.

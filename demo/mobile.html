@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Мобильное приложение — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+</head>
+<body class="b24-root">
+<div class="b24-shell" id="shell">
+  <aside class="b24-shell__sidebar">
+    <nav class="b24-sidebar">
+      <div class="b24-sidebar__brand"><button type="button" class="b24-btn b24-btn--plain b24-btn--icon b24-sidebar__toggle" data-b24-shell-toggle aria-label="Меню">☰</button><span class="b24-sidebar__brand-mark">24</span><span class="b24-sidebar__brand-text">Персонал</span></div>
+      <a class="b24-sidebar__item" href="#chats" aria-current="page">Чаты</a>
+      <a class="b24-sidebar__item" href="#schedule">График</a>
+      <a class="b24-sidebar__item" href="#tasks">Задачи</a>
+      <a class="b24-sidebar__item" href="#deliveries">Доставки</a>
+      <a class="b24-sidebar__item" href="#settings">Настройки</a>
+    </nav>
+  </aside>
+  <header class="b24-shell__header">
+    <button type="button" class="b24-btn b24-btn--plain b24-btn--icon b24-shell__toggle" data-b24-shell-toggle aria-label="Меню" style="color:#fff">☰</button>
+    <h1 class="b24-shell__title">Персонал</h1>
+  </header>
+  <main class="b24-shell__main">
+    <div id="header"></div>
+    <section class="b24-card" style="padding:0;overflow:hidden">
+      <div id="chat-list"></div>
+    </section>
+    <section class="b24-card" style="margin-top:12px">
+      <div class="b24-card__header"><h2 class="b24-card__title">Нижняя панель вкладок</h2><span class="b24-card__subtitle">createTabBar · .b24-tabbar</span></div>
+      <p class="b24-text-secondary">Панель фиксирована снизу (56px + безопасная зона iPhone), стекло как у шапки оболочки. Оболочка получает <code>.b24-shell--tabbar</code>, и контент не прячется под панелью: последняя кнопка ниже видна целиком.</p>
+      <div class="b24-row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-toast">Тост</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-counter">Счётчик +1</button>
+        <button type="button" class="b24-btn b24-btn--secondary" id="demo-light">Светлая / стекло</button>
+      </div>
+      <p class="b24-text-secondary" style="margin-top:8px">Последний блок страницы — проверка отступа.</p>
+      <button type="button" class="b24-btn b24-btn--primary" id="demo-last">Последняя кнопка</button>
+    </section>
+  </main>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+
+  B24UI.createPageHeader(document.getElementById('header'), {
+    title: 'Чаты',
+    create: { label: 'Создать', onClick: () => B24UI.toast('Новый чат') },
+    counters: [{ label: 'Непрочитанные', value: 'unread', count: 3, tone: 'danger' }],
+  });
+
+  B24UI.createChatList(document.getElementById('chat-list'), {
+    items: [
+      { id: 'c1', name: 'Смена · кухня', preview: 'Пётр Тестов: принял поставку', time: '10:12', unread: 2 },
+      { id: 'c2', name: 'Анна Выдумкина', preview: 'Ценники обновила', time: '09:40', unread: 1 },
+      { id: 'c3', name: 'Доставка', preview: 'Иван Примеров: заказ 1207 выдан', time: 'вчера' },
+    ],
+    label: 'Чаты',
+  });
+
+  let light = false;
+  let counter = 3;
+  let bar;
+  const sections = { chats: 'Чаты', schedule: 'График', tasks: 'Задачи' };
+  const mount = () => {
+    bar?.destroy();
+    bar = B24UI.createTabBar(document.getElementById('shell'), {
+      light,
+      items: [
+        { id: 'chats', label: 'Чаты', icon: 'chat', counter, active: true },
+        { id: 'schedule', label: 'График', icon: 'calendar' },
+        { id: 'tasks', label: 'Задачи', icon: 'tasks', counter: 1 },
+        { id: 'more', label: 'Ещё', icon: 'menu', action: true },
+      ],
+      onSelect: (id) => {
+        window.__tabbar_calls.push(id);
+        if (id === 'more') { document.getElementById('shell').classList.toggle('is-menu-open'); return; }
+        document.querySelector('.b24-page-header__title').textContent = sections[id];
+        document.querySelectorAll('.b24-sidebar__item').forEach((a) => { if (a.getAttribute('href') === `#${id}`) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+      },
+    });
+    window.__tabbar = bar;
+  };
+  window.__tabbar_calls = [];
+  mount();
+  document.getElementById('demo-toast').addEventListener('click', () => B24UI.toast('Тост стоит над панелью'));
+  document.getElementById('demo-counter').addEventListener('click', () => bar.setCounter('chats', ++counter));
+  document.getElementById('demo-light').addEventListener('click', () => { light = !light; mount(); });
+  document.getElementById('demo-last').addEventListener('click', () => B24UI.toast('Кнопка видна целиком'));
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>
