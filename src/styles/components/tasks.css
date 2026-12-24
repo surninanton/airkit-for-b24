@@ -48,6 +48,9 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-chat-list__group--toggle:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
 .b24-chat-list__group--toggle > svg { flex: 0 0 auto; transition: transform var(--b24-duration-fast); }
 .b24-chat-list__group--toggle.is-collapsed > svg { transform: rotate(-90deg); }
+/* свёрнутая группа (и группа последней в списке): под ней нет строк — отступы симметричные, высота тап-зоны ≥ 44px, подпись по центру */
+.b24-chat-list__group--toggle.is-collapsed, .b24-chat-list__group:last-child { padding: 10px 16px; min-height: 44px; box-sizing: border-box; }
+.b24-chat-list__group:last-child:not(.b24-chat-list__group--toggle) { display: flex; align-items: center; }
 .b24-chat-list__groupcount { font-weight: var(--b24-font-weight-regular); }
 .b24-chat-list__top-slot:empty { display: none; }
 

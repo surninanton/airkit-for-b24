@@ -92,7 +92,16 @@ test('страница «Задачи» (отдельный пункт меню)
   const groups = list.locator('.b24-chat-list__group');
   await expect(groups).toHaveText([/Просрочено\s*1/, /Сегодня\s*1/, /Позже\s*1/, /Без срока\s*1/, /Выполненные\s*1/]);
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toBeHidden();
-  await groups.last().click();
+  // свёрнутая группа внизу карточки: не сплюснута — отступы симметричные, тап-зона ≥ 44px, подпись по центру
+  const shut = groups.last();
+  await expect(shut).toHaveClass(/is-collapsed/);
+  const m = await shut.evaluate((el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); const t = el.querySelector('span')!.getBoundingClientRect(); return { h: r.height, pt: s.paddingTop, pb: s.paddingBottom, off: Math.abs((t.top + t.bottom) / 2 - (r.top + r.bottom) / 2) }; });
+  expect(m.h).toBeGreaterThanOrEqual(44);
+  expect(m.pt).toBe(m.pb);
+  expect(m.off).toBeLessThan(1.5);
+  await shut.click();
+  await expect(shut).not.toHaveClass(/is-collapsed/);
+  expect(await shut.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(44);   // раскрытая — как раньше, заголовок над строками
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toBeVisible();
   const t1 = list.locator('.b24-chat-list__item[data-id="t1"]');
   await expect(t1).toHaveClass(/is-urgent/);
