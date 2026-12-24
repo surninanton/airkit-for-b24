@@ -54,28 +54,38 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
   panel.classList.add('b24-sidepanel--sheet');
   if (!panel.querySelector(':scope > .b24-sidepanel__grabber')) panel.prepend(h('div', { class: 'b24-sidepanel__grabber', 'aria-hidden': 'true' }));
   const body = panel.querySelector<HTMLElement>(':scope > .b24-sidepanel__body');
-  // свайп вниз: за ручку и шапку всегда, за содержимое — когда оно у верха; панель едет за пальцем
-  let active = false; let fromBody = false; let startY = 0; let dy = 0; let lastY = 0; let lastT = 0; let vy = 0;
+  // свайп вниз: за ручку и шапку — сразу; за содержимое — только когда оно (и вложенные прокрутки) у верха и первое заметное
+  // движение пальца — вниз. Вверх и вбок — родная прокрутка содержимого (touchmove не глушим: на iOS preventDefault первого же
+  // touchmove отменяет прокрутку на весь жест), решение одно на жест. Захваченный жест — панель едет за пальцем
+  const SLOP = 5;
+  let active = false; let pending = false; let startX = 0; let startY = 0; let dy = 0; let lastY = 0; let lastT = 0; let vy = 0;
   const reset = () => { panel.classList.remove('is-dragging'); panel.style.transform = ''; };
+  const begin = (y: number, t: number) => { active = true; pending = false; startY = lastY = y; lastT = t; dy = 0; vy = 0; };
   const onStart = (e: TouchEvent) => {
+    active = pending = false;
     if (e.touches.length !== 1) return;
     const target = e.target as HTMLElement;
-    const handleZone = !!target.closest('.b24-sidepanel__grabber, .b24-sidepanel__header');
-    const inBody = !!body && body.contains(target);
-    if (!handleZone && !inBody) return;
-    if (inBody && !handleZone) {
-      // вложенная прокручиваемая область не у верха — это её прокрутка
-      let el: HTMLElement | null = target;
-      while (el && el !== panel) { if (el.scrollTop > 0) return; el = el.parentElement; }
-    }
-    active = true; fromBody = inBody && !handleZone; startY = lastY = e.touches[0].clientY; lastT = e.timeStamp; dy = 0; vy = 0;
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (target.closest('.b24-sidepanel__grabber, .b24-sidepanel__header')) { begin(y, e.timeStamp); return; }
+    if (!body || !body.contains(target)) return;
+    // вложенная прокручиваемая область не у верха — это её прокрутка
+    let el: HTMLElement | null = target;
+    while (el && el !== panel) { if (el.scrollTop > 0) return; el = el.parentElement; }
+    pending = true; startX = x; startY = y;
   };
   const onMove = (e: TouchEvent) => {
+    const { clientX: x, clientY: y } = e.touches[0];
+    if (pending) {
+      const dx = x - startX; const d = y - startY;
+      if (Math.abs(dx) < SLOP && Math.abs(d) < SLOP) return;
+      pending = false;
+      if (Math.abs(dx) >= d) return;   // вверх или вбок — прокрутка содержимого (вертикальная или горизонтальная), жест больше не трогаем
+      begin(y, e.timeStamp);
+    }
     if (!active) return;
-    const y = e.touches[0].clientY;
-    const d = y - startY;
-    if (d <= 0) { if (fromBody) { active = false; reset(); } else { dy = 0; panel.style.transform = ''; } return; }
     if (e.cancelable) e.preventDefault();
+    const d = y - startY;
+    if (d <= 0) { dy = 0; panel.style.transform = ''; return; }
     dy = d;
     const dt = Math.max(1, e.timeStamp - lastT);
     vy = (y - lastY) / dt; lastY = y; lastT = e.timeStamp;
@@ -83,6 +93,7 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
     panel.style.transform = `translateY(${dy}px)`;
   };
   const onEnd = () => {
+    pending = false;
     if (!active) return;
     active = false;
     const far = dy > Math.min(120, panel.offsetHeight * 0.3);
@@ -95,6 +106,17 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
   panel.addEventListener('touchmove', onMove, { passive: false });
   panel.addEventListener('touchend', onEnd);
   panel.addEventListener('touchcancel', onEnd);
+  // iOS Safari: видимая область меньше layout viewport (нижняя панель браузера, клавиатура) — fixed-оверлей с inset: 0 уезжает под панель,
+  // низ шторки обрезан. Оверлей — по window.visualViewport (высота и смещение), пересчёт при его resize/scroll
+  const overlay = panel.parentElement instanceof HTMLElement && panel.parentElement.classList.contains('b24-sidepanel-overlay') ? panel.parentElement : null;
+  const vv = overlay && typeof window !== 'undefined' ? window.visualViewport : null;
+  const fit = () => {
+    if (!overlay || !vv) return;
+    overlay.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+    overlay.style.height = `${Math.round(vv.height)}px`;
+    overlay.style.bottom = 'auto';
+  };
+  if (vv) { fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   // системный «назад» (Android, свайп iOS): своя запись в истории; закрытие другим способом убирает её
   let popHistory: (() => void) | null = null;
   if (options.history !== false && typeof history !== 'undefined') {
@@ -109,6 +131,7 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
   return () => {
     panel.removeEventListener('touchstart', onStart); panel.removeEventListener('touchmove', onMove);
     panel.removeEventListener('touchend', onEnd); panel.removeEventListener('touchcancel', onEnd);
+    if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); if (overlay) { overlay.style.top = ''; overlay.style.height = ''; overlay.style.bottom = ''; } }
     popHistory?.(); popHistory = null;
   };
 }

@@ -115,7 +115,9 @@
   document.getElementById('demo-last').addEventListener('click', () => B24UI.toast('Кнопка видна целиком'));
 
   /* Шторка снизу: на телефоне openSidePanel открывается снизу — ручка, свайп вниз, «назад», вложенная шторка поверх */
-  const longBody = () => { const d = document.createElement('div'); d.innerHTML = `<div class="b24-card" style="margin-top:12px">${Array.from({ length: 30 }, (_, i) => `<p>Строка содержимого ${i + 1}: описание заказа, комментарии и история.</p>`).join('')}</div>`; return d; };
+  // строка вкладок шире экрана — горизонтальная прокрутка внутри шторки должна работать (iOS)
+  const tabsRow = () => `<div class="b24-tabs b24-tabs--pills b24-tabs--glass" style="margin-top:12px">${['Общее', 'Доставка', 'Оплата', 'Состав', 'История', 'Комментарии', 'Документы', 'Чеки'].map((l, i) => `<button type="button" class="b24-tabs__item"${i === 0 ? ' aria-selected="true"' : ''}>${l}</button>`).join('')}</div>`;
+  const longBody = () => { const d = document.createElement('div'); d.innerHTML = `${tabsRow()}<div class="b24-card" style="margin-top:12px">${Array.from({ length: 30 }, (_, i) => `<p>Строка содержимого ${i + 1}: описание заказа, комментарии и история.</p>`).join('')}</div>`; return d; };
   const openCard = (nested) => {
     const body = longBody();
     const more = document.createElement('button'); more.type = 'button'; more.className = 'b24-btn b24-btn--primary'; more.id = 'demo-sheet-nested'; more.textContent = 'Открыть клиента';

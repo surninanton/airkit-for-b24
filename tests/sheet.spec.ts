@@ -3,20 +3,41 @@ import { open, isMobile } from './helpers';
 
 const swipeDown = (sel: string, from: number, to: number, steps = 4) => ({ sel, from, to, steps });
 
+/* синтетические касания; в WebKit нет конструктора Touch и списки — только TouchList: document.createTouch / createTouchList */
+const touchFactory = `(target) => (type, x, y) => {
+  let touch, list, empty;
+  try { touch = new Touch({ identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y }); list = [touch]; empty = []; }
+  catch { touch = document.createTouch(window, target, 1, x, y, x, y); list = document.createTouchList(touch); empty = document.createTouchList(); }
+  return target.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? empty : list, changedTouches: list, bubbles: true, cancelable: true }));
+}`;
+
 async function touchDrag(page: import('@playwright/test').Page, d: ReturnType<typeof swipeDown>, startEl?: string) {
-  await page.evaluate(({ sel, from, to, steps, startEl }) => {
+  await page.evaluate(({ sel, from, to, steps, startEl, factory }) => {
     const panel = document.querySelector<HTMLElement>(sel)!;
     const target = startEl ? panel.querySelector<HTMLElement>(startEl)! : panel;
     const r = target.getBoundingClientRect();
     const x = r.left + r.width / 2;
-    const mk = (type: string, y: number) => {
-      const touch = new Touch({ identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y });
-      target.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [touch], changedTouches: [touch], bubbles: true, cancelable: true }));
-    };
-    mk('touchstart', from);
-    for (let i = 1; i <= steps; i++) mk('touchmove', from + ((to - from) * i) / steps);
-    mk('touchend', to);
-  }, { ...d, startEl });
+    const fire = (0, eval)(factory)(target) as (type: string, x: number, y: number) => boolean;
+    fire('touchstart', x, from);
+    for (let i = 1; i <= steps; i++) fire('touchmove', x, from + ((to - from) * i) / steps);
+    fire('touchend', x, to);
+  }, { ...d, startEl, factory: touchFactory });
+}
+
+/* путь пальца от верха элемента (смещения [dx, dy]): был ли отменён (preventDefault) каждый touchmove и состояние шторки перед отпусканием */
+async function touchPath(page: import('@playwright/test').Page, sel: string, points: [number, number][]) {
+  return page.evaluate(({ sel, points, factory }) => {
+    const target = document.querySelector<HTMLElement>(sel)!;
+    const r = target.getBoundingClientRect();
+    const x0 = r.left + r.width / 2; const y0 = r.top + Math.min(r.height / 2, 40);
+    const fire = (0, eval)(factory)(target) as (type: string, x: number, y: number) => boolean;
+    fire('touchstart', x0 + points[0][0], y0 + points[0][1]);
+    const prevented = points.slice(1).map(([dx, dy]) => !fire('touchmove', x0 + dx, y0 + dy));
+    const panel = target.closest<HTMLElement>('.b24-sidepanel')!;
+    const dragging = panel.classList.contains('is-dragging'); const transform = panel.style.transform;
+    const [dx, dy] = points[points.length - 1]; fire('touchend', x0 + dx, y0 + dy);
+    return { prevented, dragging, transform };
+  }, { sel, points, factory: touchFactory });
 }
 
 test.describe('шторка снизу на телефоне', () => {
@@ -111,6 +132,46 @@ test.describe('шторка снизу на телефоне', () => {
     const side = await sheet.evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, w: r.width }; });
     expect(side.top).toBe(0); expect(side.w).toBeLessThan(vp.width);
     await page.keyboard.press('Escape');
+    expect(errors()).toEqual([]);
+  });
+
+  test('iOS: палец вверх и вбок по содержимому у верха не глушится (своя прокрутка, вложенные .b24-tabs), жест берётся только при явном движении вниз; без touch-action на шторке; оверлей по visualViewport', async ({ page }) => {
+    test.skip(!isMobile(page), 'только телефон');
+    const { errors } = await open(page, '/mobile.html');
+    const vp = page.viewportSize()!;
+    await page.locator('#demo-sheet').click();
+    const sheet = page.locator('.b24-sidepanel');
+    await expect.poll(() => sheet.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
+    // touch-action: на шторке, содержимом и вкладках — auto (WebKit пересекает touch-action по всем предкам), на ручке и шапке — none
+    expect(await page.evaluate(() => ['.b24-sidepanel', '.b24-sidepanel__body', '.b24-sidepanel .b24-tabs', '.b24-sidepanel__grabber', '.b24-sidepanel__header'].map((s) => getComputedStyle(document.querySelector(s)!).touchAction))).toEqual(['auto', 'auto', 'auto', 'none', 'none']);
+    expect(await page.evaluate(() => { const t = document.querySelector<HTMLElement>('.b24-sidepanel .b24-tabs')!; return t.scrollWidth > t.clientWidth; })).toBe(true);
+    // оверлей — по видимой области (visualViewport): на телефоне без панели браузера совпадает с экраном
+    expect(await page.evaluate(() => { const o = document.querySelector<HTMLElement>('.b24-sidepanel-overlay')!; const r = o.getBoundingClientRect(); return [o.style.height, r.top, r.height]; })).toEqual([`${vp.height}px`, 0, vp.height]);
+    const body = '.b24-sidepanel__body';
+    // содержимое у верха, палец вверх (прокрутка вниз) — ни один touchmove не отменён, шторка не тянется
+    const idle = { prevented: [false, false, false], dragging: false, transform: '' };
+    expect(await touchPath(page, body, [[0, 0], [0, -8], [0, -60], [0, -120]])).toEqual(idle);
+    // вбок по вкладкам (с лёгким уходом вниз) — не отменён: горизонтальная прокрутка вкладок
+    expect(await touchPath(page, '.b24-sidepanel .b24-tabs', [[0, 0], [-10, 2], [-60, 6], [-120, 12]])).toEqual(idle);
+    // дрожание: чуть вниз, потом вверх — жест не захвачен
+    expect(await touchPath(page, body, [[0, 0], [1, 2], [0, -30], [0, -80]])).toEqual(idle);
+    await expect(sheet).toHaveCount(1);
+    expect(await sheet.evaluate((el) => el.style.transform)).toBe('');
+    // явно вниз — захват со второго движения: отменяется, панель едет за пальцем, отпустили — закрылась
+    const drag = await touchPath(page, body, [[0, 0], [2, 3], [4, 40], [4, 80]]);
+    expect(drag.prevented).toEqual([false, true, true]);
+    expect(drag.dragging).toBe(true);
+    expect(drag.transform).toMatch(/^translateY\(\d+px\)$/);
+    await expect(page.locator('.b24-sidepanel')).toHaveCount(0);
+    // содержимое прокручено не к верху — жест его, даже вниз
+    await page.locator('#demo-sheet').click();
+    await expect.poll(() => sheet.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);
+    await page.locator(body).evaluate((el) => { el.scrollTop = 200; });
+    expect(await touchPath(page, body, [[0, 0], [0, 20], [0, 80], [0, 160]])).toEqual(idle);
+    await expect(sheet).toHaveCount(1);
+    // оверлей после закрытия — без инлайновых размеров (снято при закрытии)
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.b24-sidepanel')).toHaveCount(0);
     expect(errors()).toEqual([]);
   });
 
