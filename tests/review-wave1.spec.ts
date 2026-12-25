@@ -52,16 +52,24 @@ test('планировщик: pointercancel и Esc отменяют выделе
   const sch = page.locator('.b24-scheduler');
   await sch.locator('.b24-segmented label', { hasText: 'День' }).click();
   const track = page.locator('.b24-scheduler__row[data-resource="u06"] .b24-scheduler__track');
+  // к началу дня: там дорожка свободна, а прокрутка «к текущему времени» зависит от часа запуска
+  await page.locator('.b24-scheduler__viewport').evaluate((el) => { el.scrollLeft = 0; });
   const tb = (await track.boundingBox())!;
   const vp = (await page.locator('.b24-scheduler__viewport').boundingBox())!;
   const y = tb.y + tb.height / 2;
   const busy = await page.locator('.b24-scheduler__row[data-resource="u06"] .b24-scheduler__event').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
-  let x0 = Math.max(tb.x, vp.x + 260) + 10;
-  while (busy.some(([a, b]) => x0 < b + 4 && x0 + 140 > a - 4) && x0 < vp.x + vp.width - 150) x0 += 20;
+  // свободный отрезок дорожки в видимой части вьюпорта (справа от колонки сотрудников); на телефоне окно узкое — отрезок короче
+  const resW = await sch.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--_res-w')) || 240);
+  const drag = vp.width > 600 ? 120 : 50;
+  const left = Math.max(tb.x, vp.x + resW) + 10;
+  const limit = vp.x + vp.width - drag - 20;
+  let x0 = left;
+  while (busy.some(([a, b]) => x0 < b + 4 && x0 + drag + 20 > a - 4) && x0 < limit) x0 += 10;
+  expect(x0, `нет свободного места на дорожке: ${JSON.stringify({ busy, left, limit })}`).toBeLessThanOrEqual(limit);
   // 1) pointercancel (браузер перехватил жест под скролл)
   await page.mouse.move(x0, y);
   await page.mouse.down();
-  await page.mouse.move(x0 + 120, y, { steps: 6 });
+  await page.mouse.move(x0 + drag, y, { steps: 6 });
   await expect(page.locator('.b24-scheduler__selection')).toHaveCount(1);
   await track.evaluate((el) => el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1 })));
   await page.mouse.up();
@@ -70,7 +78,7 @@ test('планировщик: pointercancel и Esc отменяют выделе
   // 2) Esc во время выделения
   await page.mouse.move(x0, y);
   await page.mouse.down();
-  await page.mouse.move(x0 + 120, y, { steps: 6 });
+  await page.mouse.move(x0 + drag, y, { steps: 6 });
   await expect(page.locator('.b24-scheduler__selection')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.mouse.up();
