@@ -215,14 +215,14 @@ export interface ChatComposerProps extends ChatComposerOptions {
   composerRef?: MutableRefObject<ChatComposerHandle | null>;
 }
 /** Поле ответа: Enter — отправить, Shift+Enter — новая строка; false из onSend — текст остаётся */
-export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, onQuickReplyCreate, onQuickReplyManage, onPoll, templates, quickCollections, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate }: ChatComposerProps) {
+export function ChatComposer({ onSend, onAttach, accept, quickReplies, enterToSend, disabled, disabledText, placeholder, maxLength, emoji, modes, mode, onModeChange, onRemoveAttachment, composerRef, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, onTyping, formatting, onReplyCancel, stickers, gifs, onQuickReplyCreate, onQuickReplyManage, onPoll, templates, quickCollections, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate }: ChatComposerProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatComposerHandle | null>(null);
   const cbs = useRef({ onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate });
   cbs.current = { onSend, onAttach, onModeChange, onRemoveAttachment, onTyping, onReplyCancel, onQuickReplyCreate, onQuickReplyManage, onPoll, onTemplatePick, onCollectionStar, onTemplateEdit, onTemplateCreate, onCollectionRename, onCollectionDelete, onCollectionCreate };
   useEffect(() => {
     h.current = createChatComposer(host.current!, {
-      placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers, onPoll: onPoll ? () => cbs.current.onPoll?.() : undefined,
+      placeholder, accept, quickReplies, enterToSend, disabled, disabledText, maxLength, emoji, modes, mode, dropTarget, maxSize, maxFiles, onReject, clearFailedOnSend, formatting, stickers, gifs, onPoll: onPoll ? () => cbs.current.onPoll?.() : undefined,
       onReplyCancel: onReplyCancel ? () => cbs.current.onReplyCancel?.() : undefined,
       onQuickReplyCreate: onQuickReplyCreate ? () => cbs.current.onQuickReplyCreate?.() : undefined,
       onQuickReplyManage: onQuickReplyManage ? () => cbs.current.onQuickReplyManage?.() : undefined,

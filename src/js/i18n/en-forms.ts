@@ -115,4 +115,6 @@ export const enForms: Record<string, string> = {
   'Вниз': 'Scroll down',
   'Упоминания': 'Mentions',
   'Профиль': 'Profile',
+  'Поиск GIF': 'Search GIFs',
+  'Быстрые запросы': 'Quick searches',
 };

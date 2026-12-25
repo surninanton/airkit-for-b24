@@ -2,6 +2,10 @@
 
 Версии по [SemVer](https://semver.org/lang/ru/). Пока кит в версии 0.x, классы могут меняться в минорных версиях — о таких изменениях здесь будет отдельный пункт «Несовместимо».
 
+## 0.139.0
+
+- **GIF в чатах.** Панель эмодзи: опция `gifs: { search(q, page), onGif(item), chips, credit, placeholder }` — третий режим «GIF» после «Эмодзи» и «Стикеров» (запоминается так же): поиск с задержкой 350 мс (пустой — популярные), чипы быстрых запросов и «Недавние» (`b24-gifs:recent`, до 20), masonry в 2 колонки с пропорциями `width/height`, бесконечная прокрутка пока `hasNext`, скелетоны, «Ничего не нашлось» и «Не удалось загрузить» с «Повторить»; превью `<video muted loop playsinline preload="none" poster>` играют только видимые (IntersectionObserver), при `prefers-reduced-motion` — кадр и проигрывание по наведению / фокусу; стрелки и Enter как у стикеров; клик → `onGif(item)`, панель закрывается по `closeOnSelect`. Пробрасывается через `attachEmojiPicker` и `createChatComposer({ gifs })` / `<ChatComposer gifs>`. Лента: вложение `{ type: 'gif', url, poster?, width?, height?, label? }` — без пузыря, как стикер, до 260 px по ширине с пропорциями, плашка «GIF», играет только в видимой области ленты, клик — пауза / пуск, при `reduced-motion` — кадр и ▶; в превью ответа и цитаты — «GIF». Демо: `chat.html`.
+
 ## 0.138.0
 
 - **Чаты, непросмотренные реакции:** в списке чатов `item.reactions: number | true` и `thread.reactions` — красный бейдж ❤ рядом со счётчиком непрочитанных или на его месте (число — если > 1), `setItems` обновляет. В ленте `feed.setJumps([{ id, icon: 'heart' | '@' | иконка, count, title }])` — плавающие круглые кнопки-переходы столбиком справа снизу над кнопкой «Вниз» (новая: появляется, когда лента прокручена вверх; `scrollDownButton: false`), бейдж числа, `count: 0` прячет; клик → `onJump(id)`. `jumpTo(id, loader, { pulse: 'reaction' })` и `feed.pulseReactions(id)` коротко «пульсируют» блоком реакций сообщения. React `<ChatFeed jumps onJump scrollDownButton>`. Демо: `chat.html`.

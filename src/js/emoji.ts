@@ -79,9 +79,41 @@ const rememberSticker = (pack: StickerPack, item: StickerItem) => {
   storageSet(STICKER_RECENT, JSON.stringify([key, ...recentStickers().filter((x) => x !== key)].slice(0, MAX_STICKER_RECENT)));
 };
 
+/* ── GIF (Klipy / Tenor через ваш API): вкладка «GIF», поиск с задержкой, чипы быстрых запросов, masonry в 2 колонки, бесконечная прокрутка ── */
+export interface GifItem {
+  id: string;
+  /** маленький mp4 для превью (и для отправки, если так решит приложение) */
+  preview: string;
+  /** кадр jpg/webp: показывается до загрузки и при prefers-reduced-motion */
+  poster?: string;
+  width: number;
+  height: number;
+  label?: string;
+}
+export interface GifsOptions {
+  /** поиск: q = '' — популярные; page с 1 */
+  search: (q: string, page: number) => Promise<{ items: GifItem[]; hasNext: boolean }>;
+  onGif: (item: GifItem) => void;
+  /** подпись провайдера мелко внизу («Powered by KLIPY») */
+  credit?: string;
+  /** подсказка поля поиска (по умолчанию «Поиск GIF») */
+  placeholder?: string;
+  /** чипы быстрых запросов под поиском: клик подставляет текст */
+  chips?: string[];
+}
+const GIF_RECENT = 'b24-gifs:recent';
+const MAX_GIF_RECENT = 20;
+const recentGifs = (): GifItem[] => {
+  try { const v = JSON.parse(storageGet(GIF_RECENT) ?? '[]'); return Array.isArray(v) ? v.filter((x) => x && typeof x.id === 'string' && typeof x.preview === 'string') : []; } catch { return []; }
+};
+const rememberGif = (item: GifItem) => storageSet(GIF_RECENT, JSON.stringify([item, ...recentGifs().filter((x) => x.id !== item.id)].slice(0, MAX_GIF_RECENT)));
+
+export type EmojiPickerMode = 'emoji' | 'stickers' | 'gifs';
 export interface EmojiPickerOptions {
   /** вкладка «Стикеры» рядом с «Эмодзи» */
   stickers?: StickersOptions;
+  /** вкладка «GIF» после «Стикеров» (или сразу после «Эмодзи») */
+  gifs?: GifsOptions;
   onSelect: (emoji: string) => void;
   /** закрывать после выбора (по умолчанию да) */
   closeOnSelect?: boolean;
@@ -98,8 +130,9 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
     ...EMOJI_CATEGORIES.map((c) => ({ id: c.id, label: t(c.label), glyph: c.emojis[0].e, list: c.emojis.map((x) => x.e) })),
   ];
   let tab = tabs[0].id;
-  let setModeImpl: (id: 'emoji' | 'stickers') => void = () => {};
-  const setMode = (id: 'emoji' | 'stickers') => setModeImpl(id);
+  let setModeImpl: (id: EmojiPickerMode) => void = () => {};
+  const setMode = (id: EmojiPickerMode) => setModeImpl(id);
+  const cleanups: Array<() => void> = [];
   let focusMain = () => search.focus({ preventScroll: true });
 
   const search = h('input', { type: 'search', class: 'b24-input b24-emoji__search', placeholder: t('Поиск эмодзи'), 'aria-label': t('Поиск эмодзи'), autocomplete: 'off' }) as HTMLInputElement;
@@ -107,7 +140,7 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
   const grid = h('div', { class: 'b24-emoji__grid', role: 'listbox', 'aria-label': t('Эмодзи') });
   const title = h('div', { class: 'b24-emoji__title' });
   const emojiPane = h('div', { class: 'b24-emoji__pane' }, h('div', { class: 'b24-emoji__head' }, html(icon('search')), search), bar, title, grid);
-  const panel = h('div', { class: 'b24-emoji', role: 'dialog', 'aria-label': options.stickers ? t('Эмодзи и стикеры') : t('Выбор эмодзи') }, emojiPane);
+  const panel = h('div', { class: 'b24-emoji', role: 'dialog', 'aria-label': options.stickers || options.gifs ? t('Эмодзи и стикеры') : t('Выбор эмодзи') }, emojiPane);
 
   const fillGrid = (list: string[], heading: string) => {
     title.textContent = heading;
@@ -160,9 +193,24 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
     btns[n].focus();
   });
 
-  /* ── стикеры ── */
+  /* ── режимы: Эмодзи | Стикеры | GIF ── */
   const st = options.stickers;
-  let mode: 'emoji' | 'stickers' = 'emoji';
+  const gf = options.gifs;
+  let mode: EmojiPickerMode = 'emoji';
+  const panes: Partial<Record<EmojiPickerMode, { el: HTMLElement; focus: HTMLElement; ensure?: () => void }>> = { emoji: { el: emojiPane, focus: search } };
+  const modes = st || gf ? h('div', { class: 'b24-emoji__modes', role: 'tablist' }) : null;
+  if (modes) {
+    const modeBtn = (id: EmojiPickerMode, label: string) => {
+      const b = h('button', { type: 'button', class: 'b24-emoji__mode', role: 'tab', 'data-mode': id }, label);
+      b.addEventListener('click', () => setMode(id));
+      return b;
+    };
+    modes.append(modeBtn('emoji', t('Эмодзи')));
+    if (st) modes.append(modeBtn('stickers', t('Стикеры')));
+    if (gf) modes.append(modeBtn('gifs', 'GIF'));
+    panel.prepend(modes);
+  }
+  /* ── стикеры ── */
   if (st) {
     const stPane = h('div', { class: 'b24-emoji__pane b24-emoji__pane--stickers', hidden: true });
     const sSearch = h('input', { type: 'search', class: 'b24-input b24-emoji__search', placeholder: t('Поиск стикеров'), 'aria-label': t('Поиск стикеров'), autocomplete: 'off' }) as HTMLInputElement;
@@ -170,14 +218,6 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
     const sGrid = h('div', { class: 'b24-emoji__grid b24-emoji__grid--stickers', role: 'listbox', 'aria-label': t('Стикеры') });
     const credit = h('div', { class: 'b24-emoji__credit' });
     stPane.append(h('div', { class: 'b24-emoji__head' }, html(icon('search')), sSearch), sBar, sGrid, credit);
-    const modes = h('div', { class: 'b24-emoji__modes', role: 'tablist' });
-    const modeBtn = (id: 'emoji' | 'stickers', label: string) => {
-      const b = h('button', { type: 'button', class: 'b24-emoji__mode', role: 'tab', 'data-mode': id }, label);
-      b.addEventListener('click', () => setMode(id));
-      return b;
-    };
-    modes.append(modeBtn('emoji', t('Эмодзи')), modeBtn('stickers', t('Стикеры')));
-    panel.prepend(modes);
     panel.append(stPane);
 
     let packs: StickerPack[] | null = null;
@@ -277,22 +317,162 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
       btns[n].tabIndex = 0;
       btns[n].focus();
     });
+    panes.stickers = { el: stPane, focus: sSearch, ensure };
+  }
+
+  /* ── GIF ── */
+  if (gf) {
+    const gPane = h('div', { class: 'b24-emoji__pane b24-emoji__pane--gifs', hidden: true });
+    const ph = gf.placeholder ?? t('Поиск GIF');
+    const gSearch = h('input', { type: 'search', class: 'b24-input b24-emoji__search', placeholder: ph, 'aria-label': ph, autocomplete: 'off' }) as HTMLInputElement;
+    const chips = h('div', { class: 'b24-emoji__chips', role: 'toolbar', 'aria-label': t('Быстрые запросы') });
+    const cols = [h('div', { class: 'b24-emoji__gifcol' }), h('div', { class: 'b24-emoji__gifcol' })];
+    const note = h('div', { class: 'b24-emoji__gifnote' });
+    const gGrid = h('div', { class: 'b24-emoji__gifs', role: 'listbox', 'aria-label': 'GIF' }, ...cols, note);
+    const gCredit = h('div', { class: 'b24-emoji__credit' }, gf.credit ?? '');
+    gPane.append(h('div', { class: 'b24-emoji__head' }, html(icon('search')), gSearch), chips, gGrid, gCredit);
+    panel.append(gPane);
+
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const playGif = (v: HTMLVideoElement) => { const src = v.dataset.src; if (!src) return; if (!v.getAttribute('src')) v.src = src; void v.play().catch(() => { /* автозапуск запрещён — остаётся кадр */ }); };
+    // играют только видимые в панели; при prefers-reduced-motion — кадр, проигрывание по наведению / фокусу
+    const io = typeof IntersectionObserver !== 'undefined' && !reduced
+      ? new IntersectionObserver((es) => es.forEach((e) => { const v = e.target.querySelector('video'); if (!v) return; if (e.isIntersecting) playGif(v); else v.pause(); }), { root: gGrid, rootMargin: '40px 0px' })
+      : null;
+    cleanups.push(() => io?.disconnect());
+    let items: GifItem[] = [];
+    let page = 1;
+    let hasNext = false;
+    let q = '';
+    let loading = false;
+    let token = 0;
+    let viewRecent = false;
+    const colH = [0, 0];
+    const gifBtn = (item: GifItem) => {
+      const v = h('video', { muted: '', loop: '', playsinline: '', preload: 'none', poster: item.poster ?? '', 'data-src': item.preview, 'aria-hidden': 'true', tabindex: '-1' }) as HTMLVideoElement;
+      v.muted = true;
+      const b = h('button', { type: 'button', class: 'b24-emoji__gif', role: 'option', tabindex: '-1', 'data-gif': item.id, 'aria-label': item.label || 'GIF', title: item.label || undefined, style: `aspect-ratio:${Math.max(1, item.width)}/${Math.max(1, item.height)}` }, v);
+      if (reduced || !io) {
+        b.addEventListener('pointerenter', () => playGif(v));
+        b.addEventListener('pointerleave', () => v.pause());
+        b.addEventListener('focus', () => playGif(v));
+        b.addEventListener('blur', () => v.pause());
+      } else io.observe(b);
+      return b;
+    };
+    const clear = () => { cols.forEach((c) => c.replaceChildren()); colH[0] = 0; colH[1] = 0; note.replaceChildren(); items = []; gGrid.scrollTop = 0; };
+    // masonry: каждый следующий — в колонку пониже (по сумме пропорций)
+    const place = (list: GifItem[]) => {
+      for (const it of list) { const i = colH[0] <= colH[1] ? 0 : 1; cols[i].append(gifBtn(it)); colH[i] += Math.max(1, it.height) / Math.max(1, it.width); }
+      if (!gGrid.querySelector('.b24-emoji__gif[tabindex="0"]')) { const first = gGrid.querySelector<HTMLElement>('.b24-emoji__gif[data-gif]'); if (first) first.tabIndex = 0; }
+    };
+    const skeletons = () => [1, 0.75, 1.3, 1, 0.8, 1.1].forEach((r, k) => cols[k % 2].append(h('div', { class: 'b24-emoji__gif is-skeleton', 'aria-hidden': 'true', style: `aspect-ratio:1/${r}` })));
+    const removeSkeletons = () => gGrid.querySelectorAll('.is-skeleton').forEach((x) => x.remove());
+    const markChips = () => chips.querySelectorAll<HTMLElement>('.b24-emoji__chip').forEach((c) => { const on = viewRecent ? c.dataset.chip === '@recent' : !!q && c.dataset.chip === q; c.classList.toggle('is-active', on); c.setAttribute('aria-pressed', String(on)); });
+    const load = async (reset: boolean) => {
+      if (!reset && loading) return;
+      const my = ++token;
+      loading = true;
+      if (reset) { clear(); page = 1; hasNext = false; }
+      removeSkeletons();
+      skeletons();
+      try {
+        const r = await gf.search(q, page);
+        if (my !== token) return;
+        removeSkeletons();
+        hasNext = !!r.hasNext;
+        items.push(...r.items);
+        place(r.items);
+        if (!items.length) note.replaceChildren(h('div', { class: 'b24-emoji__empty' }, t('Ничего не нашлось')));
+      } catch {
+        if (my !== token) return;
+        removeSkeletons();
+        const retry = h('button', { type: 'button', class: 'b24-btn b24-btn--sm b24-btn--secondary' }, t('Повторить'));
+        retry.addEventListener('click', () => { note.replaceChildren(); void load(!items.length); });
+        note.replaceChildren(h('div', { class: 'b24-emoji__empty' }, t('Не удалось загрузить'), h('div', {}, retry)));
+      } finally { if (my === token) loading = false; }
+    };
+    const showRecent = () => {
+      token++; loading = false; viewRecent = true; q = ''; gSearch.value = '';
+      clear();
+      const list = recentGifs();
+      items = list;
+      place(list);
+      if (!list.length) note.replaceChildren(h('div', { class: 'b24-emoji__empty' }, t('Пока пусто')));
+      markChips();
+    };
+    const runSearch = (text: string) => { viewRecent = false; q = text; markChips(); void load(true); };
+    const buildChips = () => {
+      const chip = (id: string, label: Node | string) => {
+        const c = h('button', { type: 'button', class: 'b24-emoji__chip', 'data-chip': id, 'aria-pressed': 'false' }, label);
+        c.addEventListener('click', () => { if (id === '@recent') showRecent(); else { gSearch.value = id; runSearch(id); } });
+        return c;
+      };
+      chips.replaceChildren(
+        ...(recentGifs().length ? [chip('@recent', html(`${icon('clock', { size: 14 })}<span>${t('Недавние')}</span>`))] : []),
+        ...(gf.chips ?? []).map((c) => chip(c, c)),
+      );
+      chips.hidden = !chips.childElementCount;
+    };
+    buildChips();
+    let tm = 0;
+    gSearch.addEventListener('input', () => { clearTimeout(tm); tm = window.setTimeout(() => runSearch(gSearch.value.trim()), 350); });
+    gSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); gGrid.querySelector<HTMLElement>('.b24-emoji__gif[data-gif]')?.focus(); }
+      if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tm); const text = gSearch.value.trim(); if (text !== q || viewRecent) runSearch(text); else gGrid.querySelector<HTMLElement>('.b24-emoji__gif[data-gif]')?.click(); }
+    });
+    gGrid.addEventListener('scroll', () => {
+      if (viewRecent || !hasNext || loading) return;
+      if (gGrid.scrollTop + gGrid.clientHeight >= gGrid.scrollHeight - 160) { page++; void load(false); }
+    }, { passive: true });
+    gGrid.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('.b24-emoji__gif[data-gif]');
+      const item = b && items.find((x) => x.id === b.dataset.gif);
+      if (!item) return;
+      rememberGif(item);
+      gf.onGif(item);
+      if (options.closeOnSelect !== false) float.close();
+    });
+    gGrid.addEventListener('keydown', (e) => {
+      const cur = document.activeElement as HTMLElement | null;
+      const col = cur?.closest('.b24-emoji__gifcol');
+      if (!cur || !col) return;
+      const ci = cols.indexOf(col as HTMLDivElement);
+      const list = Array.from(col.querySelectorAll<HTMLElement>('.b24-emoji__gif[data-gif]'));
+      const i = list.indexOf(cur);
+      let next: HTMLElement | null | undefined;
+      if (e.key === 'ArrowDown') next = list[i + 1];
+      else if (e.key === 'ArrowUp') { if (i === 0) { e.preventDefault(); gSearch.focus(); return; } next = list[i - 1]; }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const other = Array.from(cols[ci === 0 ? 1 : 0].querySelectorAll<HTMLElement>('.b24-emoji__gif[data-gif]'));
+        next = other[Math.min(i, other.length - 1)];
+      } else return;
+      e.preventDefault();
+      if (!next) return;
+      gGrid.querySelectorAll<HTMLElement>('.b24-emoji__gif').forEach((b) => { b.tabIndex = -1; });
+      next.tabIndex = 0;
+      next.focus();
+    });
+    panes.gifs = { el: gPane, focus: gSearch, ensure: () => { if (!items.length && !loading && !viewRecent && !note.childElementCount) void load(true); } };
+  }
+
+  if (modes) {
     setModeImpl = (id) => {
+      if (!panes[id]) id = 'emoji';
       mode = id;
       modes.querySelectorAll<HTMLElement>('.b24-emoji__mode').forEach((b) => { const on = b.dataset.mode === id; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', String(on)); });
-      emojiPane.hidden = id !== 'emoji';
-      stPane.hidden = id !== 'stickers';
+      (Object.keys(panes) as EmojiPickerMode[]).forEach((k) => { panes[k]!.el.hidden = k !== id; });
       try { storageSet(TAB_KEY, id); } catch { /* без хранилища — не запоминаем */ }
-      if (id === 'stickers') ensure();
-      focusMain = () => (id === 'stickers' ? sSearch : search).focus({ preventScroll: true });
+      panes[id]!.ensure?.();
+      focusMain = () => panes[id]!.focus.focus({ preventScroll: true });
     };
-    const saved = storageGet(TAB_KEY);
-    if (saved === 'stickers') setMode('stickers'); else setMode('emoji');
+    const saved = storageGet(TAB_KEY) as EmojiPickerMode | null;
+    setMode(saved && panes[saved] ? saved : 'emoji');
   }
   void mode;
 
   showTab();
-  const float = showFloat(anchor, panel, { placement: options.placement, align: options.align, onClose: options.onClose });
+  const float = showFloat(anchor, panel, { placement: options.placement, align: options.align, onClose: () => { cleanups.forEach((f) => f()); options.onClose?.(); } });
   // высота панели известна только после вставки
   float.reposition();
   if (!window.matchMedia('(max-width: 768px)').matches) focusMain();
@@ -302,7 +482,7 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
 export interface EmojiAttachHandle { button: HTMLButtonElement; close(): void; destroy(): void }
 
 /** Кнопка 🙂 в slots.actions поля ответа: панель, вставка выбранного в позицию курсора. */
-export function attachEmojiPicker(composer: ChatComposerHandle, options: Partial<Pick<EmojiPickerOptions, 'closeOnSelect' | 'placement' | 'stickers'>> = {}): EmojiAttachHandle {
+export function attachEmojiPicker(composer: ChatComposerHandle, options: Partial<Pick<EmojiPickerOptions, 'closeOnSelect' | 'placement' | 'stickers' | 'gifs'>> = {}): EmojiAttachHandle {
   const button = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-chat-composer__emoji', 'aria-label': t('Эмодзи'), title: t('Эмодзи'), 'aria-haspopup': 'dialog' }, html(icon('smile'))) as HTMLButtonElement;
   composer.slots.actions.append(button);
   let open: FloatHandle | null = null;

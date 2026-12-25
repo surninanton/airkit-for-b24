@@ -118,6 +118,8 @@
   installTaskDemo(B24UI);
   document.getElementById('task-quick').innerHTML = B24UI.icon('plus');
   document.getElementById('task-quick').addEventListener('click', () => window.__quickTask());
+  // GIF-демо: кадры рисуются на canvas (без сети); в приложении preview — mp4 с вашего API
+  const gifPoster = (w, hgt, k, q) => { const c = document.createElement('canvas'); c.width = w; c.height = hgt; const g = c.getContext('2d'); g.fillStyle = `hsl(${(k * 47) % 360} 70% 60%)`; g.fillRect(0, 0, w, hgt); g.fillStyle = 'rgba(255,255,255,.9)'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(`${q || 'GIF'} ${k + 1}`, w / 2, hgt / 2 + 8); return c.toDataURL('image/png'); };
   const feeds = {
     d1: [
       ...older(6),
@@ -297,6 +299,21 @@
   window.__sched_calls = [];
   const composer = window.__composer = B24UI.createChatComposer(document.getElementById('chat-composer'), {
     emoji: true,
+    // вкладка «GIF» в панели эмодзи: поиск (здесь — заглушка с задержкой), чипы, подпись провайдера; выбранный — сообщением без пузыря
+    gifs: {
+      credit: 'Powered by KLIPY', chips: ['спасибо', 'привет', 'ура', 'ок', 'котик', 'грусть'],
+      search: async (q, page) => {
+        await new Promise((r) => setTimeout(r, 300));
+        if (q === 'ошибка') throw new Error('demo');
+        const n = q === 'zzz' ? 0 : 12;
+        const items = Array.from({ length: n }, (_, i) => { const k = (page - 1) * n + i; const w = 200, hgt = [150, 200, 120, 260][k % 4]; return { id: `${q || 'top'}-${k}`, preview: '', poster: gifPoster(w, hgt, k, q), width: w, height: hgt, label: `${q || 'GIF'} ${k + 1}` }; });
+        return { items, hasNext: page < 3 };
+      },
+      onGif: (g) => {
+        feeds[active] = [...feeds[active], { id: `g${Date.now()}`, dir: 'out', time: new Date(), status: 'sent', attachments: [{ type: 'gif', url: g.preview, poster: g.poster, width: g.width, height: g.height, label: g.label }] }];
+        feed.setMessages(feeds[active]);
+      },
+    },
     onPoll: async () => {
       const r = await B24UI.pollDialog();
       if (!r) return;

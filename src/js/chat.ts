@@ -17,7 +17,7 @@ import { createAudioPlayer } from './audio-player';
 import { createMicMeter } from './phone';
 import { storageGet, storageSet } from './storage';
 import { intlLocale, t } from './i18n';
-import { attachEmojiPicker, openEmojiPicker, type StickersOptions } from './emoji';
+import { attachEmojiPicker, openEmojiPicker, type StickersOptions, type GifsOptions } from './emoji';
 import { showFloat } from './float';
 import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
@@ -483,6 +483,8 @@ export type ChatAttachment =
   | { type: 'voice'; url: string; duration?: number }
   /** стикер: PNG или анимированный WebP; сообщение только со стикером рисуется без пузыря (150 px, время плашкой поверх угла); без url — подпись label */
   | { type: 'sticker'; url?: string; label?: string }
+  /** GIF (mp4 без звука): без пузыря, как стикер, до 260 px по ширине с пропорциями width/height, плашка «GIF»; играет только в видимой области, при prefers-reduced-motion — кадр poster и ▶ по клику */
+  | { type: 'gif'; url: string; poster?: string; width?: number; height?: number; label?: string }
   /** video: src — видео-файл (mp4): превью poster с ▶ и длительностью, по клику нативный <video controls> в пузыре (пропорции по width/height, максимум как у фото), кнопка «развернуть» — лайтбокс вместе с фото; processing — плашка «Видео обрабатывается…» без плеера.
    *  player — адрес встроенного плеера (iframe, VK video_ext.php): превью с ▶, по клику плеер в пузыре 16:9; без src и player — превью-ссылка на url; без всего — неактивная плашка */
   | { type: 'video'; src?: string; poster?: string; width?: number; height?: number; size?: number; processing?: boolean; player?: string; url?: string; thumb?: string; name?: string; duration?: number }
@@ -548,7 +550,7 @@ export interface ChatReplyRef {
   id: string;
   author?: string;
   text?: string;
-  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | 'poll' | 'task' | (string & {});
+  attachment?: 'photo' | 'file' | 'voice' | 'video' | 'geo' | 'sticker' | 'gif' | 'poll' | 'task' | (string & {});
   quote?: boolean;
 }
 export interface ChatMessageAction {
@@ -981,6 +983,19 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     }
     return out;
   };
+  // GIF: играют только в видимой области ленты; поставленные на паузу пользователем (data-paused) не трогаем
+  let gifObs: IntersectionObserver | null = null;
+  const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const gifObserver = () => {
+    if (gifObs || typeof IntersectionObserver === 'undefined') return gifObs;
+    gifObs = new IntersectionObserver((es) => es.forEach((e) => {
+      const el = e.target as HTMLElement;
+      const v = el.querySelector('video');
+      if (!v) return;
+      if (e.isIntersecting && !el.dataset.paused) void v.play().catch(() => { /* автозапуск запрещён — есть ▶ */ }); else v.pause();
+    }), { root, rootMargin: '80px 0px' });
+    return gifObs;
+  };
   const openMedia = (target: ChatAttachment) => {
     const all = mediaItems();
     const i = Math.max(0, all.findIndex((x) => x.a === target));
@@ -1107,6 +1122,24 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
         if (!a.url) return h('div', { class: 'b24-chat-att b24-chat-att--file is-disabled', title: t('Файл недоступен') }, html(icon('file')), h('span', { class: 'b24-chat-att__body' }, h('span', { class: 'b24-chat-att__name' }, a.name), a.size != null ? h('span', { class: 'b24-chat-att__meta' }, fmtSize(a.size)) : ''));
         return h('a', { class: 'b24-chat-att b24-chat-att--file', href: a.url, target: '_blank', rel: 'noopener', download: a.name },
           html(icon('file')), h('span', { class: 'b24-chat-att__body' }, h('span', { class: 'b24-chat-att__name' }, a.name), a.size != null ? h('span', { class: 'b24-chat-att__meta' }, fmtSize(a.size)) : ''));
+      case 'gif': {
+        const label = a.label ? `GIF: ${a.label}` : 'GIF';
+        const w = a.width && a.height ? Math.min(260, a.width) : 260;
+        const box = h('div', { class: 'b24-chat-att b24-chat-att--gif', style: `aspect-ratio:${a.width && a.height ? `${a.width}/${a.height}` : '16/9'};width:${w}px`, role: 'img', 'aria-label': label });
+        const v = h('video', { muted: '', loop: '', playsinline: '', preload: 'metadata', poster: a.poster ?? '', 'aria-hidden': 'true', tabindex: '-1' }) as HTMLVideoElement;
+        v.muted = true;
+        if (a.url) v.src = a.url;
+        const play = h('button', { type: 'button', class: 'b24-chat-att__play b24-chat-att__gifplay', 'aria-label': `${t('Воспроизвести')}: ${label}` }, html(icon('play', { size: 28 })));
+        const sync = () => box.classList.toggle('is-playing', !v.paused && !v.ended);
+        v.addEventListener('play', sync); v.addEventListener('pause', sync);
+        const toggle = () => { if (!a.url) return; if (v.paused) { delete box.dataset.paused; void v.play().catch(() => { /* автозапуск запрещён */ }); } else { box.dataset.paused = '1'; v.pause(); } };
+        play.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+        box.addEventListener('click', toggle);
+        box.append(v, h('span', { class: 'b24-chat-att__gif-badge', 'aria-hidden': 'true' }, 'GIF'), play);
+        if (reducedMotion()) box.classList.add('is-static');
+        else if (a.url) gifObserver()?.observe(box);
+        return box;
+      }
       case 'sticker': {
         if (!a.url) return h('div', { class: 'b24-chat-att b24-chat-att--sticker is-nourl' }, a.label ?? t('Стикер'));
         return h('div', { class: 'b24-chat-att b24-chat-att--sticker' }, h('img', { src: a.url, alt: a.label ?? t('Стикер'), title: a.label || undefined, loading: 'lazy', draggable: 'false' }));
@@ -1238,7 +1271,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   /** Блок «ответ на…» в пузыре: полоска акцента, автор, 1–2 строки; клик — к исходному сообщению. */
   const replyBlock = (m: ChatMessage): HTMLElement => {
     const r = m.replyTo!;
-    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), poll: t('Опрос'), task: t('Задача') };
+    const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), gif: 'GIF', poll: t('Опрос'), task: t('Задача') };
     const body = r.text?.trim() ? (options.formatting ? toPlain(r.text) : r.text) : r.attachment ? kinds[r.attachment] ?? r.attachment : '';
     const el = h('div', { class: `b24-chat-msg__reply${r.quote ? ' is-quote' : ''}`, role: 'button', tabindex: '0', 'data-reply-id': r.id, title: t('Перейти к сообщению') },
       r.quote ? html(icon('quote', { size: 12 })) : '', r.author ? h('span', { class: 'b24-chat-msg__reply-author' }, r.author) : '', h('span', { class: 'b24-chat-msg__reply-text' }, body));
@@ -1293,7 +1326,8 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     const bubble = h('div', { class: 'b24-chat-msg__bubble' });
     // только стикер: без пузыря, время плашкой поверх нижнего угла
     const a0 = m.attachments?.[0];
-    if (!m.deleted && !m.text && !m.replyTo && !m.forwarded && m.attachments?.length === 1 && a0?.type === 'sticker' && a0.url) el.classList.add('is-sticker');
+    if (!m.deleted && !m.text && !m.replyTo && !m.forwarded && m.attachments?.length === 1 && ((a0?.type === 'sticker' && a0.url) || a0?.type === 'gif')) el.classList.add('is-sticker');
+    if (!m.deleted && a0?.type === 'gif' && m.attachments?.length === 1) el.classList.add('is-gif');
     if (!m.deleted && m.attachments?.some((x) => x.type === 'task')) el.classList.add('has-task');
     if (m.important && !m.deleted) {
       el.classList.add('is-important');
@@ -1884,7 +1918,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       if (smooth) setTimeout(done, 400); else done();
     },
     isAtBottom: nearBottom,
-    destroy() { ro?.disconnect(); bgRo?.disconnect(); menuHandle?.destroy(); document.removeEventListener('keydown', onSelKey); document.removeEventListener('selectionchange', onSelectionChange); clearTimeout(selTimer); hideQuote(); root.remove(); },
+    destroy() { ro?.disconnect(); bgRo?.disconnect(); gifObs?.disconnect(); menuHandle?.destroy(); document.removeEventListener('keydown', onSelKey); document.removeEventListener('selectionchange', onSelectionChange); clearTimeout(selTimer); hideQuote(); root.remove(); },
   };
   return handle;
 }
@@ -2055,6 +2089,8 @@ export interface ChatComposerOptions {
   emoji?: boolean;
   /** стикеры: в панели эмодзи (emoji: true) вкладки «Эмодзи | Стикеры»; паки — массив или загрузка при первом открытии вкладки; клик по стикеру — onSticker(item, pack) и панель закрывается. Недавние — в хранилище кита ('b24-stickers:recent', до 20) */
   stickers?: StickersOptions;
+  /** GIF: вкладка «GIF» в панели эмодзи — поиск через ваш API (Klipy / Tenor), чипы быстрых запросов, недавние ('b24-gifs:recent'); клик — onGif(item) */
+  gifs?: GifsOptions;
   /** кнопка «Опрос» (значок chart) рядом со скрепкой; клик — onPoll (обычно открыть pollDialog() и отправить результат) */
   onPoll?: () => void;
 }
@@ -2925,7 +2961,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     pollBtn.addEventListener('click', () => options.onPoll?.());
     handle.slots.actions.append(pollBtn);
   }
-  const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers }) : null;
+  const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers, gifs: options.gifs }) : null;
   if (emojiBtn) { const base = handle.destroy; handle.destroy = () => { emojiBtn.destroy(); base(); }; }
   actions.append(modeBtn); // глаз — после скрепки и эмодзи
   paintModes();

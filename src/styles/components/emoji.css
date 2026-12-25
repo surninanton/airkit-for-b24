@@ -45,6 +45,37 @@
 .b24-emoji__credit { flex: 0 0 auto; min-height: 0; font-size: 10px; color: var(--b24-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .b24-emoji__credit:empty { display: none; }
 
+/* GIF: поиск, чипы быстрых запросов, masonry в 2 колонки, скелетоны, подпись провайдера */
+.b24-emoji__pane--gifs:not([hidden]) { display: flex; flex-direction: column; gap: 6px; flex: 1 1 0; min-height: 0; }
+.b24-emoji__chips { flex: 0 0 auto; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.b24-emoji__chips::-webkit-scrollbar { display: none; }
+.b24-emoji__chips[hidden] { display: none; }
+.b24-emoji__chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); background: var(--b24-bg-surface-3); border: 0; border-radius: 13px; cursor: pointer; white-space: nowrap; }
+.b24-emoji__chip:hover { background: var(--b24-bg-hover); color: var(--b24-text-primary); }
+.b24-emoji__chip.is-active { color: #fff; background: var(--b24-color-primary); }
+.b24-emoji__chip:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-emoji__chip svg { width: 14px; height: 14px; }
+.b24-emoji__gifs { flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 4px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.b24-emoji__gifcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.b24-emoji__gifnote { flex: 1 1 100%; }
+.b24-emoji__gifnote:empty { display: none; }
+.b24-emoji__gif { position: relative; display: block; width: 100%; padding: 0; background: var(--b24-bg-surface-3); border: 0; border-radius: var(--b24-radius-sm); overflow: hidden; cursor: pointer; }
+.b24-emoji__gif video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.b24-emoji__gif:hover { box-shadow: 0 0 0 2px var(--b24-color-primary); }
+.b24-emoji__gif:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: -2px; }
+.b24-emoji__gif.is-skeleton { cursor: default; background: linear-gradient(90deg, var(--b24-bg-surface-3) 25%, var(--b24-bg-hover) 50%, var(--b24-bg-surface-3) 75%); background-size: 200% 100%; animation: b24-gif-skeleton 1.2s linear infinite; }
+@keyframes b24-gif-skeleton { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .b24-emoji__gif.is-skeleton { animation: none; } }
+
+/* GIF в ленте: без пузыря, как стикер; плашка «GIF», ▶ пока на паузе */
+.b24-chat-att--gif { position: relative; display: block; max-width: 100%; border-radius: 12px; overflow: hidden; background: var(--b24-bg-surface-3); cursor: pointer; }
+.b24-chat-att--gif video { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.b24-chat-att__gif-badge { position: absolute; top: 6px; left: 6px; padding: 1px 5px; font-size: 10px; font-weight: var(--b24-font-weight-semibold); line-height: 14px; letter-spacing: 0.04em; color: #fff; background: rgba(0, 0, 0, 0.5); border-radius: 4px; pointer-events: none; }
+.b24-chat-att--gif .b24-chat-att__gifplay { position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; transform: translate(-50%, -50%); color: #fff; background: rgba(0, 0, 0, 0.45); border: 0; border-radius: 50%; cursor: pointer; }
+.b24-chat-att--gif .b24-chat-att__gifplay:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.b24-chat-att--gif.is-playing .b24-chat-att__gifplay { display: none; }
+.b24-chat-msg.is-sticker .b24-chat-att--gif { max-width: min(260px, 100%); }
+
 /* нижний лист на телефоне */
 @media (max-width: 768px) {
   .b24-float-backdrop { display: block; position: fixed; inset: 0; background: var(--b24-bg-overlay, rgba(0, 0, 0, 0.35)); }
