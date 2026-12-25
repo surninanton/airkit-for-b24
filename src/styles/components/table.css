@@ -91,7 +91,7 @@
   color: var(--b24-text-secondary); background: transparent;
   border: 0; border-radius: var(--b24-radius-xs); cursor: pointer; text-decoration: none;
 }
-.b24-pagination__item:hover { background: var(--b24-bg-hover); }
+@media (hover: hover) { .b24-pagination__item:hover { background: var(--b24-bg-hover); } }
 .b24-pagination__item[aria-current="page"] { background: var(--b24-color-soft-blue-2); color: var(--b24-color-soft-text-blue); font-weight: var(--b24-font-weight-semibold); }
 /* страницы, подгруженные «Показать ещё» (кроме текущей): без заливки, только чуть заметнее */
 .b24-pagination__item.is-loaded { color: var(--b24-text-primary); font-weight: var(--b24-font-weight-medium); }

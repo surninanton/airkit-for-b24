@@ -32,6 +32,7 @@ export default defineConfig({
         cards: resolve(__dirname, 'cards.html'),
         kb: resolve(__dirname, 'kb.html'),
         mobile: resolve(__dirname, 'mobile.html'),
+        touch: resolve(__dirname, 'touch.html'),
       },
     },
   },

@@ -989,6 +989,17 @@ bar.setActive('tasks'); bar.setCounter('chats', 12); bar.setItems(items); bar.de
 - **Разметка с сервера** (как `b24-tabs`): `<nav class="b24-tabbar"><a class="b24-tabbar__item" data-id="chats" href="…" aria-current="page"><span class="b24-tabbar__icon">…svg… <span class="b24-counter b24-tabbar__counter">3</span></span><span class="b24-tabbar__label">Чаты</span></a><button class="b24-tabbar__item" data-id="more" data-action>…</button></nav>` — `init()` оживляет сам: клик переключает активный и шлёт `b24:tabbar-select { id }`; handle — `getAuto(nav)` (или `initTabBar(nav, { onSelect })` вручную).
 - **React:** `<TabBar items={[{ id, label, icon, href, counter, action }]} value={section} onChange={setSection} light mobileOnly />` — отметки на `<html>` и оболочке ставит сам (`markTabBar(el)` — для своей разметки).
 
+## Сенсорный экран: киоск и планшет
+
+Интерфейс под мышь на сенсорном экране даёт «ложные» нажатия при прокрутке. Кит закрывает это тремя вещами (пример и проверка — `demo/touch.html`):
+
+- **Страж касаний** `installTouchGuard(options?) → () => void`. `init()` ставит его сам на устройствах с касанием (`hasTouch()`); выключить — `<html data-b24-touch-guard="off">`. Он гасит `click` от пальца / пера, если палец сдвинулся больше `moveThreshold` (10 px) между нажатием и отпусканием, или если касание остановило инерционную прокрутку области, которую только что листали (`flingWindow` 150 мс после последнего `scroll`, память о пролистывании `panMemory` 2,5 с). Клавиатура, программный `click()` и мышь не трогаются. `onSuppress(e, 'move' | 'fling')` — для статистики. Повторный вызов обновляет опции и возвращает ту же функцию снятия. На `<html>` стоит `data-b24-pointer="touch" | "mouse"` по последнему устройству ввода — для своих стилей.
+- **CSS прокрутки** (`touch.css`): прокручиваемые области кита (тело модалки и панели, меню, списки чатов, лента, выдача, селекторы…) — `overscroll-behavior: contain`, вертикальные списки — `touch-action: pan-y`. Для киоска добавьте в приложении `html { overscroll-behavior: none }` — без pull-to-refresh и «резинки» страницы.
+- **Цели нажатия** при `(pointer: coarse)`: «закрыть» у алертов, поповеров, панелей и тостов, иконки `b24-btn--icon b24-btn--sm/xs` получают зону нажатия 40 × 40 через `::after` (сам значок не растёт), × тегов и чипов — зону на 8 px вверх, вниз и вправо (подпись и соседний чип не накрывает), строки меню, селекторов, чеклиста выдачи и списка чатов — не ниже 44 px.
+- `:hover` кнопок, вкладок, счётчиков, пунктов меню и сайдбара действует только при `(hover: hover)` — на сенсорном экране не залипает после тапа.
+
+В ките ничего не срабатывает по `pointerdown` / `mousedown`, кроме «Ответить» в карточке звонка (намеренно, чтобы не потерять звонок) — выбор везде по `click`, `pointerdown` только у своих жестов (перетаскивание, долгое нажатие, ручки ширины).
+
 ## Выдача заказов (самовывоз)
 
 `createPickupDesk(el, { orders, onIssue, onCall, requireChecklist? })` — рабочее место выдачи: поиск (№, 4+ цифры телефона, имя), очередь, карточка с проверкой состава и две кнопки: «Напечатать ФЧ и выдать» (`onIssue(order, { print: true })`) и «Выдать». `createQueueBoard(el, { cooking, ready, sound?, showMinutes?, pageSize? })` — экран очереди для клиентов. Заказ: `{ id, no, name, phone, brand, total, pay, paid, fiscal, readyAt, eta, items: [{ name, qty, done }] }`; `done` — позиция приготовлена (прогресс), `packed` — проверена при выдаче. Опции: `issueCooking` (выдача готовящегося заказа), `beforeIssue(order, { print, cooking })` (`false` — отмена; так же отменяет `onIssue`, вернувший `false`), `issueLabels(order)` → `{ print, plain, hidePrint }`. Поля заказа: `accent` (цвет полосы слева; тогда просрочка — бейдж «просрочен N мин»), `dueAt` (обещанное время готовящегося). Выданные за смену: `issued: true`, `issuedAt` — в очереди не показываются и в остальных счётчиках не считаются; четвёртый счётчик «Выдано» (серый) включает фильтр — только выданные, новые сверху, в строке «выдан 16:35»; поиск (номер, цифры телефона, имя, сканер) находит и выданные — отдельной секцией с пометкой «выдан», единственное совпадение открывает карточку; карточка выданного — без кнопок выдачи, с плашкой «Выдан в 16:35», состав только для чтения, «Позвонить» остаётся. После `onIssue` кит сам помечает заказ выданным (до `setOrders` из приложения). React: `<PickupDesk orders onIssue … />` и `<QueueBoard cooking ready … />` — новые `orders` применяются через `setOrders`. Пример: `demo/pickup.html`.
@@ -1181,6 +1192,7 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 | `getTheme(root?)` | текущая тема контейнера: `light`, `dark` или `auto` (читает `data-b24-theme`, по умолчанию `light`); ставит тему `setTheme(theme, root?)` |
 | `getLocale()` | язык подписей: `ru`, `en` или добавленный через `addMessages` (см. «Язык подписей») |
 | `readJsonConfig<T>(el, attr = 'b24Filter')` | читает JSON-конфиг из `<script type="application/json">` внутри `el` или из элемента по селектору в атрибуте (`data-b24-filter="#config"`); `null`, если конфига нет |
+| `installTouchGuard(options?): () => void`, `hasTouch()` | страж касаний для сенсорных экранов: гасит нажатия при прокрутке и остановке инерции (см. «Сенсорный экран»); `init()` ставит его сам на устройствах с касанием |
 | `warnLayout(root?): number` | пишет замечания `checkLayout()` о компоновке шапки в консоль (по разу на элемент) и возвращает их число. `init()` вызывает её сам; выключить — `<html data-b24-layout-check="off">` |
 | `scrollIntoCenter(row, item, smooth?)` | прокручивает ряд `row` так, чтобы `item` стоял по центру (у краёв прижимается к началу или концу); так ведёт себя `stagePicker` |
 | `autoResize(textarea): () => void` | высота поля по тексту с учётом рамки; прокрутка появляется, только когда поле упёрлось в `max-height`. Возвращает отписку |
@@ -1315,6 +1327,8 @@ B24UI.t('Выбрано {n} из {m}', { n: 2, m: 5 }); // для своих п�
 | `data-b24-wallpaper` | `<html>` | кит ставит сам после `setAirWallpaper`: `light`, `dark` или `unknown` (по яркости обоев) |
 | `data-b24-embed` | `<html>` | страница без оболочки; `="off"` — не считать embed |
 | `data-b24-layout-check="off"` | `<html>` | выключает проверку компоновки шапки в консоли (только для старых экранов) |
+| `data-b24-touch-guard="off"` | `<html>` | не ставить страж касаний из `init()` (см. «Сенсорный экран») |
+| `data-b24-pointer` | `<html>` | кит ставит сам: `touch` или `mouse` — последнее устройство ввода |
 | `data-b24-storage="Путь.к.объекту"` | `<script src="b24ui.js">` | путь в `window` к хранилищу состояния `{ get, set }` вместо `localStorage` (то же — `window.B24UI_CONFIG = { storage }`) |
 
 ## Соглашения по классам

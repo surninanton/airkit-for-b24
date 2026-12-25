@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Сенсорный экран — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+  <style>
+    .demo-touch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    @media (max-width: 768px) { .demo-touch { grid-template-columns: minmax(0, 1fr); } }
+    .demo-touch__list { height: 420px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; touch-action: pan-y; overscroll-behavior: contain; }
+    .demo-touch__log { min-height: 64px; font-family: var(--b24-font-mono, monospace); font-size: 13px; white-space: pre-wrap; }
+  </style>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1200px">
+    <div id="header"></div>
+    <div class="demo-touch">
+      <section class="b24-card">
+        <h2 class="b24-h3">Длинный список</h2>
+        <p class="b24-text-sm b24-text-secondary">Листайте пальцем, останавливайте инерцию касанием — счётчик выборов не должен расти. Обычный тап выбирает.</p>
+        <div class="demo-touch__list" id="list"></div>
+        <div class="b24-row" style="margin-top: 12px; gap: 12px; align-items: center">
+          <span class="b24-badge b24-badge--primary">Выборов: <b id="count">0</b></span>
+          <span class="b24-badge">Погашено стражем: <b id="suppressed">0</b></span>
+          <button type="button" class="b24-btn b24-btn--secondary b24-btn--sm" id="reset">Сбросить</button>
+        </div>
+      </section>
+      <section class="b24-card">
+        <h2 class="b24-h3">Чеклист и мелкие цели</h2>
+        <p class="b24-text-sm b24-text-secondary">Позиции состава, крестики тегов и чипов: при пальце (<code>pointer: coarse</code>) зона нажатия не меньше 40 px.</p>
+        <div class="b24-pickup" style="display: block">
+          <div class="b24-pickup__items" id="items"></div>
+        </div>
+        <div class="b24-row" style="margin-top: 16px; flex-wrap: wrap; gap: 8px" id="tags"></div>
+        <h3 class="b24-h4" style="margin-top: 20px">Журнал событий</h3>
+        <div class="demo-touch__log b24-card b24-card--flat" id="log"></div>
+      </section>
+    </div>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  B24UI.createPageHeader(document.getElementById('header'), {
+    menu: [{ label: 'Сенсорный экран', href: '#', active: true }],
+    title: 'Касания: прокрутка без ложных нажатий',
+  });
+  const log = document.getElementById('log');
+  const say = (s) => { log.textContent = `${new Date().toLocaleTimeString()} ${s}\n${log.textContent}`.split('\n').slice(0, 8).join('\n'); };
+  // страж уже стоит из init() на устройствах с касанием; здесь ставим явно, чтобы считать погашенные нажатия
+  let suppressed = 0;
+  window.demoTouch = { selects: 0, suppressed: 0, toggles: 0 };
+  B24UI.installTouchGuard({ onSuppress: (_e, reason) => { suppressed++; window.demoTouch.suppressed = suppressed; document.getElementById('suppressed').textContent = String(suppressed); say(`погашено нажатие: ${reason}`); } });
+
+  const names = ['Айгуль Сафина', 'Булат Хакимов', 'Венера Галиева', 'Данис Шакиров', 'Земфира Юсупова', 'Ильнур Гатин', 'Камиля Фахрутдинова', 'Ленар Мингазов'];
+  const list = document.getElementById('list');
+  let count = 0;
+  for (let i = 1; i <= 60; i++) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'b24-pickup__order is-ok'; b.dataset.id = `r${i}`;
+    b.innerHTML = `<span class="b24-pickup__no">№${100 + i}</span><span class="b24-pickup__who">${names[i % names.length]}</span><span class="b24-pickup__wait">${i * 3 % 40} мин</span><span class="b24-pickup__meta">${500 + i * 10} ₽ · Картой</span>`;
+    b.addEventListener('click', () => { count++; window.demoTouch.selects = count; document.getElementById('count').textContent = String(count); list.querySelectorAll('.is-selected').forEach((x) => x.classList.remove('is-selected')); b.classList.add('is-selected'); say(`выбран ${b.dataset.id}`); });
+    list.append(b);
+  }
+  document.getElementById('reset').addEventListener('click', () => { count = 0; suppressed = 0; window.demoTouch = { selects: 0, suppressed: 0, toggles: 0 }; document.getElementById('count').textContent = '0'; document.getElementById('suppressed').textContent = '0'; log.textContent = ''; });
+
+  const items = document.getElementById('items');
+  ['Сет «Бора Бора»', 'Ролл с мидиями', 'Соус соевый', 'Имбирь', 'Васаби'].forEach((name) => {
+    const row = document.createElement('button');
+    row.type = 'button'; row.className = 'b24-pickup__item'; row.setAttribute('aria-pressed', 'false');
+    row.innerHTML = `<span class="b24-pickup__box" aria-hidden="true"></span><span class="b24-pickup__iname">${name}</span>`;
+    row.addEventListener('click', () => { const on = row.classList.toggle('is-done'); row.setAttribute('aria-pressed', String(on)); row.querySelector('.b24-pickup__box').innerHTML = on ? B24UI.icon('check', { size: 16 }) : ''; window.demoTouch.toggles++; say(`${name}: ${on ? 'отмечено' : 'снято'}`); });
+    items.append(row);
+  });
+  const tags = document.getElementById('tags');
+  ['Курьеры', 'Операторы', 'Кухня', 'Админы'].forEach((name) => {
+    const tag = document.createElement('span');
+    tag.className = 'b24-tag';
+    tag.innerHTML = `${name} <button type="button" class="b24-tag__remove" aria-label="Убрать ${name}">${B24UI.icon('close', { size: 12 })}</button>`;
+    tag.querySelector('button').addEventListener('click', () => { tag.remove(); say(`убран тег ${name}`); });
+    tags.append(tag);
+  });
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>

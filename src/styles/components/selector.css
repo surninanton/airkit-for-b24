@@ -37,8 +37,8 @@
   color: var(--b24-text-primary);
   background: transparent; border: 0; border-radius: var(--b24-radius-sm); cursor: pointer;
 }
-.b24-dialog__item:hover,
 .b24-dialog__item.is-active { background: var(--b24-bg-hover); }
+@media (hover: hover) { .b24-dialog__item:hover { background: var(--b24-bg-hover); } }
 .b24-dialog__item[aria-selected="true"] { background: var(--b24-color-soft-blue-3); }
 .b24-dialog__item[aria-selected="true"].is-active { background: var(--b24-color-soft-blue-2); }
 .b24-dialog__item[aria-disabled="true"] { opacity: 0.5; cursor: default; }

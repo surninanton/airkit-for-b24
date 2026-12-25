@@ -31,7 +31,7 @@
   text-decoration: none;
   transition: color var(--b24-duration-fast);
 }
-.b24-tabs__item:hover { color: var(--b24-text-primary); }
+@media (hover: hover) { .b24-tabs__item:hover { color: var(--b24-text-primary); } }
 .b24-tabs__item::after {
   content: "";
   position: absolute;
@@ -78,7 +78,7 @@
 .b24-tabs--glass .b24-tabs__item { height: 26px; padding: 0 10px; font-size: var(--b24-font-size-sm); border-radius: 6px; }
 .b24-tabs--glass .b24-tabs__item::after { display: none; }
 .b24-tabs--glass .b24-tabs__item { color: var(--b24-glass-text-secondary); }
-.b24-tabs--glass .b24-tabs__item:hover { color: var(--b24-glass-text); }
+@media (hover: hover) { .b24-tabs--glass .b24-tabs__item:hover { color: var(--b24-glass-text); } }
 .b24-tabs--glass .b24-tabs__item[aria-selected="true"],
 .b24-tabs--glass .b24-tabs__item.is-active { background: rgba(255, 255, 255, 0.92); color: #333; }
 

@@ -33,6 +33,7 @@ import { setAutoInit, setAutoDestroy } from './dom';
 import { initTopnavMore } from './topnav-more';
 import { initChatLayout } from './chat-layout';
 import { enableStickyHead, watchShellScroll } from './grid-core';
+import { installTouchGuard, hasTouch } from './touch';
 
 /**
  * Декларативная инициализация по data-атрибутам (удобно для PHP/Jinja-шаблонов):
@@ -119,6 +120,8 @@ export function destroyAuto(root: ParentNode): void {
 export function init(root: ParentNode = document): void {
   if (root === document) { watchShellScroll(); watchShellMenu(); }
   if (root === document) initEmbed();     // ?embed=1, window.name='b24-embed' или <html data-b24-embed>: страница без оболочки
+  // сенсорный экран: прокрутка пальцем и остановка инерции не нажимают кнопки и строки (<html data-b24-touch-guard="off"> — выключить)
+  if (root === document && hasTouch() && document.documentElement.dataset.b24TouchGuard !== 'off') installTouchGuard();
   root.querySelectorAll<HTMLElement>('[data-b24-dropdown]').forEach((trigger) => {
     if (trigger.dataset.b24Ready) return;
     const popup = document.querySelector<HTMLElement>(trigger.dataset.b24Dropdown!);

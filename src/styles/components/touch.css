@@ -1,0 +1,27 @@
+/* ── Сенсорный экран: прокрутка, цели нажатия ─────────────
+ * Киоск и планшет. Прокручиваемые области кита не тянут за собой страницу (overscroll-behavior: contain),
+ * вертикальные списки листаются только по вертикали (touch-action: pan-y), мелкие × и иконки получают зону нажатия ≥ 40 px.
+ * Страж касаний (installTouchGuard) гасит нажатия при прокрутке — см. src/js/touch.ts. */
+.b24-root :where(.b24-modal__body, .b24-sidepanel__body, .b24-menu, .b24-context-menu, .b24-dropdown, .b24-popover, .b24-filter-popup, .b24-dialog__list,
+  .b24-chat-list, .b24-chat-feed, .b24-chat__aside, .b24-chat__center, .b24-chat-aside__body, .b24-chat-mention-list, .b24-chat-composer__tpl-results,
+  .b24-member-list__items, .b24-emoji__grid, .b24-emoji__gifs, .b24-notify__list, .b24-task__scroll, .b24-task__history, .b24-logs__list, .b24-grid-settings__list,
+  .b24-tpl-lib__list, .b24-tpl-pop__list, .b24-chan-cat__list, .b24-wallpicker__grid, .b24-sidebar, .b24-shell__aside),
+.b24-modal, .b24-sidepanel, .b24-context-menu { overscroll-behavior: contain; }
+/* вертикальные списки и панели: палец листает только вверх-вниз, без случайного горизонтального сдвига и масштаба.
+ * Шторку (.b24-sidepanel) не трогаем: у неё свой жест «потянуть вниз», и WebKit пересекает touch-action по всей цепочке предков */
+.b24-root :where(.b24-pickup__left, .b24-pickup__list, .b24-pickup__items, .b24-pickup__detail, .b24-chat-list, .b24-chat-feed, .b24-chat-mention-list, .b24-menu, .b24-dialog__list,
+  .b24-member-list__items, .b24-sidebar, .b24-shell__aside, .b24-modal__body, .b24-notify__list, .b24-task__scroll) { touch-action: pan-y; }
+/* палец: мелкие × и иконки получают зону нажатия через ::after (сам значок не меняется).
+ * :where(...) с нулевой специфичностью: position: relative только там, где позиция не задана, абсолютные кнопки остаются на месте */
+@media (pointer: coarse) {
+  :where(.b24-root .b24-tag__remove, .b24-root .b24-chip__remove, .b24-root .b24-chat-attchip__remove, .b24-root .b24-alert__close, .b24-root .b24-popover__close,
+    .b24-root .b24-chat-search__clear, .b24-root .b24-filter-popup__remove, .b24-root .b24-grid-panel__clear, .b24-root .b24-sidepanel__close, .b24-root .b24-chat-composer__gif-x,
+    .b24-root .b24-chat-composer__reply-x, .b24-root .b24-toast__close, .b24-root .b24-btn--icon.b24-btn--sm, .b24-root .b24-btn--icon.b24-btn--xs) { position: relative; }
+  /* одиночные «закрыть» и иконки: зона 40 × 40 */
+  :where(.b24-root .b24-alert__close, .b24-root .b24-popover__close, .b24-root .b24-chat-search__clear, .b24-root .b24-filter-popup__remove, .b24-root .b24-grid-panel__clear,
+    .b24-root .b24-sidepanel__close, .b24-root .b24-chat-composer__gif-x, .b24-root .b24-chat-composer__reply-x, .b24-root .b24-toast__close,
+    .b24-root .b24-btn--icon.b24-btn--sm, .b24-root .b24-btn--icon.b24-btn--xs)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)); }
+  /* × у тегов и чипов стоят вплотную к подписи и друг к другу: зона растёт вверх, вниз и вправо, подпись не накрывает */
+  :where(.b24-root .b24-tag__remove, .b24-root .b24-chip__remove, .b24-root .b24-chat-attchip__remove)::after { content: ""; position: absolute; inset: -8px -8px -8px -2px; }
+  .b24-root :where(.b24-pickup__item, .b24-menu__item, .b24-dialog__item, .b24-sidebar__item, .b24-chat-list__item) { min-height: 44px; }
+}

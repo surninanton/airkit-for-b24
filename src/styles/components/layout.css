@@ -115,7 +115,7 @@
   cursor: pointer;
   transition: background-color var(--b24-duration-fast);
 }
-.b24-sidebar__item:hover { background: rgba(255, 255, 255, 0.12); }
+@media (hover: hover) { .b24-sidebar__item:hover { background: rgba(255, 255, 255, 0.12); } }
 .b24-sidebar__item[aria-current="page"],
 .b24-sidebar__item[aria-current="true"],
 .b24-sidebar__item.is-active { background: rgba(255, 255, 255, 0.3); }
@@ -150,7 +150,7 @@
   cursor: pointer;
   transition: background-color var(--b24-duration-fast), color var(--b24-duration-fast);
 }
-.b24-topnav__item:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+@media (hover: hover) { .b24-topnav__item:hover { color: #fff; background: rgba(255, 255, 255, 0.12); } }
 /* пункт-кнопка (вкладки на одной странице: data-b24-tab) — без оформления браузера */
 button.b24-topnav__item { appearance: none; margin: 0; border: 0; background: transparent; font: inherit; font-size: var(--b24-font-size-md); }
 .b24-topnav__item[aria-current="page"],
