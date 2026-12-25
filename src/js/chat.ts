@@ -2660,7 +2660,8 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     const pos = input.selectionStart;
     if (input.selectionEnd !== pos) { mClose(); return; }
     const esc = trigger.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const m = new RegExp(`(?:^|\\s)${esc}([^\\s]*(?: [^\\s]*)?)$`).exec(input.value.slice(0, pos));
+    // в запрос не пускаем сам триггер: иначе «@Оператор @» совпадает с первого «@» и список для второго не открывается
+    const m = new RegExp(`(?:^|\\s)${esc}([^\\s${esc}]*(?: [^\\s${esc}]*)?)$`).exec(input.value.slice(0, pos));
     if (!m) { mClose(); return; }
     const query = m[1];
     mToken = { start: pos - query.length - trigger.length, end: pos, query };
