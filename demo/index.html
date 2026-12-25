@@ -192,6 +192,13 @@
           <button class="b24-btn b24-btn--tinted-danger" id="toast-err">Toast: ошибка</button>
           <button class="b24-btn b24-btn--plain" id="toast-undo">Toast с действием</button>
         </div>
+        <div class="b24-row" style="margin-top:10px;align-items:center" id="result-row">
+          <button class="b24-btn b24-btn--success" id="result-ok">Результат: оплата успешна</button>
+          <button class="b24-btn b24-btn--danger" id="result-err">Результат: ошибка</button>
+          <button class="b24-btn b24-btn--secondary" id="result-warn">Результат: предупреждение</button>
+          <button class="b24-btn b24-btn--glass" id="result-glass" style="background:#1f3a6e">Стекло</button>
+          <span id="result-static" style="display:inline-flex;gap:10px;margin-left:auto"></span>
+        </div>
         <pre class="demo-code">const ok = await B24UI.confirm('Удалить сделку?', { danger: true, okText: 'Удалить' });
 B24UI.toast('Сделка сохранена', { type: 'success' });
 B24UI.openSidePanel({ title: 'Сделка #42', content: node, air: true });</pre>
@@ -890,6 +897,12 @@ B24UI.stagePicker(el, { stages: [{ id: 'new', title: 'Новая', color: '#2fc6
       ],
     }).result.then(() => B24UI.toast('Окно закрыто'));
   });
+  // результат операции: showResult + статичные иконки resultIconHtml
+  document.getElementById('result-ok').addEventListener('click', () => B24UI.showResult({ type: 'success', title: 'Оплата успешна', subtitle: '2 490 ₽ · Заказ №9061' }).then((r) => B24UI.toast(`Закрыто: ${r}`)));
+  document.getElementById('result-err').addEventListener('click', () => B24UI.showResult({ type: 'error', title: 'Оплата не прошла', subtitle: 'Банк отклонил карту', autoClose: 0, actions: [{ text: 'Повторить', variant: 'primary', onClick: () => new Promise((r) => setTimeout(r, 600)) }, { text: 'Отмена', variant: 'link' }] }));
+  document.getElementById('result-warn').addEventListener('click', () => B24UI.showResult({ type: 'warning', title: 'Чек не напечатан', subtitle: 'Оплата прошла, принтер не отвечает', autoClose: 5000 }));
+  document.getElementById('result-glass').addEventListener('click', () => B24UI.showResult({ type: 'success', title: 'Оплата успешна', subtitle: '2 490 ₽ · наличными', glass: true }));
+  document.getElementById('result-static').innerHTML = ['success', 'error', 'warning'].map((t) => B24UI.resultIconHtml(t, { size: 28, animate: false })).join('');
   document.getElementById('open-confirm').addEventListener('click', async () => {
     const ok = await B24UI.confirm('Сделка будет удалена без возможности восстановления.', { title: 'Удалить сделку?', okText: 'Удалить', danger: true });
     B24UI.toast(ok ? 'Сделка удалена' : 'Отменено', { type: ok ? 'danger' : 'default' });

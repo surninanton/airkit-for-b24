@@ -17,7 +17,10 @@ test('выдача: поиск по цифрам телефона, провер�
   // чек уже пробит — «Напечатать ФЧ и выдать» недоступна
   await expect(desk.locator('[data-issue="print"]')).toBeDisabled();
   await desk.locator('[data-issue="plain"]').click();
-  await expect(page.locator('.b24-toast', { hasText: '№19 выдан' })).toBeVisible();
+  // после выдачи — окно результата с галочкой (showResult), закрывается само
+  await expect(page.locator('.b24-result--success .b24-result__title')).toHaveText('Заказ №19 выдан');
+  await page.locator('.b24-result').click();
+  await expect(page.locator('.b24-result')).toHaveCount(0);
   await expect(desk.locator('.b24-pickup__order')).toHaveCount(5);
   expect(errors()).toEqual([]);
 });
@@ -31,7 +34,9 @@ test('выдача: заказ с оплатой на месте — две кн
   for (const it of await desk.locator('.b24-pickup__item').all()) await it.click();
   await expect(desk.locator('[data-issue="print"]')).toBeEnabled();
   await desk.locator('[data-issue="print"]').click();
-  await expect(page.locator('.b24-toast', { hasText: 'чек отправлен на печать' })).toBeVisible();
+  await expect(page.locator('.b24-result__subtitle')).toHaveText('Чек отправлен на печать');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.b24-result')).toHaveCount(0);
   // готовящийся
   await desk.locator('.b24-pickup__search').fill('24');
   await expect(desk.locator('[data-issue="plain"]')).toBeDisabled();

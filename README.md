@@ -839,6 +839,25 @@ B24UI.setToastInterceptor((message, o) => (message === 'шум' ? false : { ...o
 
 `toast(text, { onClose, key })`: `onClose(reason)` вызывается один раз, `reason` — `'user'` (крестик), `'action'` (кнопка действия), `'action2'` (вторая кнопка без меню), `'snooze'` (пункт меню второй кнопки), `'timeout'`, `'limit'` (вытеснен, когда в стопке больше `TOAST_LIMIT`), `'api'` (`handle.close()`). Постоянное уведомление (`duration: 0`) запоминает «закрыто пользователем» по `reason === 'user'`. `key` — ключ дедупликации: тост с тем же ключом не плодится, а обновляет текст и счётчик ×N (без `key` — по типу и тексту).
 
+## Результат операции
+
+Короткое окно «Оплата успешна» с рисующейся галочкой, как на платёжном терминале, для кассы и выдачи: вместо обычного `alert('Готово')`.
+
+```js
+await B24UI.showResult({ type: 'success', title: 'Оплата успешна', subtitle: '2 490 ₽ · Заказ №9061' });   // закроется через 3 с
+const r = B24UI.showResult({
+  type: 'error', title: 'Оплата не прошла', subtitle: 'Банк отклонил карту', autoClose: 0,
+  actions: [{ text: 'Повторить', variant: 'primary', onClick: retry }, { text: 'Отмена', variant: 'link' }],
+  onClose: (reason) => …,
+});
+r.close(); r.result.then((reason) => …);      // reason: 'timeout' | 'user' | 'action' | 'api'
+```
+
+- `type`: `success` — зелёный круг и галочка, `error` — красный с крестиком, `warning` — жёлтый с «!». Кольцо прорисовывается, круг наливается, знак рисуется штрихом (≈0,9 с); при `prefers-reduced-motion` или `animate: false` иконка показывается сразу.
+- `autoClose` (по умолчанию 3000 мс, `0` — не закрывать): внизу окна убывает полоса прогресса. Клик по окну или подложке, Esc и Enter закрывают раньше (`dismissible: false` — только таймер, кнопки и `close()`). Кнопки `actions` — как у `modal()`: `onClick` может вернуть промис (кнопка в состоянии загрузки), `closes: false` оставляет окно.
+- `glass: true` — стеклянное окно для тёмных обоев, по умолчанию светлое. Хэндл — thenable: `await showResult(...)` даёт причину закрытия.
+- Та же иконка в своё окно или состояние «Оплачено»: `resultIconHtml(type, { animate, size })` (строка) или `createResultIcon(host, { type, animate, size })` → `{ element, setType, replay, destroy }`; размер — `--b24-result-size`. React: `<ResultIcon type animate size />`, окно — `showResult` из `airkit-for-b24/react`.
+
 ## Обои страницы и читаемость
 
 Любая фоновая картинка делает интерфейс нечитаемым, если не подложить под текст затемнение (scrim) и размытие. `B24UI.setAirWallpaper(src, { strength })` ставит картинку фоном Air и сама подбирает их:

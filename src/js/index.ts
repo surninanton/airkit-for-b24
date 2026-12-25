@@ -1,5 +1,6 @@
 export { toast, setToastDefaults, setToastInterceptor, trackToastAvoid, type ToastInterceptor, TOAST_LIMIT, type ToastDefaults, type ToastOptions, type ToastHandle, type ToastType, type ToastCloseReason } from './toast';
 export { modal, confirm, alert, prompt, type PromptOptions, type ModalOptions, type ModalHandle, type ModalButton } from './modal';
+export { showResult, createResultIcon, resultIconHtml, type ResultType, type ResultReason, type ResultOptions, type ResultAction, type ResultHandle, type ResultIconOptions, type ResultIconHandle } from './result';
 export { openSidePanel, closeAllSidePanels, enhanceSheet, isSheetMode, type SidePanelOptions, type SidePanelHandle } from './sidepanel';
 export { dropdown, type DropdownOptions, type DropdownHandle } from './dropdown';
 export { initTabs } from './tabs';

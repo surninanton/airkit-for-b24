@@ -59,7 +59,7 @@
     onNotFound: (q) => B24UI.toast(`Заказ «${q}» не найден`, { type: 'warning' }),
     onIssue: (o, { print }) => {
       orders = orders.filter((x) => x.id !== o.id);
-      B24UI.toast(`№${o.no} выдан${print ? ', чек отправлен на печать' : ''}`, { type: 'success' });
+      B24UI.showResult({ type: 'success', title: `Заказ №${o.no} выдан`, subtitle: print ? 'Чек отправлен на печать' : undefined, autoClose: 2500 });
       queue.setOrders(split());
     },
   });

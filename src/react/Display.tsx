@@ -5,6 +5,7 @@ import type { IconName } from '../icons';
 import { cx } from './utils';
 import { avatarColor as colorFor, initials } from '../js/avatar';
 import { t } from '../js/i18n';
+import { resultIconHtml, type ResultType } from '../js/result';
 
 export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'violet' | 'gray';
 
@@ -310,4 +311,9 @@ export function Chip({ children, href, id, avatar, onRemove }: { children: React
     </>
   );
   return href ? <a className="b24-chip" href={href} target="_top">{inner}</a> : <span className="b24-chip">{inner}</span>;
+}
+
+/** Иконка результата операции (круг с галочкой / крестиком / «!», знак рисуется анимацией); окно — showResult() */
+export function ResultIcon({ type = 'success', animate = true, size, className }: { type?: ResultType; animate?: boolean; size?: number; className?: string }) {
+  return <span className={cx('b24-result-icon-host', className)} dangerouslySetInnerHTML={{ __html: resultIconHtml(type, { animate, size }) }} />;
 }
