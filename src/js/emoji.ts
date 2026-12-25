@@ -93,7 +93,10 @@ export interface GifItem {
 export interface GifsOptions {
   /** поиск: q = '' — популярные; page с 1 */
   search: (q: string, page: number) => Promise<{ items: GifItem[]; hasNext: boolean }>;
-  onGif: (item: GifItem) => void;
+  /** выбранная GIF (без attach — обязателен) */
+  onGif?: (item: GifItem) => void;
+  /** в поле ответа (createChatComposer): выбор не вызывает onGif, а прикрепляет GIF к полю — плашка над вводом, уходит с текстом в onSend (ctx.gif) */
+  attach?: boolean;
   /** подпись провайдера мелко внизу («Powered by KLIPY») */
   credit?: string;
   /** подсказка поля поиска (по умолчанию «Поиск GIF») */
@@ -430,7 +433,7 @@ export function openEmojiPicker(anchor: HTMLElement, options: EmojiPickerOptions
       const item = b && items.find((x) => x.id === b.dataset.gif);
       if (!item) return;
       rememberGif(item);
-      gf.onGif(item);
+      gf.onGif?.(item);
       if (options.closeOnSelect !== false) float.close();
     });
     gGrid.addEventListener('keydown', (e) => {

@@ -301,17 +301,13 @@
     emoji: true,
     // вкладка «GIF» в панели эмодзи: поиск (здесь — заглушка с задержкой), чипы, подпись провайдера; выбранный — сообщением без пузыря
     gifs: {
-      credit: 'Powered by KLIPY', chips: ['спасибо', 'привет', 'ура', 'ок', 'котик', 'грусть'],
+      credit: 'Powered by KLIPY', chips: ['спасибо', 'привет', 'ура', 'ок', 'котик', 'грусть'], attach: true,
       search: async (q, page) => {
         await new Promise((r) => setTimeout(r, 300));
         if (q === 'ошибка') throw new Error('demo');
         const n = q === 'zzz' ? 0 : 12;
         const items = Array.from({ length: n }, (_, i) => { const k = (page - 1) * n + i; const w = 200, hgt = [150, 200, 120, 260][k % 4]; return { id: `${q || 'top'}-${k}`, preview: '', poster: gifPoster(w, hgt, k, q), width: w, height: hgt, label: `${q || 'GIF'} ${k + 1}` }; });
         return { items, hasNext: page < 3 };
-      },
-      onGif: (g) => {
-        feeds[active] = [...feeds[active], { id: `g${Date.now()}`, dir: 'out', time: new Date(), status: 'sent', attachments: [{ type: 'gif', url: g.preview, poster: g.poster, width: g.width, height: g.height, label: g.label }] }];
-        feed.setMessages(feeds[active]);
       },
     },
     onPoll: async () => {
@@ -391,11 +387,12 @@
       }
       const isNote = ctx.mode === 'note';
       const atts = ctx.attachments.map((a) => (a.thumb ? { type: 'photo', url: a.thumb, name: a.name } : { type: 'file', url: '#', name: a.name, size: a.size }));
+      if (ctx.gif) atts.unshift({ type: 'gif', url: ctx.gif.preview, poster: ctx.gif.poster, width: ctx.gif.width, height: ctx.gif.height, label: ctx.gif.label });
       const m = { id: `n${msgId++}`, dir: isNote ? 'note' : 'out', author: 'Оператор Елена', time: new Date(), text, attachments: atts, status: isNote ? undefined : 'sending', ...(ctx.important ? { important: { ...ctx.important, ...(ctx.important.ack ? { acked: { done: 0, total: 5 } } : {}) } } : {}) };
       if (ctx.important) window.__imp_calls.push(`send:${ctx.important.color}:${ctx.important.ack}`);
       feeds[active] = [...(feeds[active] ?? []), m];
       feed.setMessages(feeds[active]);
-      if (!isNote) list.update(active, { preview: text || 'Файл', previewOut: true, time: new Date(), unread: 0 });
+      if (!isNote) list.update(active, { preview: ctx.gif ? `GIF${text ? ` · ${text}` : ''}` : text || 'Файл', previewOut: true, time: new Date(), unread: 0 });
       if (isNote) return resolve();
       setTimeout(() => {
         const fail = /ошибк/i.test(text);

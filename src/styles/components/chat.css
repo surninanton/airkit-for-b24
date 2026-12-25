@@ -770,3 +770,12 @@ button.b24-chat-msg__acked:focus-visible { outline: 2px solid var(--b24-focus-co
 .b24-chat-msg__author.is-clickable:hover { text-decoration: underline; }
 .b24-chat-msg > .b24-avatar.is-clickable:focus-visible, .b24-chat-msg__author.is-clickable:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 2px; border-radius: 4px; }
 .b24-chat-msg > .b24-avatar.is-clickable:focus-visible { border-radius: 50%; }
+/* GIF, прикреплённая к полю ответа (gifs.attach / setGif) */
+.b24-chat-composer__gif-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 6px; background: var(--b24-bg-surface-2, #f1f4f7); border-radius: 10px; }
+.b24-chat-composer__gif-bar[hidden] { display: none; }
+.b24-chat-composer__gif-thumb { position: relative; flex: 0 0 auto; height: 64px; max-width: 120px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--b24-bg-surface-3); }
+.b24-chat-composer__gif-thumb > video, .b24-chat-composer__gif-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.b24-chat-composer__gif-thumb::after { content: "GIF"; position: absolute; top: 4px; left: 4px; padding: 0 4px; font-size: 9px; font-weight: var(--b24-font-weight-semibold); line-height: 13px; letter-spacing: 0.04em; color: #fff; background: rgba(0, 0, 0, 0.5); border-radius: 3px; }
+.b24-chat-composer.is-editing .b24-chat-composer__gif-bar { display: none; }
+/* GIF с подписью: в пузыре сверху, текст под ней */
+.b24-chat-msg:not(.is-sticker) .b24-chat-msg__atts .b24-chat-att--gif { border-radius: 10px; max-width: 100%; }

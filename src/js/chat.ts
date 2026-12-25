@@ -17,7 +17,7 @@ import { createAudioPlayer } from './audio-player';
 import { createMicMeter } from './phone';
 import { storageGet, storageSet } from './storage';
 import { intlLocale, t } from './i18n';
-import { attachEmojiPicker, openEmojiPicker, type StickersOptions, type GifsOptions } from './emoji';
+import { attachEmojiPicker, openEmojiPicker, type StickersOptions, type GifsOptions, type GifItem } from './emoji';
 import { showFloat } from './float';
 import { toast } from './toast';
 import { openLightbox, type GalleryItem } from './site';
@@ -1272,7 +1272,9 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   const replyBlock = (m: ChatMessage): HTMLElement => {
     const r = m.replyTo!;
     const kinds: Record<string, string> = { photo: t('Фото'), file: t('Файл'), voice: t('Голосовое сообщение'), video: t('Видео'), geo: t('Геоточка'), sticker: t('Стикер'), gif: 'GIF', poll: t('Опрос'), task: t('Задача') };
-    const body = r.text?.trim() ? (options.formatting ? toPlain(r.text) : r.text) : r.attachment ? kinds[r.attachment] ?? r.attachment : '';
+    const txt = r.text?.trim() ? (options.formatting ? toPlain(r.text) : r.text) : '';
+    const kind = r.attachment ? kinds[r.attachment] ?? r.attachment : '';
+    const body = txt && kind && r.attachment === 'gif' ? `${kind} · ${txt}` : txt || kind;
     const el = h('div', { class: `b24-chat-msg__reply${r.quote ? ' is-quote' : ''}`, role: 'button', tabindex: '0', 'data-reply-id': r.id, title: t('Перейти к сообщению') },
       r.quote ? html(icon('quote', { size: 12 })) : '', r.author ? h('span', { class: 'b24-chat-msg__reply-author' }, r.author) : '', h('span', { class: 'b24-chat-msg__reply-text' }, body));
     const go = () => goTo(r.id, m);
@@ -1971,6 +1973,8 @@ export interface ChatSendContext {
   important?: { color: ChatImportantColor; ack: boolean };
   /** отложенная отправка: время, unix ms (sendMenu.schedule); сообщение нужно поставить в очередь на сервере, а не в ленту */
   scheduleAt?: number;
+  /** GIF, прикреплённая к полю (gifs.attach / composer.setGif): уходит одним сообщением с текстом; после отправки снимается */
+  gif?: GifItem;
 }
 export interface ChatMentionCandidate { id: string; name: string; avatar?: string; caption?: string }
 export interface ChatMentionsOptions {
@@ -2089,7 +2093,8 @@ export interface ChatComposerOptions {
   emoji?: boolean;
   /** стикеры: в панели эмодзи (emoji: true) вкладки «Эмодзи | Стикеры»; паки — массив или загрузка при первом открытии вкладки; клик по стикеру — onSticker(item, pack) и панель закрывается. Недавние — в хранилище кита ('b24-stickers:recent', до 20) */
   stickers?: StickersOptions;
-  /** GIF: вкладка «GIF» в панели эмодзи — поиск через ваш API (Klipy / Tenor), чипы быстрых запросов, недавние ('b24-gifs:recent'); клик — onGif(item) */
+  /** GIF: вкладка «GIF» в панели эмодзи — поиск через ваш API (Klipy / Tenor), чипы быстрых запросов, недавние ('b24-gifs:recent'); клик — onGif(item),
+   *  а с attach: true — GIF прикрепляется к полю (плашка над вводом, фокус в поле) и уходит в onSend одним сообщением с текстом: ctx.gif */
   gifs?: GifsOptions;
   /** кнопка «Опрос» (значок chart) рядом со скрепкой; клик — onPoll (обычно открыть pollDialog() и отправить результат) */
   onPoll?: () => void;
@@ -2113,6 +2118,9 @@ export interface ChatComposerHandle {
   startVoice(): void;
   cancelVoice(): void;
   isRecording(): boolean;
+  /** GIF к сообщению (gifs.attach): плашка-превью над полем с × «Убрать GIF», фокус в поле; одна на сообщение, новая заменяет; null — убрать. onSend получит ctx.gif */
+  setGif(item: GifItem | null): void;
+  getGif(): GifItem | null;
   /** панель «Ответ: Автор — текст…» над полем (с ✕), фокус в поле; null — убрать. onSend получит ctx.replyTo / ctx.reply */
   setReply(reply: ChatReplyDraft | null): void;
   getReply(): ChatReplyDraft | null;
@@ -2201,7 +2209,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   const ready = () => Array.from(files.values()).map((x) => x.a).filter((a) => !a.error && !uploading(a));
   let micShown = false;
   const sync = () => {
-    const can = editId != null ? !!input.value.trim() : !!input.value.trim() || ready().length > 0;
+    const can = editId != null ? !!input.value.trim() : !!input.value.trim() || ready().length > 0 || !!gif;
     const wait = Array.from(files.values()).some((x) => uploading(x.a));
     const mic = !!options.voice && !!options.onVoice && !can && editId == null && !vs;
     if (mic !== micShown) {
@@ -2362,6 +2370,30 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     );
   };
 
+  /* GIF к сообщению (gifs.attach / setGif): плашка-превью над полем, уходит в onSend как ctx.gif */
+  let gif: GifItem | null = null;
+  const gifBar = h('div', { class: 'b24-chat-composer__gif-bar', hidden: '' });
+  replyBar.after(gifBar);
+  const setGifInner = (item: GifItem | null) => {
+    gif = item ? { ...item } : null;
+    gifBar.hidden = !item;
+    root.classList.toggle('has-gif', !!item);
+    if (!item) { gifBar.replaceChildren(); sync(); return; }
+    // GIF и файлы вместе не отправляются: прикреплённые файлы снимаются
+    Array.from(files.values()).forEach((x) => { handle.removeAttachment(x.a.id); options.onRemoveAttachment?.(x.a); });
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const thumb = h('span', { class: 'b24-chat-composer__gif-thumb', style: item.width && item.height ? `aspect-ratio:${item.width}/${item.height}` : undefined });
+    if (item.preview && !still) {
+      const v = h('video', { muted: '', loop: '', playsinline: '', autoplay: '', preload: 'metadata', poster: item.poster ?? '', src: item.preview, 'aria-hidden': 'true', tabindex: '-1' }) as HTMLVideoElement;
+      v.muted = true;
+      thumb.append(v);
+    } else if (item.poster) thumb.append(h('img', { src: item.poster, alt: '' }));
+    const x = h('button', { type: 'button', class: 'b24-chat-composer__reply-x b24-chat-composer__gif-x', 'aria-label': t('Убрать GIF'), title: t('Убрать GIF') }, html(icon('close', { size: 14 })));
+    x.addEventListener('click', () => { setGifInner(null); input.focus(); });
+    gifBar.replaceChildren(thumb, h('span', { class: 'b24-chat-composer__reply-body' }, h('span', { class: 'b24-chat-composer__reply-title' }, 'GIF'), h('span', { class: 'b24-chat-composer__reply-text' }, item.label ?? '')), x);
+    sync();
+  };
+
   /* упоминания: в поле — «@Имя Фамилия», при отправке — маркер @[Имя Фамилия](user:ID) */
   const mentionCfg = options.mentions;
   const trigger = mentionCfg?.trigger ?? '@';
@@ -2418,7 +2450,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     const text = input.value.trim();
     const atts = editId != null ? [] : ready();
     const mm = mentionCfg ? withMentions(text) : { text, ids: [] as string[] };
-    if ((!text && !atts.length) || root.classList.contains('is-busy') || root.classList.contains('is-disabled')) return;
+    if ((!text && !atts.length && !(gif && editId == null)) || root.classList.contains('is-busy') || root.classList.contains('is-disabled')) return;
     if (editId == null && Array.from(files.values()).some((x) => uploading(x.a))) return;
     root.classList.add('is-busy');
     sync();
@@ -2426,7 +2458,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     sendingIds.forEach((id) => { sending.add(id); const rec = files.get(id); if (rec) paintChip(rec); });
     let ok = false;
     try {
-      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}), ...(extra?.silent ? { silent: true } : {}), ...(extra?.scheduleAt != null ? { scheduleAt: extra.scheduleAt } : {}), ...(extra?.important ? { important: extra.important } : {}) });
+      const r = await options.onSend(mm.text, editId != null ? { attachments: [], mode: 'edit', editId, ...(mm.ids.length ? { mentions: mm.ids } : {}) } : { attachments: atts, mode, ...(reply ? { replyTo: reply.id, reply: { ...reply } } : {}), ...(mm.ids.length ? { mentions: mm.ids } : {}), ...(extra?.silent ? { silent: true } : {}), ...(extra?.scheduleAt != null ? { scheduleAt: extra.scheduleAt } : {}), ...(extra?.important ? { important: extra.important } : {}), ...(gif ? { gif: { ...gif } } : {}) });
       ok = r !== false;
       if (ok && editId != null) { handle.cancelEdit(); }
       else if (ok) {
@@ -2434,6 +2466,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
         mentioned.length = 0;
         dropDraft();
         setReplyInner(null);
+        setGifInner(null);
         atts.forEach((a) => handle.removeAttachment(a.id));
         if (options.clearFailedOnSend) Array.from(files.values()).filter((x) => x.a.error).forEach((x) => handle.removeAttachment(x.a.id));
       }
@@ -2456,6 +2489,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
   });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && editId != null) { e.preventDefault(); e.stopPropagation(); handle.cancelEdit(); return; }
+    if (e.key === 'Escape' && gif && !input.value) { e.preventDefault(); e.stopPropagation(); setGifInner(null); return; }
     if (e.key === 'Escape' && reply && !input.value) { e.preventDefault(); e.stopPropagation(); handle.cancelReply(); return; }
     if (e.key !== 'Enter' || e.isComposing) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -2823,6 +2857,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     setValue(text) { input.value = text; fit(); },
     startEdit(m) {
       setReplyInner(null);
+      setGifInner(null);
       editId = m.id;
       root.classList.add('is-editing');
       const cut = m.text.replace(/\s+/g, ' ').trim();
@@ -2862,6 +2897,8 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     cancelVoice() { if (!vs) return; vs.cancelled = true; if (vs.rec.state !== 'inactive') vs.rec.stop(); voiceCleanup(); input.focus(); },
     isRecording: () => !!vs && vs.rec.state === 'recording',
     getEditing: () => editId,
+    setGif(item) { if (item && editId != null) handle.cancelEdit(); setGifInner(item); if (item) input.focus(); },
+    getGif: () => (gif ? { ...gif } : null),
     setReply(r) { if (r && editId != null) handle.cancelEdit(); setReplyInner(r); if (r) input.focus(); },
     getReply: () => (reply ? { ...reply } : null),
     cancelReply() { if (!reply) return; setReplyInner(null); input.focus(); options.onReplyCancel?.(); },
@@ -2961,7 +2998,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
     pollBtn.addEventListener('click', () => options.onPoll?.());
     handle.slots.actions.append(pollBtn);
   }
-  const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers, gifs: options.gifs }) : null;
+  const emojiBtn = options.emoji ? attachEmojiPicker(handle, { stickers: options.stickers, gifs: options.gifs?.attach ? { ...options.gifs, onGif: (item) => handle.setGif(item) } : options.gifs }) : null;
   if (emojiBtn) { const base = handle.destroy; handle.destroy = () => { emojiBtn.destroy(); base(); }; }
   actions.append(modeBtn); // глаз — после скрепки и эмодзи
   paintModes();

@@ -117,4 +117,5 @@ export const enForms: Record<string, string> = {
   'Профиль': 'Profile',
   'Поиск GIF': 'Search GIFs',
   'Быстрые запросы': 'Quick searches',
+  'Убрать GIF': 'Remove GIF',
 };
