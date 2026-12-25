@@ -8,7 +8,7 @@
  *     .b24-chat__aside  — карточка клиента
  * На ≤768px одна колонка: список, а после выбора диалога — переписка с кнопкой «назад»; на ≤1100px карточка скрыта.
  */
-import { icon, type IconName } from '../icons';
+import { icon, type IconName, iconNames } from '../icons';
 import { avatarHtml } from './avatar';
 import { autoResize } from './timeline';
 import { bringToFront, h, html } from './dom';
@@ -120,6 +120,8 @@ export interface ChatListItem {
   /** бренд / магазин: отдельная метка рядом с бейджем канала («ПиР»), цвет — color */
   brand?: string | ChatChannel;
   unread?: number;
+  /** непросмотренные реакции на ваши сообщения в этом чате: бейдж ❤ рядом со счётчиком непрочитанных (true — без числа; число > 1 показывается) */
+  reactions?: number | true;
   /** точка у аватара */
   status?: 'online' | 'away';
   /** закреплён / приглушён — как в мессенджере */
@@ -165,6 +167,8 @@ export interface ChatListThread {
   unread?: number;
   /** вас упомянули в треде: значок @ рядом со счётчиком */
   mentioned?: boolean;
+  /** непросмотренные реакции на ваши сообщения в треде: бейдж ❤ */
+  reactions?: number | true;
   /** участники: до 3 аватарок стопкой */
   participants?: Array<{ avatar?: string; name: string }>;
   muted?: boolean;
@@ -292,6 +296,11 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
   const canCollapse = (g: string, seq: ChatListItem[]) => !!options.groups?.collapsible || seq.some((x) => x.group === g && !!x.task);
 
   /** строка треда: исходное сообщение, где он, последний ответ, участники стопкой, @ и счётчик */
+  // ❤ непросмотренных реакций на ваши сообщения — рядом со счётчиком непрочитанных (или на его месте), как в мессенджерах
+  const reactionsBadge = (n: number | true) => {
+    const label = n === true || n <= 1 ? t('Реакции на ваши сообщения') : t('реакций на ваши сообщения: {n}', { n });
+    return h('span', { class: 'b24-chat-list__reactions', title: label, 'aria-label': label, role: 'img' }, html(icon('heart', { size: 11 })), ...(n !== true && n > 1 ? [h('span', {}, formatCount99(n))] : []));
+  };
   const fillThread = (row: HTMLElement, it: ChatListItem, th: ChatListThread) => {
     const unread = th.unread ?? it.unread ?? 0;
     row.className = `b24-chat-list__item is-thread${it.id === active ? ' is-active' : ''}${unread ? ' is-unread' : ''}${th.muted || it.muted ? ' is-muted' : ''}`;
@@ -309,6 +318,8 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     const people = (th.participants ?? []).slice(0, 3);
     if (people.length) bottom.append(h('span', { class: 'b24-chat-list__people', 'aria-hidden': 'true' }, ...people.map((p) => html(avatarHtml(p.name, p.avatar, 'xs', { title: p.name })).firstElementChild!)));
     if (th.mentioned) bottom.append(h('span', { class: 'b24-chat-list__mention', title: t('Вас упомянули'), 'aria-label': t('Вас упомянули') }, '@'));
+    const thReact = th.reactions ?? it.reactions;
+    if (thReact) bottom.append(reactionsBadge(thReact));
     if (unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(unread)));
     row.replaceChildren(avWrap, h('span', { class: 'b24-chat-list__body' }, top, ...(where ? [where] : []), bottom));
     row.setAttribute('aria-label', [th.root, th.where, th.last, unread ? t('непрочитанных: {n}', { n: unread }) : '', th.mentioned ? t('Вас упомянули') : ''].filter(Boolean).join('. '));
@@ -339,6 +350,7 @@ export function createChatList(host: HTMLElement, options: ChatListOptions): Cha
     const bottom = h('span', { class: 'b24-chat-list__bottom' }, preview);
     if (it.channel) bottom.append(channelBadge(it.channel));
     if (it.brand) { const bb = channelBadge(it.brand); bb.classList.add('b24-chat-channel--brand'); bottom.append(bb); }
+    if (it.reactions) bottom.append(reactionsBadge(it.reactions));
     if (it.unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(it.unread)));
     const stripes = it.stripes?.length ? h('span', { class: 'b24-chat-list__stripes', 'aria-hidden': 'true' }, ...it.stripes.slice(0, 3).map((x) => { const b = h('span', {}); b.style.background = x.color; return b; })) : null;
     row.classList.toggle('has-stripes', !!stripes);
@@ -637,6 +649,8 @@ export interface ChatFeedBackground {
 export interface ChatScrollOptions {
   /** коротко подсветить сообщение (по умолчанию да) */
   highlight?: boolean;
+  /** 'reaction' — «пульсануть» блок реакций сообщения, чтобы было видно, на что поставили (feed.pulseReactions) */
+  pulse?: 'reaction';
   /** плавная прокрутка (по умолчанию нет) */
   smooth?: boolean;
 }
@@ -654,6 +668,10 @@ export interface ChatFeedOptions {
   hasMore?: boolean;
   /** подгрузить раньше; позиция прокрутки сохраняется, когда придут новые сообщения (setMessages / prepend) */
   onLoadMore?: () => void | Promise<unknown>;
+  /** клик по плавающей кнопке-переходу (feed.setJumps): id кнопки — дальше приложение само вызывает jumpTo к нужному сообщению */
+  onJump?: (id: string) => void;
+  /** круглая кнопка «Вниз» справа снизу, когда лента прокручена вверх (по умолчанию да) */
+  scrollDownButton?: boolean;
   /** лента показывает окно вокруг найденного сообщения, свежее — ниже (после jumpTo): кнопка «Показать новее» и подгрузка у низа */
   hasNewer?: boolean;
   /** подгрузить новее последнего показанного: передайте их в append() */
@@ -794,7 +812,20 @@ export interface ChatFeedHandle {
   setBackground(background: ChatFeedBackground | null): void;
   /** пользователь у низа ленты */
   isAtBottom(): boolean;
+  /** плавающие кнопки-переходы столбиком справа снизу над «Вниз»: ❤ реакции, @ упоминания; count 0 — кнопка скрыта; клик → options.onJump(id) */
+  setJumps(jumps: ChatFeedJump[]): void;
+  /** коротко «пульсануть» блок реакций сообщения; false — сообщения или реакций в ленте нет */
+  pulseReactions(id: string): boolean;
   destroy(): void;
+}
+/** плавающая кнопка-переход над «Вниз» (feed.setJumps) */
+export interface ChatFeedJump {
+  id: string;
+  /** иконка кита ('heart') или символ ('@') */
+  icon?: IconName | '@' | string;
+  /** число в бейдже; 0 — кнопка скрыта, undefined — без бейджа */
+  count?: number;
+  title: string;
 }
 
 const fmtSize = (n?: number) => (n == null ? '' : formatSize(n));
@@ -829,7 +860,25 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   const selBar = h('div', { class: 'b24-chat-selbar', role: 'toolbar', 'aria-label': t('Выбранные сообщения'), hidden: '' });
   // фон: тон, цветной слой и узор — липкий слой на высоту видимой области (прокручивается не с сообщениями, как в мессенджерах)
   const bgBox = h('div', { class: 'b24-chat-feed__bg', 'aria-hidden': 'true' }, h('div', { class: 'b24-chat-feed__bg-tone' }), h('div', { class: 'b24-chat-feed__bg-tint' }), h('div', { class: 'b24-chat-feed__bg-pattern' }));
-  root.append(bgBox, pinBar, selBar, more, list, typing, newer);
+  // плавающие кнопки справа снизу: липкий контейнер нулевой высоты в конце прокрутки, внутри — столбик (переходы + «Вниз»)
+  const jumpsCol = h('div', { class: 'b24-chat-feed__jumps-col' });
+  const jumpsBox = h('div', { class: 'b24-chat-feed__jumps' }, jumpsCol);
+  const downBtn = h('button', { type: 'button', class: 'b24-chat-feed__jump b24-chat-feed__jump--down', 'aria-label': t('Вниз'), title: t('Вниз'), hidden: '' }, html(icon('chevronDown', { size: 20 })));
+  downBtn.addEventListener('click', () => handle.scrollToBottom(true));
+  let jumps: ChatFeedJump[] = [];
+  const renderJumps = () => {
+    jumpsCol.replaceChildren(...jumps.filter((j) => j.count !== 0).map((j) => {
+      const label = j.count ? `${j.title}: ${j.count}` : j.title;
+      const ic = j.icon && j.icon !== '@' && iconNames.includes(j.icon as IconName) ? html(icon(j.icon as IconName, { size: 20 })) : h('span', { class: 'b24-chat-feed__jump-glyph' }, j.icon ?? '•');
+      const b = h('button', { type: 'button', class: 'b24-chat-feed__jump', 'data-jump': j.id, 'aria-label': label, title: label }, ic, ...(j.count ? [h('span', { class: 'b24-counter b24-chat-feed__jump-count' }, formatCount99(j.count))] : []));
+      b.addEventListener('click', () => options.onJump?.(j.id));
+      return b;
+    }), downBtn);
+    jumpsBox.hidden = !jumpsCol.querySelector('[data-jump]') && downBtn.hidden;
+  };
+  const syncDown = () => { downBtn.hidden = options.scrollDownButton === false || nearBottom(); jumpsBox.hidden = !jumpsCol.querySelector('[data-jump]') && downBtn.hidden; };
+  renderJumps();
+  root.append(bgBox, pinBar, selBar, more, list, typing, newer, jumpsBox);
   const paintBg = (bg: ChatFeedBackground | null | undefined) => {
     root.classList.toggle('has-bg', !!bg);
     const set = (k: string, v: string | null) => { if (v == null) root.style.removeProperty(k); else root.style.setProperty(k, v); };
@@ -1632,6 +1681,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
   newer.addEventListener('click', () => void loadNewer());
   // у верха ленты — подгружаем сами
   root.addEventListener('scroll', () => {
+    syncDown();
     // у низа — прилипаем; ушёл вверх сам (не наша прокрутка) — отлипаем
     if (nearBottom()) stick = true;
     else if (!programmatic) stick = false;
@@ -1747,6 +1797,17 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
         clearTimeout(flashTimer);
         flashTimer = window.setTimeout(() => el.classList.remove('is-flash'), 2000);
       }
+      if (opts.pulse === 'reaction') handle.pulseReactions(id);
+      return true;
+    },
+    setJumps(list) { jumps = list; renderJumps(); syncDown(); },
+    pulseReactions(id) {
+      const r = findEl(id)?.querySelector<HTMLElement>('.b24-chat-reactions');
+      if (!r) return false;
+      r.classList.remove('is-pulse');
+      void r.offsetWidth;
+      r.classList.add('is-pulse');
+      window.setTimeout(() => r.classList.remove('is-pulse'), 1600);
       return true;
     },
     async jumpTo(id, loader, opts) {
@@ -1801,6 +1862,7 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       stick = true;
       programmatic = true;
       root.scrollTo({ top: root.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+      if (!smooth) syncDown();
       // событие scroll приходит в следующем кадре — снимаем флаг после него
       const done = () => requestAnimationFrame(() => requestAnimationFrame(() => { programmatic = false; }));
       if (smooth) setTimeout(done, 400); else done();

@@ -107,7 +107,7 @@
     { id: 'd2', name: 'Иван Примеров', channel: 'VK', time: ago(25), preview: 'Спасибо, всё получили!', previewOut: false },
     { id: 'd3', name: 'Пётр Тестов', channel: 'MAX', time: ago(70), preview: 'Заказ передан курьеру', previewOut: true },
     { id: 'd4', name: 'Анна Выдумкина', channel: 'Telegram', time: day(1, 19, 40), preview: '📷 Фото', unread: 1 },
-    { id: 'd5', name: 'Олег Вымыслов', channel: 'VK', time: day(3, 12, 5), preview: 'Можно изменить адрес?', unread: 2 },
+    { id: 'd5', name: 'Олег Вымыслов', channel: 'VK', time: day(3, 12, 5), preview: 'Можно изменить адрес?', unread: 2, reactions: 2 },
     { id: 'd6', name: 'Светлана Примерная', channel: 'MAX', time: day(9, 10, 0), preview: 'Диалог закрыт', muted: true },
     { id: 'd7', name: 'Кирилл Демонстров', channel: { label: 'Сайт' }, time: day(40, 15, 30), preview: 'Добрый день, вы работаете в праздники?', previewOut: false },
     ...(new URLSearchParams(location.search).has('saved') ? [{ id: 'fav', name: 'Избранное', saved: true, preview: 'Заметки и сообщения для себя', time: ago(60) }] : []),
@@ -164,7 +164,7 @@
   const taskChatLast = { t1: ['Иван Примеров', 'Сейчас доснять', 2, 3], t2: ['Пётр Тестов', 'Накладную проверил, жду машину', 25, 1], t3: ['Вы', 'Кто сегодня на смене?', 180, 0], t5: ['Олег Вымыслов', 'Картридж заменил', 1300, 0] };
   const taskRows = () => window.__tasks.filter((x) => taskChatLast[x.id]).map((x) => { const [who, text, min, unread] = taskChatLast[x.id]; return { id: x.id, name: x.title, task: x, time: new Date(Date.now() - min * 60e3), preview: who === 'Вы' ? text : `${who}: ${text}`, previewOut: who === 'Вы', unread }; });
   const threadRows = [
-    { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
+    { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, reactions: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
     { id: 'th2', name: 'Иван Примеров', thread: { root: 'Нужно согласовать график выходных', where: 'в личном с Иваном', last: 'Вы: давайте в среду', lastAt: new Date(Date.now() - 3600e3), participants: [{ name: 'Иван Примеров' }] } },
     { id: 'th3', name: '', thread: { root: 'Вопрос по накладной №42', where: 'в «Склад»', last: 'Олег: проверю', lastAt: new Date(Date.now() - 7200e3), unread: 12, muted: true } },
   ];
@@ -178,6 +178,7 @@
     } } : {}),
   });
   let loaded = 0;
+  const jumps = [{ id: 'reactions', icon: 'heart', count: 2, title: 'Реакции на ваши сообщения' }, { id: 'mentions', icon: '@', count: 1, title: 'Упоминания' }];
   const feed = B24UI.createChatFeed(document.getElementById('chat-feed'), {
     messages: feeds.d1, hasMore: true,
     onReact: (id, emoji) => {
@@ -194,6 +195,14 @@
       feed.setMessages(feeds[active]);
     },
     onReply: (m) => { composer.setValue(`> ${m.text ?? ''}\n`); composer.focus(); },
+    // плавающие переходы над «Вниз»: ❤ реакции на ваши сообщения, @ упоминания — приложение само ведёт к сообщению и уменьшает счётчик
+    onJump: (id) => {
+      window.__jumps = window.__jumps ?? []; window.__jumps.push(id);
+      const j = jumps.find((x) => x.id === id); if (!j) return;
+      const target = feeds[active].find((m) => id === 'reactions' ? m.reactions?.length : m.text?.includes('@'));
+      if (target) feed.jumpTo(target.id, undefined, id === 'reactions' ? { pulse: 'reaction' } : undefined);
+      j.count = Math.max(0, (j.count ?? 1) - 1); feed.setJumps(jumps);
+    },
     onTaskOpen: (id) => { window.__task_calls.push(`open:${id}`); window.__openTask(id); },
     onImportantReaders: (id, anchor) => { window.__imp_calls.push(`readers:${id}`); B24UI.popover(anchor, { title: 'Подтвердили', text: 'Мария Образцова, Игорь Сафонов, Оператор Елена', placement: 'top' }); },
     // треды (?threads): сводка под сообщением и «Ответить в треде»
@@ -239,6 +248,7 @@
       setTimeout(() => feed.update(m.id, { status: 'delivered' }), 700);
     },
   });
+  feed.setJumps(jumps);
   window.__feed = feed; window.__list = list; window.__bar = () => bar; window.__openDock = (id) => openDock(id);
   // шаблоны коллекциями (?tpl): данные хранит «сервер» — здесь массив в памяти
   function tplOptions() {

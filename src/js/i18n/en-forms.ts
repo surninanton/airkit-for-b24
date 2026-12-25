@@ -110,4 +110,8 @@ export const enForms: Record<string, string> = {
   'Введите время': 'Enter a time',
   '«От» больше, чем «до»': '"From" is greater than "to"',
   'Выберите': 'Choose',
+  'Реакции на ваши сообщения': 'Reactions to your messages',
+  'реакций на ваши сообщения: {n}': 'reactions to your messages: {n}',
+  'Вниз': 'Scroll down',
+  'Упоминания': 'Mentions',
 };

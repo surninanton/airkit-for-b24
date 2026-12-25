@@ -737,3 +737,31 @@ button.b24-chat-msg__acked:focus-visible { outline: 2px solid var(--b24-focus-co
 .b24-important-pick__color { width: 36px; height: 36px; padding: 0; background: var(--_c); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); cursor: pointer; transition: box-shadow var(--b24-duration-fast); }
 .b24-important-pick__color[aria-checked="true"] { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 0 0 2px var(--b24-bg-surface), 0 0 0 4px var(--b24-color-primary); }
 .b24-important-pick__color:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 4px; }
+
+/* ── ❤ непросмотренные реакции в списке чатов и плавающие кнопки-переходы в ленте ───────────── */
+.b24-chat-list__reactions { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px; font-weight: var(--b24-font-weight-semibold); line-height: 1; color: #fff; background: var(--b24-color-danger); }
+.b24-chat-list__reactions > svg { width: 11px; height: 11px; fill: currentColor; stroke: currentColor; }
+.b24-chat-list__item.is-muted .b24-chat-list__reactions { background: var(--b24-text-subtle); }
+.b24-chat-feed__jumps { position: sticky; bottom: 0; z-index: 3; height: 0; pointer-events: none; }
+.b24-chat-feed__jumps[hidden] { display: none; }
+/* у нижних сообщений показана полоска инструментов (наведение / долгое нажатие) — столбик уходит, чтобы не перекрывать её */
+.b24-chat-feed:has(> .b24-chat-feed__list > :nth-last-child(-n+3):is(:hover, .is-tools)) .b24-chat-feed__jumps-col { opacity: 0; pointer-events: none; }
+.b24-chat-feed:has(> .b24-chat-feed__list > :nth-last-child(-n+3):is(:hover, .is-tools)) .b24-chat-feed__jump { pointer-events: none; }
+.b24-chat-feed__jumps-col { transition: opacity var(--b24-duration-fast) var(--b24-ease); }
+.b24-chat-feed__jumps-col { position: absolute; right: 0; bottom: 4px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.b24-chat-feed__jump {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto;
+  color: var(--b24-text-secondary); background: var(--b24-bg-surface); box-shadow: var(--b24-shadow-md, 0 2px 8px rgba(0, 0, 0, 0.16)), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  transition: background var(--b24-duration-fast) var(--b24-ease), color var(--b24-duration-fast) var(--b24-ease);
+}
+.b24-chat-feed__jump:hover { color: var(--b24-text-primary); background: var(--b24-bg-hover); }
+.b24-chat-feed__jump:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 2px; }
+.b24-chat-feed__jump[hidden] { display: none; }
+.b24-chat-feed__jump > svg { width: 20px; height: 20px; }
+.b24-chat-feed__jump-glyph { font-size: 18px; font-weight: var(--b24-font-weight-semibold); line-height: 1; }
+.b24-chat-feed__jump-count { position: absolute; top: -4px; right: -4px; box-shadow: 0 0 0 2px var(--b24-bg-surface); }
+/* «пульс» блока реакций: feed.pulseReactions(id) / jumpTo(id, …, { pulse: 'reaction' }) */
+.b24-chat-reactions.is-pulse { animation: b24-chat-reactions-pulse 1.4s ease-out; transform-origin: left center; }
+.b24-chat-msg.is-out .b24-chat-reactions.is-pulse { transform-origin: right center; }
+@keyframes b24-chat-reactions-pulse { 0% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255, 87, 82, 0)); } 25% { transform: scale(1.18); filter: drop-shadow(0 0 8px rgba(255, 87, 82, 0.6)); } 55% { transform: scale(1); } 75% { transform: scale(1.1); } 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255, 87, 82, 0)); } }
+@media (prefers-reduced-motion: reduce) { .b24-chat-reactions.is-pulse { animation: none; outline: 2px solid var(--b24-color-danger); outline-offset: 2px; border-radius: 12px; } }
