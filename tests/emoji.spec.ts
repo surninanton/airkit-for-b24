@@ -16,11 +16,11 @@ test('эмодзи: панель из поля ответа, поиск по-р�
   await page.locator('.b24-chat-composer__emoji').click();
   const panel = page.locator('.b24-emoji');
   await expect(panel).toBeVisible();
-  await panel.locator('.b24-emoji__search').fill('пицца');
+  await panel.getByPlaceholder('Поиск эмодзи').fill('пицца');
   await expect(panel.locator('.b24-emoji__btn')).toHaveText(['🍕']);
-  await panel.locator('.b24-emoji__search').fill('qqq');   // нет такого слова
+  await panel.getByPlaceholder('Поиск эмодзи').fill('qqq');   // нет такого слова
   await expect(panel.locator('.b24-emoji__empty')).toBeVisible();
-  await panel.locator('.b24-emoji__search').fill('спасибо');
+  await panel.getByPlaceholder('Поиск эмодзи').fill('спасибо');
   await panel.locator('.b24-emoji__btn').first().click();
   await expect(panel).toHaveCount(0);
   await expect(input).toHaveValue('Привет🙏!');
