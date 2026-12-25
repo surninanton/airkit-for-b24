@@ -45,6 +45,17 @@ export interface FilterPreset {
   favorite?: boolean;
   /** цвет бейджа count в списке пресетов и на чипе быстрого фильтра (по умолчанию серый) */
   tone?: 'danger' | 'primary' | 'success' | 'warning' | 'gray';
+  /** подпись мелким вторичным текстом под названием в списке пресетов: «для всех», «Курьеры, Операторы»; на чипе быстрого фильтра не показывается */
+  note?: string;
+  /** общий пресет: пользователь не переименовывает и не удаляет его (как system), но может ★ избранное, 📌 закрепить и менять порядок у себя */
+  locked?: boolean;
+}
+/** пункт меню «⋯» у строки пресета в настройке (options.presetActions); одно действие с icon — кнопка-иконка без меню */
+export interface FilterPresetAction {
+  id: string;
+  label: string;
+  icon?: string;
+  danger?: boolean;
 }
 /** числа у пресетов и вариантов полей: { presets: { hired: 68 }, fields: { stage: { new: 12 } } } */
 export interface FilterCounts {

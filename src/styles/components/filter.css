@@ -112,6 +112,12 @@
 /* счётчик пресета — бейдж цвета preset.tone (без tone — серый), как на чипе быстрых фильтров */
 .b24-filter-popup__preset > .b24-filter-popup__pcount { flex: 0 0 auto; margin-left: 6px; }
 .b24-filter-popup__preset-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* подпись пресета (preset.note) второй строкой: «для всех», «Курьеры, Операторы» */
+.b24-filter-popup__preset-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.b24-filter-popup__preset-text > .b24-filter-popup__preset-name { flex: 0 0 auto; }
+.b24-filter-popup__preset-note { font-size: var(--b24-font-size-xs); line-height: 1.2; font-weight: var(--b24-font-weight-regular, 400); color: var(--b24-text-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b24-filter-popup.is-editing .b24-filter-popup__preset-text { padding: 0 4px; }
+.b24-filter-popup.is-editing .b24-filter-popup__preset-text > .b24-filter-popup__preset-name { padding: 0; }
 .b24-filter-popup__preset > svg { flex: 0 0 auto; width: 12px; height: 12px; color: var(--b24-text-subtle); }
 .b24-filter-popup__preset-remove { display: none; }
 .b24-filter-popup__preset:hover .b24-filter-popup__preset-remove { display: inline-grid; }

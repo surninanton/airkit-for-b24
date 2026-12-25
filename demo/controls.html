@@ -197,7 +197,17 @@
   const tourBtn = document.createElement('button');
   tourBtn.type = 'button'; tourBtn.className = 'b24-btn b24-btn--glass b24-btn--sm'; tourBtn.id = 'tour-btn'; tourBtn.textContent = 'Обучение';
   B24UI.createPageHeader(document.getElementById('header'), { title: 'Элементы управления', extra: [tourBtn, themeTabs] });
-  B24UI.createFilter(document.getElementById('fake-filter'), { fields: [{ id: 'status', label: 'Статус', type: 'select', options: [{ value: 'new', label: 'Новый' }, { value: 'done', label: 'Готов' }] }], placeholder: 'Фильтр и поиск', glass: true });
+  // общие пресеты: note — подпись, locked — без переименования и удаления, presetActions — «⋯» в настройке (⚙)
+  B24UI.createFilter(document.getElementById('fake-filter'), {
+    fields: [{ id: 'status', label: 'Статус', type: 'select', options: [{ value: 'new', label: 'Новый' }, { value: 'done', label: 'Готов' }] }], placeholder: 'Фильтр и поиск', glass: true,
+    presets: [
+      { id: 'all-new', name: 'Новые заказы', note: 'для всех', locked: true, values: { status: 'new' } },
+      { id: 'couriers', name: 'Готовы к выдаче', note: 'Курьеры, Операторы', locked: true, values: { status: 'done' } },
+      { id: 'mine', name: 'Мой фильтр', values: { status: 'done' } },
+    ],
+    presetActions: (p) => (p.locked ? [{ id: 'who', label: 'Для кого…', icon: 'users' }, { id: 'personal', label: 'Сделать личным' }] : [{ id: 'share', label: 'Поделиться', icon: 'users' }]),
+    onPresetAction: (id, p) => B24UI.toast(`${id}: ${p.name}`),
+  });
   // контекстное меню
   const ctxOut = document.getElementById('ctx-out');
   B24UI.contextMenu(document.getElementById('ctx-area'), [

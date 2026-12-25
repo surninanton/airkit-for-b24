@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PeriodValue } from '../js/date';
 import {
   chips, cleanValues, countActive, countText, isMode, optionText, toBitrixFilter,
-  type FilterField, type FilterMode, type FilterPreset, type FilterState, type FilterValue, type NumberRange,
+  type FilterField, type FilterMode, type FilterPreset, type FilterPresetAction, type FilterState, type FilterValue, type NumberRange,
 } from '../js/filter-model';
+import { openMenuUnder } from '../js/context-menu';
+import type { IconName } from '../icons';
 import { Button } from './Button';
 import { Checkbox, Input, Select } from './Form';
 import { Icon } from './Icon';
@@ -25,6 +27,9 @@ export interface FilterProps {
   fieldsRemovable?: boolean;
   /** настройка пресетов по ⚙; по умолчанию да (если есть onPresetsChange) */
   presetsEditable?: boolean;
+  /** действия над пресетом в настройке (⚙): кнопка «⋯» с меню (одно действие с icon — кнопка-иконка) */
+  presetActions?: (preset: FilterPreset) => FilterPresetAction[];
+  onPresetAction?: (actionId: string, preset: FilterPreset) => void;
   /** чекбокс «Для всех» в настройке пресетов */
   forAll?: boolean;
   /** контролируемое состояние. Закреплённый пресет (pinned) для начального состояния — pinnedState(presets) */
@@ -48,7 +53,7 @@ export const pinnedState = (presets: FilterPreset[]): FilterState => {
 
 export function Filter({
   fields, presets = [], onPresetsChange, value, onChange, placeholder = t('Фильтр и поиск'), glass, searchDebounce = 400, className, maxWidth,
-  visible: visibleProp, onFieldsChange, fieldsRemovable = true, presetsEditable = true, forAll,
+  visible: visibleProp, onFieldsChange, fieldsRemovable = true, presetsEditable = true, forAll, presetActions, onPresetAction,
 }: FilterProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterState>(value);
@@ -193,6 +198,27 @@ export function Filter({
   const presetTool = (p: FilterPreset, name: 'pin' | 'star' | 'edit' | 'close', label: string, fn: () => void, on = false) => (
     <button type="button" className={cx('b24-filter-popup__ptool', on && 'is-on')} aria-label={`${label}: ${p.name}`} title={label} onClick={(e) => { e.stopPropagation(); fn(); }}><Icon name={name} size={14} /></button>
   );
+  const presetTitle = (p: FilterPreset) => (p.note
+    ? <span className="b24-filter-popup__preset-text"><span className="b24-filter-popup__preset-name">{p.name}</span><span className="b24-filter-popup__preset-note">{p.note}</span></span>
+    : <span className="b24-filter-popup__preset-name">{p.name}</span>);
+  // действия приложения над пресетом (presetActions): «⋯» с меню или кнопка-иконка, если действие одно
+  const presetMore = (p: FilterPreset) => {
+    const acts = presetActions?.(p) ?? [];
+    if (!acts.length) return null;
+    const single = acts.length === 1 && acts[0].icon ? acts[0] : null;
+    const label = single ? single.label : t('Действия');
+    const src = () => structuredClone(presets.find((x) => x.id === p.id) ?? p);
+    return (
+      <button type="button" className="b24-filter-popup__ptool b24-filter-popup__ptool--more" aria-label={`${label}: ${p.name}`} title={label} aria-haspopup={single ? undefined : 'menu'}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (single) { onPresetAction?.(single.id, src()); return; }
+          openMenuUnder(e.currentTarget, acts.map((a) => ({ label: a.label, icon: a.icon as IconName | undefined, danger: a.danger, onClick: () => onPresetAction?.(a.id, src()) })), { align: 'end' });
+        }}>
+        <Icon name={(single?.icon ?? 'more') as IconName} size={14} />
+      </button>
+    );
+  };
 
   return (
     <>
@@ -308,11 +334,12 @@ export function Filter({
                     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setRenaming(null); }
                   }}
                   onBlur={(e) => { const val = e.target.value.trim(); if (val) setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, name: val } : x))); setRenaming(null); }} />
-              ) : <span className="b24-filter-popup__preset-name">{p.name}</span>}
+              ) : presetTitle(p)}
               {presetTool(p, 'pin', p.pinned ? t('Открепить') : t('Закрепить'), () => setDraftPresets((l) => l.map((x) => ({ ...x, pinned: x.id === p.id ? !p.pinned : false }))), !!p.pinned)}
               {presetTool(p, 'star', p.favorite ? t('Убрать из избранного') : t('В избранное'), () => setDraftPresets((l) => l.map((x) => (x.id === p.id ? { ...x, favorite: !x.favorite } : x))), !!p.favorite)}
-              {presetTool(p, 'edit', t('Переименовать'), () => setRenaming(p.id))}
-              {!p.system && presetTool(p, 'close', t('Удалить'), () => setDraftPresets((l) => l.filter((x) => x.id !== p.id)))}
+              {!p.locked && presetTool(p, 'edit', t('Переименовать'), () => setRenaming(p.id))}
+              {!p.system && !p.locked && presetTool(p, 'close', t('Удалить'), () => setDraftPresets((l) => l.filter((x) => x.id !== p.id)))}
+              {presetMore(p)}
             </div>
           )) : presets.map((p) => (
             <div
@@ -326,11 +353,11 @@ export function Filter({
               }}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
             >
-              <span className="b24-filter-popup__preset-name">{p.name}</span>
+              {presetTitle(p)}
               {p.pinned && <Icon name="pin" size={12} />}
               {p.favorite && <Icon name="star" size={12} />}
               {p.count != null && <span className={`b24-counter b24-counter--${p.tone ?? 'gray'} b24-filter-popup__pcount`}>{countText(p.count)}</span>}
-              {!p.system && onPresetsChange && (
+              {!p.system && !p.locked && onPresetsChange && (
                 <span
                   role="button"
                   aria-label={t('Удалить пресет {name}', { name: p.name })}
@@ -457,4 +484,4 @@ export function FilterQuickBar({ presets, fields = [], value, onChange, glass, c
   );
 }
 
-export type { FilterField, FilterPreset, FilterState };
+export type { FilterField, FilterPreset, FilterPresetAction, FilterState };

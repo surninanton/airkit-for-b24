@@ -3,9 +3,11 @@ import { datepicker, type DatePickerHandle } from './calendar';
 import { PERIOD_OPTIONS, type PeriodType, type PeriodValue } from './date';
 import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { modal } from './modal';
+import { openMenuUnder } from './context-menu';
+import type { IconName } from '../icons';
 import {
   chips, cleanValues, countActive, countText, isMode, optionText, toBitrixFilter, toQuery, type FilterCounts,
-  type FilterField, type FilterMode, type FilterPreset, type FilterState, type FilterValues, type NumberRange,
+  type FilterField, type FilterMode, type FilterPreset, type FilterPresetAction, type FilterState, type FilterValues, type NumberRange,
 } from './filter-model';
 import { t } from './i18n';
 import { fitFilterChips, watchFilterChips } from './filter-chips';
@@ -44,6 +46,10 @@ export interface FilterOptions {
   quickBar?: HTMLElement | string | { host: HTMLElement | string; glass?: boolean };
   /** в настройке пресетов — чекбокс «Для всех» (сохранить всем пользователям): onPresetsChange получит { forAll: true } */
   forAll?: boolean;
+  /** действия над пресетом в настройке (⚙): у строки кнопка «⋯» с этими пунктами (одно действие с icon — кнопка-иконка); пусто — без кнопки */
+  presetActions?: (preset: FilterPreset) => FilterPresetAction[];
+  /** выбран пункт из presetActions; preset — копия сохранённого пресета */
+  onPresetAction?: (actionId: string, preset: FilterPreset) => void;
 }
 
 export interface FilterHandle {
@@ -60,6 +66,7 @@ export interface FilterHandle {
   /** обновить числа у пресетов и вариантов полей (undefined — убрать) */
   setCounts(counts: FilterCounts): void;
   getPresets(): FilterPreset[];
+  /** обновить список пресетов снаружи без пересоздания фильтра (например, после сохранения общего пресета на сервере): текущее состояние и выбранный пресет сохраняются */
   setPresets(presets: FilterPreset[]): void;
   /** какие поля показаны в попапе */
   getVisibleFields(): string[];
@@ -211,6 +218,10 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     renderPresets();
   };
   let dragId: string | null = null;
+  // название и подпись (note) пресета — одним блоком, чтобы подпись шла второй строкой
+  const nameEl = (p: FilterPreset) => (p.note
+    ? h('span', { class: 'b24-filter-popup__preset-text' }, h('span', { class: 'b24-filter-popup__preset-name' }, p.name), h('span', { class: 'b24-filter-popup__preset-note' }, p.note))
+    : h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
   const renderPresets = () => {
     presetsEl.textContent = '';
     const list = editing ? draftPresets : presets;
@@ -248,7 +259,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           row.append(inp);
           queueMicrotask(() => { inp.focus(); inp.select(); });
         } else {
-          row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
+          row.append(nameEl(p));
         }
         const tool = (name: 'pin' | 'star' | 'edit' | 'close', label: string, fn: () => void, cls = '') => {
           const b = h('button', { type: 'button', class: `b24-filter-popup__ptool${cls}`, 'aria-label': `${label}: ${p.name}`, title: label }, html(icon(name, { size: 14 })));
@@ -257,16 +268,30 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         };
         tool('pin', p.pinned ? t('Открепить') : t('Закрепить'), () => { const on = !p.pinned; draftPresets.forEach((x) => { x.pinned = false; }); p.pinned = on; renderPresets(); }, p.pinned ? ' is-on' : '');
         tool('star', p.favorite ? t('Убрать из избранного') : t('В избранное'), () => { p.favorite = !p.favorite; renderPresets(); }, p.favorite ? ' is-on' : '');
-        tool('edit', t('Переименовать'), () => { renaming = p.id; renderPresets(); });
-        if (!p.system) tool('close', t('Удалить'), () => { draftPresets = draftPresets.filter((x) => x.id !== p.id); renderPresets(); });
+        if (!p.locked) tool('edit', t('Переименовать'), () => { renaming = p.id; renderPresets(); });
+        if (!p.system && !p.locked) tool('close', t('Удалить'), () => { draftPresets = draftPresets.filter((x) => x.id !== p.id); renderPresets(); });
+        // действия приложения над пресетом: «⋯» с меню или кнопка-иконка, если действие одно; колбэку — копия сохранённого пресета
+        const acts = options.presetActions?.(p) ?? [];
+        if (acts.length) {
+          const single = acts.length === 1 && acts[0].icon ? acts[0] : null;
+          const label = single ? single.label : t('Действия');
+          const more = h('button', { type: 'button', class: 'b24-filter-popup__ptool b24-filter-popup__ptool--more', 'aria-label': `${label}: ${p.name}`, title: label, 'aria-haspopup': single ? undefined : 'menu' }, html(icon((single?.icon ?? 'more') as IconName, { size: 14 })));
+          const src = () => structuredClone(presets.find((x) => x.id === p.id) ?? p);
+          more.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (single) { options.onPresetAction?.(single.id, src()); return; }
+            openMenuUnder(more, acts.map((a) => ({ label: a.label, icon: a.icon as IconName | undefined, danger: a.danger, onClick: () => options.onPresetAction?.(a.id, src()) })), { align: 'end' });
+          });
+          row.append(more);
+        }
       } else {
         row.setAttribute('role', 'button');
         row.setAttribute('tabindex', '0');
-        row.append(h('span', { class: 'b24-filter-popup__preset-name' }, p.name));
+        row.append(nameEl(p));
         if (p.pinned) row.append(html(icon('pin', { size: 12 })));
         if (p.favorite) row.append(html(icon('star', { size: 12 })));
         if (p.count != null) row.append(h('span', { class: `b24-counter b24-counter--${p.tone ?? 'gray'} b24-filter-popup__pcount` }, countText(p.count)));
-        if (!p.system) {
+        if (!p.system && !p.locked) {
           const del = h('span', { class: 'b24-filter__chip-remove b24-filter-popup__preset-remove', role: 'button', 'aria-label': t('Удалить пресет {name}', { name: p.name }) }, html(icon('close')));
           del.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -474,7 +499,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     filterBtn.setAttribute('aria-expanded', 'true');
     position();
     // клики в попапах календаря и в окнах считаем «внутри»
-    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay, .b24-filter-fields'], () => close());
+    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay, .b24-filter-fields, .b24-context-menu'], () => close());
     addEventListener('resize', position);
     releaseLayer = pushLayer(() => { close(); container.dispatchEvent(new CustomEvent('b24:filter-esc', { bubbles: true })); });
     if (opts.focus !== false) popup.querySelector<HTMLElement>('input,select')?.focus();
@@ -565,7 +590,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
       emitPresets();
     },
     getPresets: () => structuredClone(presets),
-    setPresets(list) { presets = structuredClone(list); if (opened) render(); emitPresets(); },
+    setPresets(list) { presets = structuredClone(list); if (editing) draftPresets = structuredClone(list); if (opened) render(); emitPresets(); },
     getVisibleFields: () => fields.filter((f) => visibleFields.has(f.id)).map((f) => f.id),
     setVisibleFields(ids) { visibleFields = new Set(ids); if (opened) renderFields(); },
     destroy() { close(); stopChips(); popup.remove(); fieldsPopup.remove(); bar.remove(); clearTimeout(timer); handle.quickBar?.destroy(); },
