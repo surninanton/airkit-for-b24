@@ -1,4 +1,4 @@
-import { icon } from '../icons';
+import { icon, type IconName } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { MONTHS_GENITIVE, addDays, isSameDay, formatDayMonth } from './date';
@@ -9,12 +9,18 @@ import { fitOverflow } from './overflow';
 
 /* ── Задачи: общие типы и отрисовка (плашка в ленте, строка списка, группы) ── */
 
-/** статусы задачи; свои — строкой с statusLabel */
-export type ChatTaskStatus = 'new' | 'progress' | 'review' | 'done' | 'declined' | 'cancelled' | (string & {});
+/** статусы задачи; свои — строкой с statusLabel. approval — «На согласовании» (рекламации: значение поля выше порога) */
+export type ChatTaskStatus = 'new' | 'progress' | 'review' | 'approval' | 'done' | 'declined' | 'cancelled' | (string & {});
 export interface ChatTaskPerson { id?: string; name: string; avatar?: string }
+/** бейдж шаблона / задачи рядом с названием: текст и цвет — hex (#e5483f) или тон кита (primary, success, warning, danger, violet, purple, gray) */
+export interface TaskBadge { text: string; color?: string | null }
+/** связь задачи с заказом, диалогом или звонком: чип в карточке, клик → onLinkClick(link) */
+export interface TaskLink { type: 'order' | 'dialog' | 'call' | (string & {}); id: string; title: string; icon?: IconName }
 export interface ChatTask {
   id: string;
   title: string;
+  /** бейдж рядом с названием (в карточке, строке списка и плашке) */
+  badge?: TaskBadge | null;
   /** срочная — красная (danger), обычная — голубая (primary) */
   urgent?: boolean;
   status: ChatTaskStatus;
@@ -36,8 +42,17 @@ export interface ChatTask {
   author?: ChatTaskPerson | null;
 }
 
-const STATUS_LABELS: Record<string, string> = { new: 'Новая', progress: 'В работе', review: 'На проверке', done: 'Выполнена', declined: 'Отклонена', cancelled: 'Отменена' };
-const STATUS_TONES: Record<string, string> = { new: 'primary', progress: 'warning', review: 'violet', done: 'success', declined: 'gray', cancelled: 'gray' };
+const STATUS_LABELS: Record<string, string> = { new: 'Новая', progress: 'В работе', review: 'На проверке', approval: 'На согласовании', done: 'Выполнена', declined: 'Отклонена', cancelled: 'Отменена' };
+const STATUS_TONES: Record<string, string> = { new: 'primary', progress: 'warning', review: 'violet', approval: 'purple', done: 'success', declined: 'gray', cancelled: 'gray' };
+const BADGE_TONES = ['primary', 'success', 'warning', 'danger', 'violet', 'purple', 'gray'];
+/** Бейдж задачи (`task.badge`): тон кита — классом, hex — своими цветами (мягкая подложка и текст цветом) */
+export function taskBadge(badge: TaskBadge, size: 'sm' | 'md' = 'sm'): HTMLElement {
+  const color = badge.color?.trim() || 'gray';
+  const tone = BADGE_TONES.includes(color) ? color : null;
+  const el = h('span', { class: `b24-badge${size === 'sm' ? ' b24-badge--sm' : ''}${tone ? ` b24-badge--${tone}` : ''} b24-task-badge`, 'data-badge': badge.text }, badge.text);
+  if (!tone) { el.style.setProperty('--_color', color); el.style.setProperty('--_bg', `color-mix(in srgb, ${color} 14%, var(--b24-bg-surface))`); }
+  return el;
+}
 export const taskStatusLabel = (task: Pick<ChatTask, 'status' | 'statusLabel'>): string => task.statusLabel ?? t(STATUS_LABELS[task.status] ?? String(task.status));
 export const taskStatusTone = (status: ChatTaskStatus): string => STATUS_TONES[status] ?? 'gray';
 /** задача закрыта: выполнена, отклонена или отменена */
@@ -93,7 +108,7 @@ export function taskCard(task: ChatTask, onOpen?: (id: string) => void, now = ne
   });
   // как карточка задачи в чате Б24: заголовок-ссылка со значком, ниже строки «Статус / Постановщик / Исполнитель / Крайний срок»
   const head = h('span', { class: 'b24-task-card__head' }, h('span', { class: 'b24-task-card__ico', 'aria-hidden': 'true' }, html(icon(overdue ? 'warning' : taskClosed(task) ? 'check' : 'tasks', { size: 14 }))),
-    h('span', { class: 'b24-task-card__title' }, task.title), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger b24-badge--sm b24-task-card__urgent' }, t('Срочно'))] : []));
+    h('span', { class: 'b24-task-card__title' }, task.title), ...(task.badge?.text ? [taskBadge(task.badge)] : []), ...(task.urgent ? [h('span', { class: 'b24-badge b24-badge--danger b24-badge--sm b24-task-card__urgent' }, t('Срочно'))] : []));
   const grid = h('span', { class: 'b24-task-card__props' });
   const prop = (label: string, value: Node | string, cls = '') => { grid.append(h('span', { class: 'b24-task-card__label' }, `${label}:`), h('span', { class: `b24-task-card__value${cls}` }, value)); };
   prop(t('Статус'), taskStatusLabel(task));
@@ -115,13 +130,14 @@ export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?
   const now = opts.now ?? new Date();
   const overdue = taskOverdue(task, now.getTime());
   const chat = opts.chat;
-  row.className = `b24-chat-list__item is-task${chat ? ' is-taskchat' : ''}${task.urgent ? ' is-urgent' : ''}${taskClosed(task) ? ' is-closed' : ''}${overdue ? ' is-overdue' : ''}${opts.active ? ' is-active' : ''}${opts.unread ? ' is-unread' : ''}${chat?.muted ? ' is-muted' : ''}`;
+  row.className = `b24-chat-list__item is-task${chat ? ' is-taskchat' : ''}${task.urgent ? ' is-urgent' : ''}${task.status === 'approval' ? ' is-approval' : ''}${taskClosed(task) ? ' is-closed' : ''}${overdue ? ' is-overdue' : ''}${opts.active ? ' is-active' : ''}${opts.unread ? ' is-unread' : ''}${chat?.muted ? ' is-muted' : ''}`;
+  const badge = task.badge?.text ? [taskBadge(task.badge)] : [];
   row.setAttribute('aria-selected', String(!!opts.active));
   row.removeAttribute('title');
   const mark = h('span', { class: 'b24-chat-list__taskmark', 'aria-hidden': 'true' }, html(icon(chat && overdue ? 'warning' : taskClosed(task) ? 'checkCircle' : 'tasks', { size: chat ? 20 : 18 })));
   if (chat) {
     // чат задачи: заголовок задачи, время последнего сообщения; ниже — последнее сообщение и счётчик
-    const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...(chat.time ? [h('span', { class: 'b24-chat-list__time' }, chat.time)] : []));
+    const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...badge, ...(chat.time ? [h('span', { class: 'b24-chat-list__time' }, chat.time)] : []));
     const preview = chat.typing
       ? h('span', { class: 'b24-chat-list__preview b24-chat-list__typing' }, typeof chat.typing === 'string' ? chat.typing : t('печатает…'))
       : chat.draft
@@ -137,13 +153,13 @@ export function fillTaskRow(row: HTMLElement, task: Omit<ChatTask, 'id'> & { id?
   }
   const right: Node[] = [];
   if (task.deadline != null) right.push(h('span', { class: `b24-chat-list__time b24-chat-list__deadline${overdue ? ' is-overdue' : ''}`, title: formatTaskDeadline(task.deadline, now) }, formatTaskDeadlineShort(task.deadline, now)));
-  const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...right);
+  const top = h('span', { class: 'b24-chat-list__top' }, h('span', { class: 'b24-chat-list__name b24-chat-list__tasktitle' }, task.title), ...badge, ...right);
   const bottom = h('span', { class: 'b24-chat-list__bottom' }, h('span', { class: 'b24-chat-list__preview' }, taskWhoText(task as ChatTask, true)));
   if (task.progress && task.progress.total > 0) bottom.append(taskProgress(task.progress, true));
   bottom.append(h('span', { class: 'b24-chat-list__taskstatus' }, taskStatusLabel(task)));
   if (opts.unread) bottom.append(h('span', { class: 'b24-counter' }, formatCount99(opts.unread)));
   row.replaceChildren(mark, h('span', { class: 'b24-chat-list__body' }, top, bottom));
-  row.setAttribute('aria-label', [task.urgent ? t('Срочная задача') : t('Задача'), task.title, taskWhoText(task as ChatTask), task.deadline != null ? `${t('Срок')}: ${formatTaskDeadline(task.deadline, now)}` : '', overdue ? t('просрочена') : '', taskStatusLabel(task)].filter(Boolean).join('. '));
+  row.setAttribute('aria-label', [task.urgent ? t('Срочная задача') : t('Задача'), task.title, task.badge?.text ?? '', taskWhoText(task as ChatTask), task.deadline != null ? `${t('Срок')}: ${formatTaskDeadline(task.deadline, now)}` : '', overdue ? t('просрочена') : '', taskStatusLabel(task)].filter(Boolean).join('. '));
 }
 
 /** группа задачи в списке: Просрочено / Сегодня / Позже / Без срока / Выполненные */

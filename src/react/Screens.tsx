@@ -3,6 +3,7 @@ import { createChart, sparkline, type ChartHandle, type ChartOptions } from '../
 import { createScheduler, type SchedulerHandle, type SchedulerOptions } from '../js/scheduler';
 import { createLockScreen, type LockScreenOptions } from '../js/lock-screen';
 import { createPickupDesk, createQueueBoard, type PickupDeskHandle, type PickupDeskOptions, type PickupOrder, type QueueBoardHandle, type QueueBoardOptions } from '../js/pickup';
+import { createTaskDetails, type TaskDetailsHandle, type TaskDetailsOptions, type TaskSliderTask, type TaskAction } from '../js/task-slider';
 import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx } from './utils';
@@ -254,6 +255,41 @@ export function QueueBoard({ className, ...options }: QueueBoardProps) {
     board.current?.setOrders({ cooking: options.cooking ?? [], ready: options.ready ?? [] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+  return <div ref={host} className={className} />;
+}
+
+/* ── Детали задачи (правая панель чата задачи) ─────────── */
+export interface TaskDetailsProps extends TaskDetailsOptions { className?: string }
+/** Обёртка над createTaskDetails: новые `task` / `actions` применяются через setTask / setActions, колбэки берутся из последнего рендера. */
+export function TaskDetails({ className, ...options }: TaskDetailsProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const details = useRef<TaskDetailsHandle | null>(null);
+  const opts = useRef(options);
+  opts.current = options;
+  useEffect(() => {
+    const cb = <K extends keyof TaskDetailsOptions>(k: K) => ((...a: unknown[]) => (opts.current[k] as ((...x: unknown[]) => unknown) | undefined)?.(...a)) as TaskDetailsOptions[K];
+    details.current = createTaskDetails(host.current!, {
+      ...opts.current,
+      onOpen: options.onOpen ? cb('onOpen') : undefined, onAction: cb('onAction'), onItemToggle: options.onItemToggle ? cb('onItemToggle') : undefined,
+      onItemPhoto: options.onItemPhoto ? cb('onItemPhoto') : undefined, onLinkClick: options.onLinkClick ? cb('onLinkClick') : undefined, onPhoneClick: options.onPhoneClick ? cb('onPhoneClick') : undefined,
+    });
+    return () => { details.current?.destroy(); details.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const first = useRef(true);
+  const taskKey = JSON.stringify(options.task, (_k, v: unknown) => (v instanceof Date ? +v : v));
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    details.current?.setTask(options.task as TaskSliderTask);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskKey]);
+  const firstActions = useRef(true);
+  const actionsKey = (options.actions ?? []).join(',');
+  useEffect(() => {
+    if (firstActions.current) { firstActions.current = false; return; }
+    details.current?.setActions((options.actions ?? []) as TaskAction[]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actionsKey]);
   return <div ref={host} className={className} />;
 }
 

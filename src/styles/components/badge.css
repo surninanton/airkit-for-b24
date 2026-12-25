@@ -27,8 +27,11 @@
 .b24-badge--danger { --_bg: var(--b24-color-soft-red-2); --_color: var(--b24-color-soft-text-red); }
 .b24-badge--violet { --_bg: var(--b24-color-soft-violet-2); --_color: var(--b24-color-soft-text-violet); }
 .b24-badge--gray { --_bg: var(--b24-color-soft-grey-1); --_color: var(--b24-text-subtle); }
+/* purple — насыщеннее violet: статус «На согласовании» у задач */
+.b24-badge--purple { --_bg: color-mix(in srgb, var(--b24-color-copilot, #853af5) 14%, var(--b24-bg-surface)); --_color: var(--b24-color-copilot, #853af5); }
 
 .b24-badge--filled { --_color: #fff; }
+.b24-badge--filled.b24-badge--purple { --_bg: var(--b24-color-copilot, #853af5); }
 .b24-badge--filled.b24-badge--primary { --_bg: var(--b24-color-primary); }
 .b24-badge--filled.b24-badge--success { --_bg: var(--b24-color-success); }
 .b24-badge--filled.b24-badge--warning { --_bg: var(--b24-color-warning); }

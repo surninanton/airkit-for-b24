@@ -318,3 +318,64 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-taskform__chatlist svg { flex: 0 0 auto; color: var(--b24-color-primary); opacity: 0.7; }
 @media (max-width: 768px) { .b24-taskform__side { display: none; } .b24-taskform__info .b24-quicktask__row { grid-template-columns: 120px minmax(0, 1fr); } }
 
+
+/* ── Рекламации: бейдж у названия, «Связано», «Согласование», поля «список» и «срок действия» ──
+ * .b24-task-badge — бейдж задачи (taskBadge): тон кита классом или свой цвет через --_color / --_bg
+ * .b24-task__links > .b24-task__link[data-link-type] (--phone) · .b24-task__approval > __approval-rule · __approval-state(.is-approved .is-rejected .is-pending)
+ * .b24-task__select (.b24-segmented) · .b24-task__term > .b24-task__termmode · .b24-task__termdate · .b24-task__fieldtext — значение только для чтения
+ */
+.b24-task-badge { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.b24-task__heading .b24-task-badge { position: relative; top: -2px; vertical-align: middle; font-size: var(--b24-font-size-xs); }
+.b24-chat-list__top > .b24-task-badge { margin-left: 2px; }
+.b24-chat-list__item.is-task.is-approval { --_c: var(--b24-color-copilot, #853af5); }
+.b24-task-details__title .b24-task-badge { vertical-align: middle; }
+.b24-task__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.b24-task__link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 4px 12px 4px 10px; font: inherit; font-size: var(--b24-font-size-sm); color: var(--b24-text-primary); text-decoration: none; background: var(--b24-bg-surface-2, #f1f4f7); border: 1px solid transparent; border-radius: 15px; }
+.b24-task__link > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.b24-task__link > svg { flex: 0 0 auto; color: var(--b24-color-primary); }
+.b24-task__link--phone > svg { color: var(--b24-color-success); }
+button.b24-task__link, a.b24-task__link { cursor: pointer; }
+@media (hover: hover) { button.b24-task__link:hover, a.b24-task__link:hover { background: var(--b24-bg-hover); border-color: var(--b24-border-field); } }
+.b24-task__link:focus-visible { outline: 2px solid var(--b24-focus-color); outline-offset: 1px; }
+.b24-task__approval { display: flex; flex-direction: column; gap: 8px; }
+.b24-task__approval-rule { font-size: var(--b24-font-size-sm); line-height: 1.5; }
+.b24-task__approval-cond { font-weight: var(--b24-font-weight-semibold); }
+.b24-task__approval-state { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px; font-size: var(--b24-font-size-sm); border-radius: var(--b24-radius-sm); }
+.b24-task__approval-state > svg { flex: 0 0 auto; }
+.b24-task__approval-state.is-approved { color: var(--b24-color-soft-text-green); background: var(--b24-color-soft-green-2); }
+.b24-task__approval-state.is-rejected { color: var(--b24-color-soft-text-red); background: var(--b24-color-soft-red-2); }
+.b24-task__approval-state.is-pending { color: var(--b24-color-copilot, #853af5); background: color-mix(in srgb, var(--b24-color-copilot, #853af5) 12%, var(--b24-bg-surface)); }
+.b24-task__fieldtext { display: flex; align-items: center; min-height: 34px; color: var(--b24-text-primary); }
+.b24-task__select { align-self: flex-start; max-width: 100%; }
+.b24-task__term { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.b24-task__termdate { flex: 0 1 160px; width: 160px; }
+.b24-task__termdate[hidden] { display: none; }
+/* сегменты списка и срок — на всю строку сетки результата */
+.b24-task__fields > .b24-field:has(.b24-task__select) { grid-column: 1 / -1; }
+
+/* формы: настройка поля «список» (варианты) и «срок действия» (режимы), бейдж и согласование в шаблоне, бейдж и «Связано» в быстрой / полной форме */
+.b24-task-form__stepwrap { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.b24-task-form__fieldextra { padding-left: 22px; }
+.b24-task-form__fieldextra[hidden] { display: none; }
+.b24-task-form__opts, .b24-task-form__optrows { display: flex; flex-direction: column; gap: 4px; }
+.b24-task-form__opts > .b24-btn { align-self: flex-start; }
+.b24-task-form__opts > .b24-btn > svg { width: 14px; height: 14px; }
+.b24-task-form__opt { display: flex; align-items: center; gap: 6px; }
+.b24-task-form__opt > .b24-input:not(.b24-task-form__code) { flex: 1 1 120px; min-width: 80px; }
+.b24-task-form__optnum { flex: 0 0 20px; font-size: var(--b24-font-size-xs); color: var(--b24-text-subtle); text-align: right; }
+.b24-task-form__modes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.b24-task-form__mode { font-size: var(--b24-font-size-sm); }
+.b24-task-form__badge { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.b24-task-form__badgetext { flex: 1 1 200px; max-width: 320px; }
+.b24-task-form__badgepreview:empty { display: none; }
+.b24-task-form__apprsec { display: flex; flex-direction: column; gap: 10px; }
+.b24-task-form__approval { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.b24-task-form__approval[hidden] { display: none; }
+.b24-task-form__inline--grow { flex: 1 1 260px; }
+.b24-task-form__apprgroups { flex: 1 1 auto; min-width: 0; }
+.b24-quicktask__badge { flex: 0 0 auto; }
+.b24-quicktask__badge[hidden] { display: none; }
+.b24-quicktask__static { display: flex; align-items: center; min-height: 32px; min-width: 0; padding: 2px 0; }
+/* плашка в ленте: бейдж не отбирает место у заголовка */
+.b24-task-card__head > .b24-task-card__title { flex: 1 1 auto; }
+.b24-task-card__head > .b24-task-badge.b24-badge { flex: 0 0 auto; max-width: 40%; }

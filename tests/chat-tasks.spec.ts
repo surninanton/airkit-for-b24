@@ -37,7 +37,7 @@ test('раздел «Задачи» в чатах — чаты задач: ст�
   await expect(list.locator('.b24-chat-list__group')).toHaveCount(0);
   await expect(list.locator('.b24-task-bar')).toHaveCount(0);
   const rows = list.locator('.b24-chat-list__item.is-taskchat');
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(5);
   const t1 = list.locator('.b24-chat-list__item[data-id="t1"]');
   await expect(t1).toHaveClass(/is-overdue/);
   await expect(t1.locator('.b24-chat-list__name')).toHaveText('Пересчитать кассу перед закрытием смены');
@@ -90,7 +90,7 @@ test('страница «Задачи» (отдельный пункт меню)
   await expect(header.locator('.b24-page-header__title')).toHaveText('Мои задачи');
   const list = page.locator('#task-list');
   const groups = list.locator('.b24-chat-list__group');
-  await expect(groups).toHaveText([/Просрочено\s*1/, /Сегодня\s*1/, /Позже\s*1/, /Без срока\s*1/, /Выполненные\s*1/]);
+  await expect(groups).toHaveText([/Просрочено\s*1/, /Сегодня\s*2/, /Позже\s*1/, /Без срока\s*1/, /Выполненные\s*1/]);
   await expect(list.locator('.b24-chat-list__item[data-id="t5"]')).toBeHidden();
   // свёрнутая группа внизу карточки: не сплюснута — отступы симметричные, тап-зона ≥ 44px, подпись по центру
   const shut = groups.last();
@@ -426,7 +426,7 @@ test('quickTaskForm: «+» в чатах задач — название, ого
   await page.locator('.b24-quicktask').getByRole('button', { name: 'Полная форма' }).click();
   const full = page.locator('.b24-taskform');
   await expect(full.getByPlaceholder('Название задачи')).toHaveValue('Из быстрой');
-  await full.getByRole('button', { name: 'Сохранить' }).click();
+  await full.getByRole('button', { name: 'Поставить задачу' }).click(); // это всё ещё создание, не правка
   await expect(full).toBeHidden();
   expect((await page.evaluate(() => (window as any).__task_result)).title).toBe('Из быстрой');
   expect(errors()).toEqual([]);

@@ -163,7 +163,7 @@
   // разделы списка (?sections): «Чаты 2 | Треды 17»; содержимое раздела подставляет приложение
   const withSections = new URLSearchParams(location.search).has('sections') || new URLSearchParams(location.search).has('tasks');
   // раздел «Задачи» в чатах — обсуждения задач: заголовок задачи, последнее сообщение, время, непрочитанные
-  const taskChatLast = { t1: ['Иван Примеров', 'Сейчас доснять', 2, 3], t2: ['Пётр Тестов', 'Накладную проверил, жду машину', 25, 1], t3: ['Вы', 'Кто сегодня на смене?', 180, 0], t5: ['Олег Вымыслов', 'Картридж заменил', 1300, 0] };
+  const taskChatLast = { t1: ['Иван Примеров', 'Сейчас доснять', 2, 3], t2: ['Пётр Тестов', 'Накладную проверил, жду машину', 25, 1], t3: ['Вы', 'Кто сегодня на смене?', 180, 0], t5: ['Олег Вымыслов', 'Картридж заменил', 1300, 0], t6: ['Мария Образцова', 'Согласуйте скидку 20%', 15, 1] };
   const taskRows = () => window.__tasks.filter((x) => taskChatLast[x.id]).map((x) => { const [who, text, min, unread] = taskChatLast[x.id]; return { id: x.id, name: x.title, task: x, time: new Date(Date.now() - min * 60e3), preview: who === 'Вы' ? text : `${who}: ${text}`, previewOut: who === 'Вы', unread }; });
   const threadRows = [
     { id: 'th1', name: 'Новости', time: new Date(), thread: { root: 'Акция на ролл «Филадельфия» до пятницы', where: 'в «Новости»', last: 'Мария: ок, сделаю', lastAt: new Date(Date.now() - 600e3), unread: 3, mentioned: true, reactions: true, participants: [{ name: 'Мария Образцова' }, { name: 'Иван Примеров' }, { name: 'Пётр Тестов' }, { name: 'Анна Выдумкина' }] } },
@@ -468,7 +468,9 @@
     taskDetails = window.__taskDetails = B24UI.createTaskDetails(host, {
       task: window.__taskFull(id),
       onOpen: () => window.__openTask(id),
-      actions: B24UI.taskClosed(tk) ? [] : ['done', 'return'],
+      actions: B24UI.taskClosed(tk) ? [] : tk.status === 'approval' ? ['approve', 'reject'] : ['done', 'return'],
+      positions: [{ id: 'adm', name: 'Администратор' }, { id: 'mgr', name: 'Управляющий' }],
+      onLinkClick: (l) => window.__task_calls.push(`details-link:${l.type}:${l.id}`),
       onAction: (a) => { window.__task_calls.push(`details:${a}`); },
       onItemToggle: (cid, done) => window.__task_calls.push(`item:${cid}:${done}`),
       onItemPhoto: (cid, f) => { window.__task_calls.push(`details-photo:${cid}`); return new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 300)); },

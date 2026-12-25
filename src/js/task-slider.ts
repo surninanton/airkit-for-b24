@@ -5,20 +5,48 @@ import { openSidePanel, type SidePanelHandle } from './sidepanel';
 import { renderMarkup } from './chat-markup';
 import { openLightbox } from './site';
 import { createChatFeed, createChatComposer, type ChatFeedOptions, type ChatFeedHandle, type ChatComposerOptions, type ChatComposerHandle } from './chat';
-import { formatTaskDeadline, taskOverdue, taskStatusBadge, taskClosed, taskProgress, type ChatTask, type ChatTaskPerson } from './chat-task';
+import { formatTaskDeadline, taskOverdue, taskStatusBadge, taskClosed, taskProgress, taskBadge, type ChatTask, type ChatTaskPerson, type TaskBadge, type TaskLink } from './chat-task';
 import { formatMoney } from './editor';
 import { avatarHtml } from './avatar';
 import { openMenuUnder } from './context-menu';
 import { plural } from './i18n';
 import { formatClock } from './format';
+import { formatPhone } from './phone';
+import { datepicker } from './calendar';
+import { formatDate, parseDate, startOfDay } from './date';
 
 /* ── Слайдер задачи ───────────────────────────────────────────
  * openSidePanel({ air: true }) с .b24-entity: шапка (заголовок, «Срочно», статус, срок, исполнитель / должность, «Взял», автор),
  * слева карточки «Описание», «Чек-лист», «Поля», «Фото результата», справа вкладки «Хронология | Обсуждение».
  * Внизу — действия по actions. На телефоне панель на весь экран.
  */
-export type TaskAction = 'take' | 'done' | 'review' | 'accept' | 'return' | 'decline' | 'cancel' | 'edit';
+/** approve / reject — согласование («Согласовать» / «Не согласовать», причину спросите сами, как у decline) */
+export type TaskAction = 'take' | 'done' | 'review' | 'accept' | 'return' | 'decline' | 'cancel' | 'edit' | 'approve' | 'reject';
 export interface TaskPhoto { url: string; thumb?: string; name?: string }
+/** значение поля «Срок действия»: до даты (YYYY-MM-DD) или до использования */
+export type TaskTermValue = { mode: 'until_used' } | { mode: 'date'; date: string };
+export type TaskTermMode = TaskTermValue['mode'];
+export interface TaskFieldOption { value: string; label: string }
+/** правило согласования и его исход: «{поле} > {gt} — согласует: {groups}»; approvedBy / rejectedBy — кто и когда решил */
+export interface TaskApproval {
+  /** код поля-числа / суммы / списка */
+  field: string;
+  gt: number;
+  /** должности (группы) согласующих: id (имя — из groupNames или options.positions) или { id, name } */
+  groups: Array<string | number | { id?: string | number; name: string }>;
+  /** имена групп в том же порядке, что groups */
+  groupNames?: string[];
+  approvedBy?: ChatTaskPerson | string | null;
+  approvedAt?: number | null;
+  rejectedBy?: ChatTaskPerson | string | null;
+  rejectedAt?: number | null;
+  /** причина отказа */
+  reason?: string | null;
+  /** ждёт решения (по умолчанию — status === 'approval') */
+  pending?: boolean;
+  /** текущий пользователь может согласовать (кнопки approve / reject всё равно приходят в actions) */
+  canApprove?: boolean;
+}
 export interface TaskChecklistItem {
   id: string;
   text: string;
@@ -33,17 +61,21 @@ export interface TaskChecklistItem {
   /** пункт нельзя менять (задача закрыта / нет прав) */
   disabled?: boolean;
 }
-export type TaskFieldType = 'text' | 'number' | 'money' | 'photo';
+export type TaskFieldType = 'text' | 'number' | 'money' | 'photo' | 'select' | 'term';
 export interface TaskField {
   code: string;
   label: string;
   type: TaskFieldType;
   required?: boolean;
-  /** text / number / money — строка или число; photo — TaskPhoto */
-  value?: string | number | TaskPhoto | null;
+  /** text / number / money — строка или число; photo — TaskPhoto; select — value варианта; term — { mode, date? } */
+  value?: string | number | TaskPhoto | TaskTermValue | null;
   placeholder?: string;
   error?: string | null;
   disabled?: boolean;
+  /** select: варианты (≤ 4 — сегменты, больше — выпадающий список) */
+  options?: TaskFieldOption[];
+  /** term: разрешённые режимы (по умолчанию оба) */
+  modes?: TaskTermMode[];
 }
 export interface TaskHistoryItem {
   /** created — создал, taken — взял, done — выполнил, review — отправил на проверку, accepted — принял, returned — вернул, declined — отклонил, cancelled — отменил, edited — изменил; своё — строкой с text */
@@ -69,6 +101,12 @@ export interface TaskSliderTask extends ChatTask {
   /** оплата за задачу, ₽ */
   pay?: number | null;
   history?: TaskHistoryItem[];
+  /** связи: заказ, диалог, звонок — карточка «Связано», клик → onLinkClick */
+  links?: TaskLink[];
+  /** телефон клиента — чип со ссылкой tel: (или onPhoneClick) */
+  clientPhone?: string | null;
+  /** правило согласования и кто согласовал — карточка «Согласование» */
+  approval?: TaskApproval | null;
 }
 export interface TaskSliderOptions {
   task: TaskSliderTask;
@@ -86,8 +124,14 @@ export interface TaskSliderOptions {
   onItemToggle?: (id: string, done: boolean) => void;
   /** выбрано фото пункта; вернёт { url } — миниатюра заменит локальную */
   onItemPhoto?: (id: string, file: File) => void | TaskPhoto | Promise<void | TaskPhoto>;
-  /** поле изменено (text / number / money — с задержкой 600 мс, photo — сразу File) */
-  onFieldChange?: (code: string, value: string | number | null | File) => void;
+  /** поле изменено (text / number / money — с задержкой 600 мс, photo — сразу File, select — value варианта, term — { mode, date? }) */
+  onFieldChange?: (code: string, value: string | number | null | File | TaskTermValue) => void;
+  /** клик по чипу связи («Связано»): заказ, диалог, звонок */
+  onLinkClick?: (link: TaskLink, task: TaskSliderTask) => void;
+  /** клик по телефону клиента; без обработчика — ссылка tel: */
+  onPhoneClick?: (phone: string, task: TaskSliderTask) => void;
+  /** должности — имена групп согласующих по id из approval.groups */
+  positions?: Array<{ id: string; name: string }>;
   /** фото результата добавлено / удалено */
   onResultPhoto?: (file: File) => void | TaskPhoto | Promise<void | TaskPhoto>;
   onResultPhotoRemove?: (index: number, photo: TaskPhoto) => void;
@@ -130,6 +174,8 @@ const ACTIONS: Record<TaskAction, { label: string; cls: string; icon?: IconName 
   decline: { label: 'Отклонить', cls: 'b24-btn--secondary' },
   cancel: { label: 'Отменить задачу', cls: 'b24-btn--link' },
   edit: { label: 'Изменить', cls: 'b24-btn--secondary', icon: 'edit' },
+  approve: { label: 'Согласовать', cls: 'b24-btn--primary', icon: 'check' },
+  reject: { label: 'Не согласовать', cls: 'b24-btn--secondary' },
 };
 const HISTORY: Record<string, { label: string; icon: IconName; cls: string }> = {
   created: { label: 'Создал задачу', icon: 'plus', cls: '' },
@@ -141,9 +187,78 @@ const HISTORY: Record<string, { label: string; icon: IconName; cls: string }> = 
   declined: { label: 'Отклонил', icon: 'close', cls: 'b24-timeline__icon--gray' },
   cancelled: { label: 'Отменил', icon: 'close', cls: 'b24-timeline__icon--gray' },
   edited: { label: 'Изменил задачу', icon: 'edit', cls: 'b24-timeline__icon--gray' },
+  approved: { label: 'Согласовал', icon: 'checkCircle', cls: 'b24-timeline__icon--success' },
+  rejected: { label: 'Не согласовал', icon: 'close', cls: 'b24-timeline__icon--warning' },
 };
+const LINK_ICONS: Record<string, IconName> = { order: 'ticket', dialog: 'chat', call: 'phoneIncoming' };
 
 const photoOk = (p?: TaskPhoto | null) => !!p && !!(p.url || p.thumb);
+const isTerm = (v: unknown): v is TaskTermValue => !!v && typeof v === 'object' && 'mode' in (v as object);
+/** «до 25.01.2027» / «до использования» / '' — подпись значения поля «Срок действия» */
+export function taskTermText(v: TaskTermValue | null | undefined): string {
+  if (!isTerm(v)) return '';
+  if (v.mode === 'until_used') return t('до использования');
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.date ?? '');
+  return m ? `${t('до')} ${m[3]}.${m[2]}.${m[1]}` : '';
+}
+const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromIso = (s?: string | null): Date | null => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s ?? ''); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+/** подпись значения поля для чтения: вариант списка, срок, сумма, фото — имя */
+export function taskFieldText(f: TaskField): string {
+  if (f.type === 'select') return f.options?.find((o) => o.value === String(f.value ?? ''))?.label ?? (f.value == null ? '' : String(f.value));
+  if (f.type === 'term') return taskTermText(f.value as TaskTermValue | null);
+  if (f.type === 'photo') return (f.value as TaskPhoto | null)?.name ?? '';
+  if (f.type === 'money') return f.value == null || f.value === '' ? '' : formatMoney(Number(f.value));
+  return f.value == null ? '' : String(f.value);
+}
+
+/* ── «Связано» и «Согласование» — общие для слайдера, панели деталей и форм ── */
+/** Чипы связей (заказ / диалог / звонок) и телефон клиента; без onLink — только показ, телефон — ссылка tel: */
+export function taskLinks(task: Pick<TaskSliderTask, 'links' | 'clientPhone'>, onLink?: (link: TaskLink, task: TaskSliderTask) => void, onPhone?: (phone: string, task: TaskSliderTask) => void): HTMLElement | null {
+  return linksBlock(task as TaskSliderTask, onLink, onPhone);
+}
+function linksBlock(task: TaskSliderTask, onLink?: (link: TaskLink, task: TaskSliderTask) => void, onPhone?: (phone: string, task: TaskSliderTask) => void): HTMLElement | null {
+  const links = task.links ?? [];
+  const phone = task.clientPhone?.trim();
+  if (!links.length && !phone) return null;
+  const box = h('div', { class: 'b24-task__links' });
+  for (const l of links) {
+    const chip = h(onLink ? 'button' : 'span', { class: 'b24-task__link', 'data-link-type': l.type, 'data-link-id': l.id, ...(onLink ? { type: 'button' } : {}) }, html(icon(l.icon ?? LINK_ICONS[l.type] ?? 'link', { size: 14 })), h('span', {}, l.title));
+    if (onLink) chip.addEventListener('click', () => onLink(l, task));
+    box.append(chip);
+  }
+  if (phone) {
+    const label = formatPhone(phone) || phone;
+    const chip = onPhone
+      ? h('button', { type: 'button', class: 'b24-task__link b24-task__link--phone', 'data-link-type': 'phone', 'data-phone': phone }, html(icon('phone', { size: 14 })), h('span', {}, label))
+      : h('a', { class: 'b24-task__link b24-task__link--phone', 'data-link-type': 'phone', 'data-phone': phone, href: `tel:${phone.replace(/[^\d+]/g, '')}` }, html(icon('phone', { size: 14 })), h('span', {}, label));
+    if (onPhone) chip.addEventListener('click', () => onPhone(phone, task));
+    box.append(chip);
+  }
+  return box;
+}
+const personName = (p: ChatTaskPerson | string | null | undefined) => (typeof p === 'string' ? p : p?.name ?? '');
+/** «Скидка > 10% — согласует: Администратор, Управляющий» и исход */
+function approvalBlock(task: TaskSliderTask, positions?: Array<{ id: string; name: string }>): HTMLElement | null {
+  const a = task.approval;
+  if (!a) return null;
+  const f = (task.fields ?? []).find((x) => x.code === a.field);
+  const label = f?.label ?? a.field;
+  const opt = f?.type === 'select' ? f.options?.find((o) => o.value === String(a.gt)) : null;
+  const threshold = opt ? opt.label : f?.type === 'money' ? formatMoney(a.gt) : String(a.gt);
+  const groups = a.groups.map((g, i) => a.groupNames?.[i] ?? (typeof g === 'object' ? g.name : positions?.find((p) => String(p.id) === String(g))?.name ?? String(g))).filter(Boolean);
+  const rule = h('div', { class: 'b24-task__approval-rule' }, h('span', { class: 'b24-task__approval-cond' }, `${label} > ${threshold}`), h('span', { class: 'b24-task__muted' }, ` — ${t('согласует')}: `), h('span', {}, groups.join(', ')));
+  const pending = a.pending ?? task.status === 'approval';
+  const box = h('div', { class: 'b24-task__approval', 'data-approval': a.approvedAt ? 'approved' : a.rejectedAt ? 'rejected' : pending ? 'pending' : 'none' }, rule);
+  if (a.approvedAt || (a.approvedBy && !a.rejectedAt)) {
+    box.append(h('div', { class: 'b24-task__approval-state is-approved' }, html(icon('checkCircle', { size: 16 })), h('span', {}, `${t('Согласовал')}: ${personName(a.approvedBy) || t('—')}${a.approvedAt ? `, ${formatTaskDeadline(a.approvedAt)}` : ''}`)));
+  } else if (a.rejectedAt || a.rejectedBy) {
+    box.append(h('div', { class: 'b24-task__approval-state is-rejected' }, html(icon('close', { size: 16 })), h('span', {}, `${t('Не согласовал')}: ${personName(a.rejectedBy) || t('—')}${a.rejectedAt ? `, ${formatTaskDeadline(a.rejectedAt)}` : ''}${a.reason ? ` — ${a.reason}` : ''}`)));
+  } else if (pending) {
+    box.append(h('div', { class: 'b24-task__approval-state is-pending' }, html(icon('clock', { size: 16 })), h('span', {}, t('Ждёт согласования'))));
+  }
+  return box;
+}
 
 /* ── фото: миниатюра с лайтбоксом, выбор файла (камера на телефоне), загрузка с локальным превью ──
  * Общие для слайдера задачи и панели деталей (createTaskDetails). */
@@ -183,7 +298,9 @@ function photoTools(localPhotos: Map<string, string>, rerender: () => void) {
 }
 /** пункт чек-листа: обязательный с «нужно фото» без фото отметить нельзя — сначала фото */
 const itemBlocked = (it: TaskChecklistItem) => !!it.required && !!it.needPhoto && !photoOk(it.photo);
-const fieldFilled = (f: TaskField) => (f.type === 'photo' ? photoOk(f.value as TaskPhoto | null) : f.value != null && String(f.value).trim() !== '');
+const fieldFilled = (f: TaskField) => (f.type === 'photo' ? photoOk(f.value as TaskPhoto | null)
+  : f.type === 'term' ? isTerm(f.value) && (f.value.mode === 'until_used' || !!f.value.date)
+  : f.value != null && !isTerm(f.value) && String(f.value).trim() !== '');
 /** Что мешает «Выполнено»: пустой список — можно. */
 export function taskDoneBlockers(task: TaskSliderTask): string[] {
   const out: string[] = [];
@@ -252,6 +369,11 @@ export interface TaskDetailsOptions {
   onItemToggle?: (id: string, done: boolean) => void;
   /** фото к пункту с needPhoto (кнопка-значок, миниатюра, лайтбокс — как в слайдере): верните { url } или Promise */
   onItemPhoto?: (id: string, file: File) => void | TaskPhoto | Promise<void | TaskPhoto>;
+  /** чипы «Связано» и телефон клиента — как в слайдере */
+  onLinkClick?: (link: TaskLink, task: TaskSliderTask) => void;
+  onPhoneClick?: (phone: string, task: TaskSliderTask) => void;
+  /** должности — имена групп согласующих по id */
+  positions?: Array<{ id: string; name: string }>;
 }
 export interface TaskDetailsHandle { element: HTMLElement; setTask(patch: Partial<TaskSliderTask>): void; getTask(): TaskSliderTask; setActions(actions: TaskAction[]): void; destroy(): void }
 export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions): TaskDetailsHandle {
@@ -266,7 +388,7 @@ export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions
   const render = () => {
     const overdue = taskOverdue(task);
     const mark = h('span', { class: `b24-task-details__mark${task.urgent ? ' is-urgent' : ''}${overdue ? ' is-overdue' : ''}${taskClosed(task) ? ' is-closed' : ''}`, 'aria-hidden': 'true' }, html(icon(overdue ? 'warning' : taskClosed(task) ? 'checkCircle' : 'tasks', { size: 22 })));
-    const head = h('div', { class: 'b24-task-details__head' }, mark, h('div', { class: 'b24-task-details__ident' }, h('div', { class: 'b24-task-details__title' }, task.title)));
+    const head = h('div', { class: 'b24-task-details__head' }, mark, h('div', { class: 'b24-task-details__ident' }, h('div', { class: 'b24-task-details__title' }, task.title, ...(task.badge?.text ? [' ', taskBadge(task.badge)] : []))));
     if (options.onOpen) {
       // «Открыть задачу» — кнопка-значок у правого края шапки напротив заголовка
       const open = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--sm b24-task-details__open', 'aria-label': t('Открыть задачу'), title: t('Открыть задачу') }, html(icon('externalLink', { size: 18 })));
@@ -275,6 +397,10 @@ export function createTaskDetails(host: HTMLElement, options: TaskDetailsOptions
     }
     const parts: Node[] = [head];
     parts.push(taskInfoCard(task));
+    const links = linksBlock(task, options.onLinkClick, options.onPhoneClick);
+    if (links) parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Связано')), links));
+    const approval = approvalBlock(task, options.positions);
+    if (approval) parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Согласование')), approval));
     if (task.description?.trim()) parts.push(h('div', { class: 'b24-task-details__block' }, h('div', { class: 'b24-task-details__label' }, t('Описание')), h('div', { class: 'b24-task__desc b24-task-details__desc' }, renderMarkup(task.description))));
     const items = task.checklist ?? [];
     if (items.length) {
@@ -331,6 +457,8 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
   const localPhotos = new Map<string, string>(); // id пункта / 'field:code' / 'result:N' → objectURL на время загрузки
   const fieldTimers = new Map<string, number>();
   const fieldDraft = new Map<string, string>();
+  const termDraft = new Map<string, TaskTermMode>(); // выбранный режим «Срок действия», пока дата не введена
+  const termPickers: Array<{ destroy(): void }> = [];
 
   const main = h('div', { class: 'b24-entity__main' });
   /* раскладка как у задачи в Б24: слева шапка, карточки и кнопки; справа обсуждение (чат) на всю высоту */
@@ -368,7 +496,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       titleEl.replaceChildren(h('span', { class: 'b24-task__prefix' }, `${prefix()}:`), inp);
       queueMicrotask(() => { inp.focus(); inp.select(); });
     } else {
-      titleEl.replaceChildren(h('span', { class: 'b24-task__prefix' }, `${prefix()}:`), ' ', h('span', { class: 'b24-task__title' }, task.title));
+      titleEl.replaceChildren(h('span', { class: 'b24-task__prefix' }, `${prefix()}:`), ' ', h('span', { class: 'b24-task__title' }, task.title), ...(task.badge?.text ? [' ', taskBadge(task.badge, 'md')] : []));
     }
     titleEl.title = `${prefix()}: ${task.title}`;
     panel.element.setAttribute('aria-label', `${prefix()}: ${task.title}`);
@@ -394,6 +522,10 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     const out: HTMLElement[] = [];
     if (task.description?.trim()) out.push(h('section', { class: 'b24-card b24-task__desccard' }, h('div', { class: 'b24-card__body' }, h('div', { class: 'b24-task__desc' }, renderMarkup(task.description)))));
     out.push(infoCard());
+    const links = linksBlock(task, options.onLinkClick, options.onPhoneClick);
+    if (links) out.push(card(t('Связано'), links));
+    const approval = approvalBlock(task, options.positions);
+    if (approval) out.push(card(t('Согласование'), approval));
     const items = task.checklist ?? [];
     if (items.length) {
       const done = items.filter((x) => x.done).length;
@@ -434,6 +566,62 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
             void upload(`field:${f.code}`, file, (fl) => { options.onFieldChange?.(f.code, fl); }, (p) => { task = { ...task, fields: (task.fields ?? []).map((x) => (x.code === f.code ? { ...x, value: p, error: null } : x)) }; });
           }, photoOk(v) ? t('Переснять') : t('Фото')));
           field.append(box);
+        } else if (f.type === 'select') {
+          // список: до 4 вариантов — сегменты, больше — выпадающий список; значение — value варианта, сразу в onFieldChange
+          const opts = f.options ?? [];
+          const cur = f.value == null || isTerm(f.value) ? '' : String(f.value);
+          const setVal = (v: string | null) => {
+            task = { ...task, fields: (task.fields ?? []).map((x) => (x.code === f.code ? { ...x, value: v, error: null } : x)) };
+            options.onFieldChange?.(f.code, v);
+            renderMain(); renderFooter();
+          };
+          if (f.disabled) field.append(h('div', { class: 'b24-task__fieldtext', id, 'data-code': f.code }, taskFieldText(f) || '—'));
+          else if (opts.length <= 4) {
+            const name = `b24-task-sel-${task.id}-${f.code}`;
+            field.append(h('div', { class: 'b24-segmented b24-task__select', role: 'radiogroup', 'aria-label': f.label, id, 'data-code': f.code }, ...opts.map((o) => {
+              const inp = h('input', { type: 'radio', name, value: o.value, 'data-code': f.code }) as HTMLInputElement;
+              inp.checked = o.value === cur;
+              inp.addEventListener('change', () => { if (inp.checked) setVal(o.value); });
+              return h('label', {}, inp, h('span', {}, o.label));
+            })));
+          } else {
+            const sel = h('select', { class: 'b24-select', id, 'data-code': f.code, ...(f.error ? { 'aria-invalid': 'true' } : {}) },
+              h('option', { value: '' }, f.placeholder ?? t('Не выбрано')), ...opts.map((o) => h('option', { value: o.value, ...(o.value === cur ? { selected: '' } : {}) }, o.label))) as HTMLSelectElement;
+            sel.addEventListener('change', () => setVal(sel.value || null));
+            field.append(sel);
+          }
+        } else if (f.type === 'term') {
+          // срок действия: «До даты [дата] / До использования»; наружу — { mode: 'until_used' } | { mode: 'date', date: 'YYYY-MM-DD' }
+          const modes = (f.modes?.length ? f.modes : ['date', 'until_used']) as TaskTermMode[];
+          const cur = isTerm(f.value) ? f.value : null;
+          const mode = termDraft.get(f.code) ?? cur?.mode ?? null;
+          if (f.disabled) field.append(h('div', { class: 'b24-task__fieldtext', id, 'data-code': f.code }, taskTermText(cur) || '—'));
+          else {
+            const commit = (v: TaskTermValue | null) => {
+              task = { ...task, fields: (task.fields ?? []).map((x) => (x.code === f.code ? { ...x, value: v, error: null } : x)) };
+              options.onFieldChange?.(f.code, v);
+              renderFooter();
+            };
+            const dateIn = h('input', { type: 'text', class: 'b24-input b24-task__termdate', 'data-code': f.code, 'aria-label': t('Дата'), autocomplete: 'off', placeholder: t('дд.мм.гггг'), value: cur?.mode === 'date' && fromIso(cur.date) ? formatDate(fromIso(cur.date)) : '' }) as HTMLInputElement;
+            dateIn.hidden = mode !== 'date';
+            const apply = () => { const d = parseDate(dateIn.value); commit(d ? { mode: 'date', date: isoDate(d) } : null); };
+            termPickers.push(datepicker(dateIn, { min: startOfDay(new Date()), onChange: apply }));
+            dateIn.addEventListener('change', apply);
+            const name = `b24-task-term-${task.id}-${f.code}`;
+            const seg = h('div', { class: 'b24-segmented b24-task__select b24-task__termmode', role: 'radiogroup', 'aria-label': f.label, id }, ...modes.map((m) => {
+              const inp = h('input', { type: 'radio', name, value: m }) as HTMLInputElement;
+              inp.checked = m === mode;
+              inp.addEventListener('change', () => {
+                if (!inp.checked) return;
+                termDraft.set(f.code, m);
+                if (m === 'until_used') commit({ mode: 'until_used' }); else apply();
+                dateIn.hidden = m !== 'date';
+                if (m === 'date') dateIn.focus();
+              });
+              return h('label', {}, inp, h('span', {}, m === 'date' ? t('До даты') : t('До использования')));
+            }));
+            field.append(h('div', { class: 'b24-task__term' }, seg, dateIn));
+          }
         } else {
           const raw = fieldDraft.get(f.code) ?? (f.value == null ? '' : String(f.value));
           const inp = h('input', {
@@ -482,10 +670,12 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       }, t('Добавить фото')));
       out.push(card(h('span', {}, t('Фото результата'), ...(task.needPhoto ? [req()] : [])), box));
     }
+    termPickers.splice(0).forEach((p) => p.destroy());
     main.replaceChildren(...out);
     if (focusCode) {
-      const el = main.querySelector<HTMLInputElement>(`input[data-code="${CSS.escape(focusCode)}"]`);
-      if (el) { el.focus(); if (sel && sel[0] != null) el.setSelectionRange(sel[0], sel[1]); }
+      const c = CSS.escape(focusCode);
+      const el = main.querySelector<HTMLInputElement>(`input[data-code="${c}"]:checked`) ?? main.querySelector<HTMLInputElement>(`input[data-code="${c}"], select[data-code="${c}"]`);
+      if (el) { el.focus(); if (sel && sel[0] != null && el instanceof HTMLInputElement && el.type === 'text') el.setSelectionRange(sel[0], sel[1]); }
     }
   };
 
@@ -579,7 +769,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     foot.replaceChildren(h('div', { class: 'b24-task__buttons' }, ...btns), ...(showHint ? [h('div', { class: 'b24-task__hint', id: `b24-task-hint-${task.id}` }, html(icon('info', { size: 14 })), h('span', {}, hint))] : []));
   };
 
-  const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); feed?.destroy(); composer?.destroy(); options.onClose?.(); } });
+  const panel = openSidePanel({ width: options.width ?? 1280, content: root, onClose: () => { fieldTimers.forEach((x) => clearTimeout(x)); termPickers.splice(0).forEach((p) => p.destroy()); feed?.destroy(); composer?.destroy(); options.onClose?.(); } });
   panel.element.classList.add('b24-task-panel', 'b24-sidepanel--full-mobile');
 
   const handle: TaskSliderHandle = {
@@ -589,7 +779,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
     composer: null,
     setTask(patch) {
       task = { ...task, ...patch };
-      if (patch.fields) for (const f of patch.fields) if (!fieldTimers.has(f.code)) fieldDraft.delete(f.code);
+      if (patch.fields) for (const f of patch.fields) if (!fieldTimers.has(f.code)) { fieldDraft.delete(f.code); termDraft.delete(f.code); }
       renderHead(); renderMain(); renderHistory(); renderFooter();
     },
     getTask: () => task,
@@ -602,7 +792,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
       renderMain(); renderFooter();
     },
     setFieldValue(code, value) {
-      fieldDraft.delete(code); clearTimeout(fieldTimers.get(code)); fieldTimers.delete(code);
+      fieldDraft.delete(code); termDraft.delete(code); clearTimeout(fieldTimers.get(code)); fieldTimers.delete(code);
       task = { ...task, fields: (task.fields ?? []).map((x) => (x.code === code ? { ...x, value } : x)) };
       renderMain(); renderFooter();
     },

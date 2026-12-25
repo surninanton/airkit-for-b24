@@ -7,10 +7,12 @@ import { createSortable, type SortableHandle } from './sortable';
 import { datepicker } from './calendar';
 import { timepicker, parseTime, formatTime } from './timepicker';
 import { formatDate, parseDate, startOfDay, addDays, formatDayMonth } from './date';
-import { popover } from './controls';
+import { popover, createColors } from './controls';
 import { avatarHtml } from './avatar';
 import { openSidePanel } from './sidepanel';
 import { openMenuUnder } from './context-menu';
+import { taskBadge, type TaskBadge, type TaskLink } from './chat-task';
+import { taskLinks, type TaskTermMode, type TaskFieldOption } from './task-slider';
 
 /* ── Форма задачи (taskForm) и редактор шаблона (templateEditor) ──
  * Окно: заголовок, описание, исполнитель (вкладки «Человек | Должность | Кто на смене»), срок (дата + время и быстрые кнопки),
@@ -25,8 +27,10 @@ export type TaskAssignee =
   /** «Любой на смене»; с shiftPositions — смена должности: id и name должности */
   | { type: 'shift'; id?: string | null; name?: string };
 export interface TaskFormItem { id?: string; text: string; required?: boolean; needPhoto?: boolean }
-/** поле ввода задачи (результат, который исполнитель заполнит в слайдере) */
-export interface TaskFormField { code: string; label: string; type: TaskTemplateFieldType; required?: boolean }
+/** поле ввода задачи (результат, который исполнитель заполнит в слайдере); select — options, term — modes */
+export interface TaskFormField { code: string; label: string; type: TaskTemplateFieldType; required?: boolean; options?: TaskFieldOption[]; modes?: TaskTermMode[] }
+/** правило согласования в шаблоне: значение поля (число / сумма / список) больше gt → задача «На согласовании» у должностей groups (id из positions / approvalGroups) */
+export interface TaskApprovalRule { field: string; gt: number; groups: Array<string | number> }
 export interface TaskFormData {
   title: string;
   description: string;
@@ -43,6 +47,11 @@ export interface TaskFormData {
   fields?: TaskFormField[];
   /** шаблон, из которого заполнена форма */
   templateId?: string | null;
+  /** бейдж (из шаблона или value) — рядом с названием; возвращается как есть */
+  badge?: TaskBadge | null;
+  /** связи с заказом / диалогом / звонком и телефон клиента — в форме только показ (value), возвращаются как есть */
+  links?: TaskLink[];
+  clientPhone?: string | null;
 }
 export interface TaskTemplateRef { id: string; name: string; /** готовые данные — без loadTemplate */ data?: Partial<TaskFormData> }
 interface CommonFormOptions {
@@ -166,20 +175,80 @@ function assigneePicker(o: CommonFormOptions, value: TaskAssignee | null, onPick
 }
 
 /** Список пунктов (и полей шаблона) с перетаскиванием */
-export type TaskTemplateFieldType = 'text' | 'number' | 'money' | 'photo';
+export type TaskTemplateFieldType = 'text' | 'number' | 'money' | 'photo' | 'select' | 'term';
 export type TaskTemplateStep =
   | { kind: 'item'; id?: string; text: string; required?: boolean; needPhoto?: boolean }
-  | { kind: 'field'; id?: string; label: string; type: TaskTemplateFieldType; required?: boolean; code?: string };
+  | { kind: 'field'; id?: string; label: string; type: TaskTemplateFieldType; required?: boolean; code?: string; /** select: варианты */ options?: TaskFieldOption[]; /** term: разрешённые режимы */ modes?: TaskTermMode[] };
 type Step = TaskTemplateStep & { key: string };
+type FieldStep = Extract<Step, { kind: 'field' }>;
+/** свой экземпляр шага: варианты и режимы копируются, чтобы редактор не менял массивы вызывающего (шаблон, value) */
+const toStep = (s: TaskTemplateStep): Step => ({ ...s, ...(s.kind === 'field' && s.options ? { options: s.options.map((o) => ({ ...o })) } : {}), ...(s.kind === 'field' && s.modes ? { modes: [...s.modes] } : {}), key: uid() } as Step);
+/** варианты списка на выход: пустые строки долой, значение без подписи — подпись, подпись без значения — значение */
+const cleanOptions = (opts?: TaskFieldOption[]): TaskFieldOption[] => (opts ?? []).map((o) => ({ value: (o.value || o.label).trim(), label: (o.label || o.value).trim() })).filter((o) => o.value);
+/** поле на выход (форма и шаблон): options только у select, modes только у term */
+const fieldOut = <T extends { type: TaskTemplateFieldType; options?: TaskFieldOption[]; modes?: TaskTermMode[] }>(x: T): T => {
+  const { options: _o, modes: _m, ...rest } = x;
+  return { ...rest, ...(x.type === 'select' ? { options: cleanOptions(x.options) } : {}), ...(x.type === 'term' && x.modes?.length ? { modes: [...x.modes] } : {}) } as T;
+};
+const TERM_MODES: Array<[TaskTermMode, string]> = [['date', 'До даты'], ['until_used', 'До использования']];
 /** mode: false — только пункты, true — пункты и поля одним списком (шаблон), 'fields' — только поля ввода */
-function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
+function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields', onChange?: () => void) {
   const withFields = mode === true;
   const fieldsOnly = mode === 'fields';
-  let steps: Step[] = initial.map((s) => ({ ...s, key: uid() } as Step));
+  let steps: Step[] = initial.map(toStep);
   const host = h('div', { class: 'b24-task-form__steps' });
   const empty = h('div', { class: 'b24-task__muted b24-task-form__empty' }, withFields ? t('Пунктов и полей пока нет') : fieldsOnly ? t('Полей пока нет') : t('Пунктов пока нет'));
-  const types: Array<[TaskTemplateFieldType, string]> = [['text', t('Текст')], ['number', t('Число')], ['money', t('Сумма, ₽')], ['photo', t('Фото')]];
+  const types: Array<[TaskTemplateFieldType, string]> = [['text', t('Текст')], ['number', t('Число')], ['money', t('Сумма, ₽')], ['photo', t('Фото')], ['select', t('Список')], ['term', t('Срок действия')]];
   let focusKey: string | null = null;
+  const iconBtn = (label: string, icn: Parameters<typeof icon>[0], onClick: () => void, disabled = false) => {
+    const b = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--icon b24-btn--xs', 'aria-label': label, title: label, disabled }, html(icon(icn, { size: 14 })));
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  /** варианты списка: подпись, значение, порядок (↑ ↓), удалить, «+ Вариант» */
+  const optionsEditor = (s: FieldStep) => {
+    const opts = (s.options ??= []);
+    if (!opts.length) opts.push({ value: '', label: '' });
+    const rows = h('div', { class: 'b24-task-form__optrows' });
+    let focusIdx: number | null = null;
+    const paint = () => {
+      rows.replaceChildren(...opts.map((o, i) => {
+        const lab = h('input', { type: 'text', class: 'b24-input b24-input--sm', value: o.label, placeholder: t('Подпись варианта'), 'aria-label': t('Подпись варианта'), maxlength: '80' }) as HTMLInputElement;
+        lab.addEventListener('input', () => { o.label = lab.value; onChange?.(); });
+        lab.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (lab.value.trim()) add(); } });
+        const val = h('input', { type: 'text', class: 'b24-input b24-input--sm b24-task-form__code', value: o.value, placeholder: t('значение'), 'aria-label': t('Значение варианта'), maxlength: '40', spellcheck: 'false' }) as HTMLInputElement;
+        val.addEventListener('input', () => { o.value = val.value.trim(); onChange?.(); });
+        const move = (to: number) => { const [x] = opts.splice(i, 1); opts.splice(to, 0, x); paint(); onChange?.(); };
+        return h('div', { class: 'b24-task-form__opt' }, h('span', { class: 'b24-task-form__optnum', 'aria-hidden': 'true' }, `${i + 1}.`), lab, val,
+          h('span', { class: 'b24-task-form__flags' },
+            iconBtn(t('Выше'), 'chevronUp', () => move(i - 1), i === 0), iconBtn(t('Ниже'), 'chevronDown', () => move(i + 1), i === opts.length - 1),
+            iconBtn(t('Удалить вариант'), 'close', () => { opts.splice(i, 1); paint(); onChange?.(); })));
+      }));
+      if (focusIdx != null) { rows.querySelectorAll<HTMLInputElement>('.b24-task-form__opt input[aria-label]')[focusIdx * 2]?.focus(); focusIdx = null; }
+    };
+    const add = () => { opts.push({ value: '', label: '' }); focusIdx = opts.length - 1; paint(); };
+    const addBtn = h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm' }, html(icon('plus', { size: 14 })), t('Вариант'));
+    addBtn.addEventListener('click', add);
+    paint();
+    return h('div', { class: 'b24-task-form__opts', role: 'group', 'aria-label': t('Варианты') }, rows, addBtn);
+  };
+  /** режимы срока действия: «До даты», «До использования» — хотя бы один */
+  const modesEditor = (s: FieldStep) => {
+    const cur = new Set<TaskTermMode>(s.modes?.length ? s.modes : TERM_MODES.map(([m]) => m));
+    s.modes = TERM_MODES.map(([m]) => m).filter((m) => cur.has(m));
+    const box = h('div', { class: 'b24-task-form__modes', role: 'group', 'aria-label': t('Режимы срока') });
+    for (const [m, label] of TERM_MODES) {
+      const cb = h('input', { type: 'checkbox', value: m }) as HTMLInputElement;
+      cb.checked = cur.has(m);
+      cb.addEventListener('change', () => {
+        if (!cb.checked && cur.size === 1) { cb.checked = true; return; }
+        if (cb.checked) cur.add(m); else cur.delete(m);
+        s.modes = TERM_MODES.map(([x]) => x).filter((x) => cur.has(x));
+      });
+      box.append(h('label', { class: 'b24-check b24-task-form__mode' }, cb, h('span', {}, t(label))));
+    }
+    return box;
+  };
   const toggle = (label: string, on: boolean, cb: (v: boolean) => void, icn: Parameters<typeof icon>[0]) => {
     const b = h('button', { type: 'button', class: `b24-task-form__flag${on ? ' is-on' : ''}`, 'aria-pressed': String(on), title: label, 'aria-label': label }, html(icon(icn, { size: 14 })), h('span', {}, label)) as HTMLButtonElement;
     b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); b.classList.toggle('is-on', v); cb(v); });
@@ -202,22 +271,30 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
           h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательный пункт'), !!s.required, (v) => { s.required = v; }, 'warning'), toggle(t('Нужно фото'), !!s.needPhoto, (v) => { s.needPhoto = v; }, 'image')), rm));
       } else {
         const inp = h('input', { type: 'text', class: 'b24-input b24-input--sm', value: s.label, placeholder: t('Подпись поля'), 'aria-label': t('Подпись поля'), 'data-key': s.key, maxlength: '120' }) as HTMLInputElement;
-        inp.addEventListener('input', () => { s.label = inp.value; });
+        inp.addEventListener('input', () => { s.label = inp.value; onChange?.(); });
         const sel = h('select', { class: 'b24-select b24-select--sm', 'aria-label': t('Тип поля') }, ...types.map(([v, l]) => h('option', { value: v, ...(v === s.type ? { selected: '' } : {}) }, l))) as HTMLSelectElement;
-        sel.addEventListener('change', () => { s.type = sel.value as TaskTemplateFieldType; });
+        // список и срок действия — настройка под строкой: варианты / режимы
+        const extra = h('div', { class: 'b24-task-form__fieldextra' });
+        const paintExtra = () => {
+          extra.replaceChildren(...(s.type === 'select' ? [optionsEditor(s)] : s.type === 'term' ? [modesEditor(s)] : []));
+          extra.hidden = !extra.childElementCount;
+        };
+        sel.addEventListener('change', () => { s.type = sel.value as TaskTemplateFieldType; paintExtra(); onChange?.(); });
         const code = h('input', { type: 'text', class: 'b24-input b24-input--sm b24-task-form__code', value: s.code ?? '', placeholder: t('код'), 'aria-label': t('Код поля'), maxlength: '40', spellcheck: 'false' }) as HTMLInputElement;
-        code.addEventListener('input', () => { s.code = code.value.trim(); });
-        content.append(h('div', { class: 'b24-task-form__step is-field' },
+        code.addEventListener('input', () => { s.code = code.value.trim(); onChange?.(); });
+        paintExtra();
+        content.append(h('div', { class: 'b24-task-form__stepwrap' }, h('div', { class: 'b24-task-form__step is-field' },
           h('span', { class: 'b24-task-form__kind', title: t('Поле ввода') }, html(icon('edit', { size: 16 }))), inp, sel, code,
-          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательное поле'), !!s.required, (v) => { s.required = v; }, 'warning')), rm));
+          h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательное поле'), !!s.required, (v) => { s.required = v; }, 'warning')), rm), extra));
       }
     },
-    onReorder: (ids) => { steps = ids.map((k) => steps.find((x) => x.key === k)!).filter(Boolean); },
+    onReorder: (ids) => { steps = ids.map((k) => steps.find((x) => x.key === k)!).filter(Boolean); onChange?.(); },
   });
   const sync = () => {
     sortable.setItems(steps.map((s) => ({ id: s.key, title: s.kind === 'item' ? s.text || t('Пункт') : s.label || t('Поле') })));
     empty.hidden = steps.length > 0;
     if (focusKey) { host.querySelector<HTMLInputElement>(`input[data-key="${focusKey}"]`)?.focus(); focusKey = null; }
+    onChange?.();
   };
   const add = (kind: 'item' | 'field') => {
     const s: Step = kind === 'item' ? { kind, text: '', key: uid() } : { kind, label: '', type: 'text', key: uid() };
@@ -237,14 +314,16 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields') {
   sync();
   return {
     element,
-    get: (): TaskTemplateStep[] => steps.map(({ key: _k, ...rest }) => rest as TaskTemplateStep),
-    set(next: TaskTemplateStep[]) { steps = next.map((s) => ({ ...s, key: uid() } as Step)); sync(); },
+    get: (): TaskTemplateStep[] => steps.map(({ key: _k, ...rest }) => (rest.kind === 'field' ? fieldOut(rest) : rest) as TaskTemplateStep),
+    /** поля как есть (с ключами и незачищенными вариантами) — для списка полей согласования */
+    raw: (): Step[] => steps,
+    set(next: TaskTemplateStep[]) { steps = next.map(toStep); sync(); },
     destroy() { sortable.destroy(); },
   };
 }
 
 /** Общая часть формы: заголовок, описание, исполнитель, переключатели, оплата, пункты */
-function baseForm(o: CommonFormOptions, v: Partial<TaskFormData>, withFields: boolean, steps: TaskTemplateStep[]) {
+function baseForm(o: CommonFormOptions, v: Partial<TaskFormData>, withFields: boolean, steps: TaskTemplateStep[], onStepsChange?: () => void) {
   const titleIn = h('input', { type: 'text', class: 'b24-input', id: `b24-tf-title-${uid()}`, maxlength: '255', placeholder: t('Что нужно сделать'), value: v.title ?? '' }) as HTMLInputElement;
   const descIn = h('textarea', { class: 'b24-textarea', rows: '3', placeholder: t('Подробности, ссылки, адрес') }) as HTMLTextAreaElement;
   descIn.value = v.description ?? '';
@@ -253,7 +332,7 @@ function baseForm(o: CommonFormOptions, v: Partial<TaskFormData>, withFields: bo
   const photo = sw(t('Нужно фото'), !!v.needPhoto);
   const review = sw(t('Нужна проверка'), !!v.needReview);
   const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input', placeholder: '0', value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
-  const list = stepsEditor(steps, withFields);
+  const list = stepsEditor(steps, withFields, onStepsChange);
   const fill = (d: Partial<TaskFormData>) => {
     if (d.title != null) titleIn.value = d.title;
     if (d.description != null) descIn.value = d.description;
@@ -339,6 +418,7 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
     field(t('Описание'), f.descIn),
     field(t('Кому'), f.who.element, { required: options.requireAssignee !== false }),
     field(t('Срок'), dl.element),
+    ...(v.links?.length || v.clientPhone ? [field(t('Связано'), taskLinks(v)!)] : []),
     h('div', { class: 'b24-task-form__switches' }, f.urgent.el, f.photo.el, f.review.el),
     ...(options.showPay ? [field(t('Оплата, ₽'), f.payIn)] : []),
     field(t('Чек-лист'), f.list.element),
@@ -368,6 +448,8 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
               title, description: f.descIn.value.trim(), assignee, deadline, urgent: f.urgent.input.checked, needPhoto: f.photo.input.checked, needReview: f.review.input.checked,
               pay: pay ?? null, checklist: f.list.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
               templateId,
+              ...(v.fields !== undefined ? { fields: v.fields } : {}),
+              ...(v.badge !== undefined ? { badge: v.badge } : {}), ...(v.links !== undefined ? { links: v.links } : {}), ...(v.clientPhone !== undefined ? { clientPhone: v.clientPhone } : {}),
             };
             const done = (r: void | boolean | string) => { if (typeof r === 'string') return fail(r); if (r === false) return false; void ctx.close(data); return false; };
             const r = options.onSubmit?.(data);
@@ -414,9 +496,19 @@ export interface TaskTemplateData {
   repeat: TaskRepeat;
   /** публиковать задачу в чат при создании по шаблону */
   publishToChat: boolean;
+  /** бейдж задач по шаблону: текст и цвет */
+  badge?: TaskBadge | null;
+  /** согласование: поле (код) больше gt → согласуют должности groups */
+  approval?: TaskApprovalRule | null;
+  /** настройки приложения, кит не трогает: вернутся как пришли в value */
+  behavior?: unknown;
 }
 export interface TemplateEditorOptions extends CommonFormOptions {
   value?: Partial<TaskTemplateData>;
+  /** кто может согласовывать (секция «Согласование»); по умолчанию — positions */
+  approvalGroups?: Array<{ id: string; name: string }>;
+  /** палитра цветов бейджа (#rrggbb) */
+  badgeColors?: string[];
   onSubmit?: (data: TaskTemplateData) => void | boolean | string | Promise<void | boolean | string>;
   /** кнопка «Удалить шаблон» (только при правке); вернуть false — не закрывать */
   onDelete?: () => void | boolean | Promise<void | boolean>;
@@ -424,9 +516,45 @@ export interface TemplateEditorOptions extends CommonFormOptions {
 /** Результат: данные шаблона, null — закрыли, 'deleted' — удалили (onDelete) */
 export function templateEditor(options: TemplateEditorOptions = {}): Promise<TaskTemplateData | 'deleted' | null> {
   const v = options.value ?? {};
-  const f = baseForm(options, { ...v, deadline: null, checklist: undefined }, true, v.steps ?? []);
+  let onSteps: (() => void) | null = null;
+  const f = baseForm(options, { ...v, deadline: null, checklist: undefined }, true, v.steps ?? [], () => onSteps?.());
   const nameIn = h('input', { type: 'text', class: 'b24-input', id: `b24-te-name-${uid()}`, maxlength: '120', placeholder: t('Например, «Закрытие смены»'), value: v.name ?? '' }) as HTMLInputElement;
   const error = h('div', { class: 'b24-task-form__error', role: 'alert', hidden: '' });
+  /* бейдж: текст и цвет из палитры, рядом — как будет выглядеть */
+  const BADGE_COLORS = options.badgeColors ?? ['#e5483f', '#faa72c', '#2fc6a7', '#2fc6f6', '#853af5', '#ff5ba6', '#828b95'];
+  const badgeText = h('input', { type: 'text', class: 'b24-input b24-task-form__badgetext', maxlength: '40', placeholder: t('Например, «Рекламация»'), 'aria-label': t('Текст бейджа'), value: v.badge?.text ?? '' }) as HTMLInputElement;
+  const badgeColorsHost = h('div', { class: 'b24-task-form__badgecolors' });
+  const badgePreview = h('span', { class: 'b24-task-form__badgepreview', 'aria-hidden': 'true' });
+  const paintBadge = () => { const text = badgeText.value.trim(); badgePreview.replaceChildren(...(text ? [taskBadge({ text, color: colors.getValue() }, 'md')] : [])); };
+  const colors = createColors(badgeColorsHost, { colors: BADGE_COLORS, value: v.badge?.color ?? BADGE_COLORS[0], ariaLabel: t('Цвет бейджа'), onChange: () => paintBadge() });
+  badgeText.addEventListener('input', paintBadge);
+  paintBadge();
+  /* согласование: поле (число / сумма / список) больше порога → согласуют должности */
+  const appr0 = v.approval ?? null;
+  const apprOn = sw(t('Нужно согласование'), !!appr0);
+  const apprField = h('select', { class: 'b24-select', 'aria-label': t('Поле для согласования') }) as HTMLSelectElement;
+  const apprGt = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input b24-task-form__short', 'aria-label': t('Порог'), placeholder: '10', value: appr0 ? String(appr0.gt) : '' }) as HTMLInputElement;
+  const apprGroupsHost = h('div', { class: 'b24-task-form__apprgroups' });
+  const groupsList = options.approvalGroups ?? options.positions ?? [];
+  const apprGroups = createCombobox(apprGroupsHost, { multiple: true, items: groupsList.map((g) => ({ value: String(g.id), label: g.name })), value: (appr0?.groups ?? []).map(String), placeholder: t('Должности'), ariaLabel: t('Согласуют'), searchable: groupsList.length > 7, emptyText: t('Должностей нет') });
+  // id групп наружу — того же типа, что пришли в positions / approvalGroups (число остаётся числом)
+  const groupId = (s: string): string | number => { const g = groupsList.find((x) => String(x.id) === s); return g ? (g.id as string | number) : s; };
+  let apprInit: string = appr0?.field ?? '';
+  const apprFields = () => f.list.raw().filter((s): s is FieldStep => s.kind === 'field' && (s.type === 'number' || s.type === 'money' || s.type === 'select'));
+  const refreshApproval = () => {
+    const fields = apprFields();
+    const cur = apprField.value || apprInit;
+    apprInit = '';
+    apprField.replaceChildren(h('option', { value: '' }, fields.length ? t('Выберите поле') : t('Добавьте поле: число, сумма или список')), ...fields.map((s) => h('option', { value: s.key }, `${s.label || t('Поле')}${s.code ? ` (${s.code})` : ''}`)));
+    apprField.value = fields.find((s) => s.key === cur || (!!cur && s.code === cur))?.key ?? '';
+  };
+  const apprBox = h('div', { class: 'b24-task-form__approval' },
+    h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('Поле')), apprField),
+    h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('больше')), apprGt),
+    h('div', { class: 'b24-task-form__inline b24-task-form__inline--grow' }, h('span', {}, t('согласуют')), apprGroupsHost));
+  const syncAppr = () => { apprBox.hidden = !apprOn.input.checked; if (!apprBox.hidden) refreshApproval(); };
+  apprOn.input.addEventListener('change', syncAppr); syncAppr();
+  onSteps = () => { if (!apprBox.hidden) refreshApproval(); };
   /* срок */
   const dlSel = h('select', { class: 'b24-select', 'aria-label': t('Срок') },
     h('option', { value: 'none' }, t('Без срока')), h('option', { value: 'hours' }, t('Через … ч после создания')), h('option', { value: 'shiftEnd' }, t('До конца смены')), h('option', { value: 'time' }, t('К времени'))) as HTMLSelectElement;
@@ -481,6 +609,7 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
   const publish = sw(t('Публиковать в чат'), v.publishToChat !== false);
   const body = h('div', { class: 'b24-task-form b24-task-form--template' },
     field(t('Название шаблона'), nameIn, { required: true, id: nameIn.id }),
+    field(t('Бейдж'), h('div', { class: 'b24-task-form__badge' }, badgeText, badgeColorsHost, badgePreview), { hint: t('Показывается рядом с названием задачи в списке и карточке') }),
     field(t('Задача'), f.titleIn, { required: true, id: f.titleIn.id }),
     field(t('Описание'), f.descIn),
     field(t('Кому'), f.who.element),
@@ -489,7 +618,8 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
       field(t('Повтор'), h('div', { class: 'b24-task-form__repeat' }, repSel, repExtra))),
     h('div', { class: 'b24-task-form__switches' }, f.urgent.el, f.photo.el, f.review.el, publish.el),
     ...(options.showPay ? [field(t('Оплата, ₽'), f.payIn)] : []),
-    field(t('Пункты и поля ввода'), f.list.element, { hint: t('Перетащите, чтобы поменять порядок. Поля заполняет исполнитель: число, сумма, текст или фото.') }),
+    field(t('Пункты и поля ввода'), f.list.element, { hint: t('Перетащите, чтобы поменять порядок. Поля заполняет исполнитель: текст, число, сумма, фото, список вариантов или срок действия.') }),
+    field(t('Согласование'), h('div', { class: 'b24-task-form__apprsec' }, apprOn.el, apprBox), { hint: t('Значение поля больше порога — задача уходит на согласование выбранным должностям') }),
     error);
   return new Promise((resolve) => {
     const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); return false; };
@@ -511,6 +641,24 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
           const steps = f.list.get().filter((s) => (s.kind === 'item' ? s.text.trim() : s.label.trim()));
           const codes = steps.filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field').map((s) => s.code).filter(Boolean);
           if (new Set(codes).size !== codes.length) return fail(t('Коды полей не должны повторяться'));
+          for (const s of steps) {
+            if (s.kind !== 'field' || s.type !== 'select') continue;
+            const vals = (s.options ?? []).map((o) => o.value);
+            if (!vals.length) return fail(t('У поля «{label}» добавьте варианты', { label: s.label }));
+            if (new Set(vals).size !== vals.length) return fail(t('Значения вариантов поля «{label}» не должны повторяться', { label: s.label }));
+          }
+          let approval: TaskApprovalRule | null = null;
+          if (apprOn.input.checked) {
+            const s = apprFields().find((x) => x.key === apprField.value);
+            if (!s) return fail(t('Выберите поле для согласования'), apprField);
+            if (!s.code?.trim()) return fail(t('Укажите код у поля «{label}»: по нему проверяется согласование', { label: s.label || t('Поле') }));
+            const gt = num(apprGt.value);
+            if (gt == null || Number.isNaN(gt)) return fail(t('Укажите порог числом'), apprGt);
+            const groups = (apprGroups.getValue() as string[] | null) ?? [];
+            if (!groups.length) return fail(t('Выберите, кто согласует'));
+            approval = { field: s.code.trim(), gt, groups: groups.map(groupId) };
+          }
+          const badgeTxt = badgeText.value.trim();
           const time = (inp: HTMLInputElement) => { const m = parseTime(inp.value); return m == null ? null : formatTime(m); };
           let deadline: TaskTemplateDeadline = { type: 'none' };
           if (dlSel.value === 'hours') { const n = Number(dlHours.value); if (!(n >= 1)) return fail(t('Укажите, через сколько часов срок'), dlHours); deadline = { type: 'hours', hours: Math.round(n) }; }
@@ -530,6 +678,8 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
           const data: TaskTemplateData = {
             name, title, description: f.descIn.value.trim(), assignee, deadline, urgent: f.urgent.input.checked, needPhoto: f.photo.input.checked, needReview: f.review.input.checked,
             pay: pay ?? null, steps: steps.map((s) => (s.kind === 'item' ? { ...s, text: s.text.trim() } : { ...s, label: s.label.trim() })), repeat, publishToChat: publish.input.checked,
+            badge: badgeTxt ? { text: badgeTxt, color: colors.getValue() } : null, approval,
+            ...(v.behavior !== undefined ? { behavior: v.behavior } : {}),
           };
           const done = (res: void | boolean | string) => { if (typeof res === 'string') return fail(res); if (res === false) return false; void ctx.close(data); return false; };
           const res = options.onSubmit?.(data);
@@ -555,7 +705,7 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
     const m = modal({ title: options.title ?? (v.name ? t('Шаблон задачи') : t('Новый шаблон задачи')), content: body, size: 'lg', buttons });
     m.element.classList.add('b24-task-form-modal');
     queueMicrotask(() => { if (!v.name) nameIn.focus(); });
-    void m.result.then((res) => { tpDl.destroy(); tpRep.destroy(); f.who.destroy(); f.list.destroy(); resolve((res as TaskTemplateData | 'deleted' | undefined) ?? null); });
+    void m.result.then((res) => { tpDl.destroy(); tpRep.destroy(); f.who.destroy(); f.list.destroy(); colors.destroy(); apprGroups.destroy(); resolve((res as TaskTemplateData | 'deleted' | undefined) ?? null); });
   });
 }
 
@@ -567,6 +717,21 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   let needPhoto = !!v.needPhoto;
   let needReview = !!v.needReview;
   let templateId: string | null = v.templateId ?? null;
+  /* бейдж, связи и телефон клиента — приходят в value (открытие формы с карточки заказа) или из шаблона; в форме только показ, наружу как есть */
+  let badge: TaskBadge | null | undefined = v.badge;
+  let links: TaskLink[] | undefined = v.links;
+  let clientPhone: string | null | undefined = v.clientPhone;
+  const badgeEl = h('span', { class: 'b24-quicktask__badge' });
+  const linksBox = h('span', { class: 'b24-quicktask__static' });
+  const linksRow = h('div', { class: 'b24-quicktask__row b24-quicktask__linksrow' }, h('span', { class: 'b24-quicktask__label' }, t('Связано')), linksBox);
+  const paintMeta = () => {
+    badgeEl.replaceChildren(...(badge?.text ? [taskBadge(badge, 'md')] : []));
+    badgeEl.hidden = !badge?.text;
+    const box = taskLinks({ links, clientPhone });
+    linksBox.replaceChildren(...(box ? [box] : []));
+    linksRow.hidden = !box;
+  };
+  paintMeta();
   const titleIn = h('input', { type: 'text', class: 'b24-quicktask__title', placeholder: t('Название задачи'), 'aria-label': t('Название задачи'), maxlength: '255', value: v.title ?? '' }) as HTMLInputElement;
   const descIn = h('textarea', { class: 'b24-quicktask__desc', rows: '1', placeholder: t('Описание'), 'aria-label': t('Описание') }) as HTMLTextAreaElement;
   descIn.value = v.description ?? '';
@@ -651,8 +816,9 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     pay: payBox.hidden ? null : (() => { const n = num(payIn.value); return n == null || Number.isNaN(n) ? null : n; })(),
     checklist: listBox.hidden ? [] : steps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
     // код поля: из шаблона или свой; без кода — f1, f2… по порядку
-    fields: fieldsBox.hidden ? [] : fieldSteps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field' && !!s.label.trim()).map(({ kind: _k, id: _i, ...x }, i) => ({ code: x.code?.trim() || `f${i + 1}`, label: x.label.trim(), type: x.type, ...(x.required ? { required: true } : {}) })),
+    fields: fieldsBox.hidden ? [] : fieldSteps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field' && !!s.label.trim()).map(({ kind: _k, id: _i, ...x }, i) => ({ code: x.code?.trim() || `f${i + 1}`, label: x.label.trim(), type: x.type, ...(x.required ? { required: true } : {}), ...(x.options ? { options: x.options } : {}), ...(x.modes ? { modes: x.modes } : {}) })),
     templateId,
+    ...(badge !== undefined ? { badge } : {}), ...(links !== undefined ? { links } : {}), ...(clientPhone !== undefined ? { clientPhone } : {}),
   });
   const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); };
   /** проверка и onSubmit: данные, если можно закрывать, иначе null (ошибка уже показана) */
@@ -685,6 +851,10 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (d.pay !== undefined) { payIn.value = d.pay != null ? String(d.pay) : ''; payBox.hidden = d.pay == null; const b = chipOf('pay'); if (b) press(b, !payBox.hidden); }
     if (d.checklist) { steps.set(d.checklist.map((x) => ({ kind: 'item', ...x }))); listBox.hidden = !d.checklist.length; const b = chipOf('checklist'); if (b) press(b, !listBox.hidden); }
     if (d.fields) { fieldSteps.set(d.fields.map((x) => ({ kind: 'field', ...x }))); fieldsBox.hidden = !d.fields.length; const b = chipOf('fields'); if (b) press(b, !fieldsBox.hidden); }
+    if (d.badge !== undefined) badge = d.badge;
+    if (d.links !== undefined) links = d.links;
+    if (d.clientPhone !== undefined) clientPhone = d.clientPhone;
+    paintMeta();
   };
   const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); fieldSteps.destroy(); };
   /** кнопка «Из шаблона ▾» / «Шаблоны ▾»: меню шаблонов, выбранный заполняет форму */
@@ -701,7 +871,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     }));
     return tb;
   };
-  return { titleIn, descIn, fitDesc, fire, whoBtn, dlBtn, listBox, fieldsBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, toggleFields, templateButton, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
+  return { titleIn, descIn, fitDesc, fire, badgeEl, linksRow, whoBtn, dlBtn, listBox, fieldsBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, toggleFields, templateButton, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
 }
 
 /* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
@@ -723,11 +893,12 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
   const fullBtn = options.fullFormText === false ? null : h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-quicktask__full' }, options.fullFormText ?? t('Полная форма'));
   const tplBtn = d.templateButton('b24-btn b24-btn--plain b24-btn--sm b24-quicktask__tpl', t('Из шаблона'));
   const body = h('div', { class: 'b24-quicktask' },
-    h('div', { class: 'b24-quicktask__head' }, d.titleIn, d.fire, closeX),
+    h('div', { class: 'b24-quicktask__head' }, d.titleIn, d.badgeEl, d.fire, closeX),
     d.descIn,
     h('div', { class: 'b24-quicktask__rows' },
       h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Исполнитель')), d.whoBtn),
       h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, t('Крайний срок')), d.dlBtn),
+      d.linksRow,
       d.payBox),
     d.listBox,
     d.fieldsBox,
@@ -761,6 +932,7 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
       if (full) {
         const { fullFormText: _f, fullForm, ...rest } = options;
         const value = { ...v, ...(res as TaskFormData) };
+        if (rest.editing === undefined) rest.editing = !!v.title; // «Полная форма» из быстрой — всё ещё создание
         resolve(fullForm === 'modal' ? taskForm({ ...rest, value }) : openTaskForm({ ...rest, value }));
         return;
       }
@@ -780,10 +952,12 @@ export interface OpenTaskFormOptions extends TaskFormOptions {
   side?: Node | null;
   /** ширина панели (по умолчанию 1280) */
   width?: number;
+  /** правка существующей задачи («Сохранить»); по умолчанию — есть value.title. Для новой задачи с заполненным названием (с карточки заказа) передайте false */
+  editing?: boolean;
 }
 export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFormData | null> {
   const v = options.value ?? {};
-  const editing = !!v.title;
+  const editing = options.editing ?? !!v.title;
   const d = taskDraft(options, v);
   d.titleIn.className = 'b24-taskform__title';
   d.descIn.className = 'b24-taskform__desc';
@@ -812,10 +986,10 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
         ...([['chat', 'Обсуждайте задачу с исполнителем'], ['image', 'Обменивайтесь фото и файлами'], ['checkCircle', 'Отмечайте пункты и результат работы'], ['clock', 'Следите за изменениями в задаче']] as Array<[Parameters<typeof icon>[0], string]>)
           .map(([ic, text]) => h('li', {}, html(icon(ic, { size: 16 })), h('span', {}, t(text)))))));
   const left = h('div', { class: 'b24-task__left' },
-    h('div', { class: 'b24-task__header b24-taskform__header' }, d.titleIn, d.fire),
+    h('div', { class: 'b24-task__header b24-taskform__header' }, d.titleIn, d.badgeEl, d.fire),
     h('div', { class: 'b24-task__scroll' }, h('div', { class: 'b24-entity__main' },
       card('b24-taskform__desccard', d.descIn, descTools),
-      card('b24-taskform__info', h('div', { class: 'b24-quicktask__rows' }, ...(authorEl ? [row(t('Постановщик'), authorEl)] : []), row(t('Исполнитель'), d.whoBtn), row(t('Крайний срок'), d.dlBtn), d.payBox)),
+      card('b24-taskform__info', h('div', { class: 'b24-quicktask__rows' }, ...(authorEl ? [row(t('Постановщик'), authorEl)] : []), row(t('Исполнитель'), d.whoBtn), row(t('Крайний срок'), d.dlBtn), d.linksRow, d.payBox)),
       d.listBox,
       d.fieldsBox,
       d.chips,
