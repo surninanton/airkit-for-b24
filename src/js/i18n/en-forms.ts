@@ -114,4 +114,5 @@ export const enForms: Record<string, string> = {
   'реакций на ваши сообщения: {n}': 'reactions to your messages: {n}',
   'Вниз': 'Scroll down',
   'Упоминания': 'Mentions',
+  'Профиль': 'Profile',
 };

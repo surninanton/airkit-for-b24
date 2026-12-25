@@ -5,6 +5,7 @@
 ## 0.138.0
 
 - **Чаты, непросмотренные реакции:** в списке чатов `item.reactions: number | true` и `thread.reactions` — красный бейдж ❤ рядом со счётчиком непрочитанных или на его месте (число — если > 1), `setItems` обновляет. В ленте `feed.setJumps([{ id, icon: 'heart' | '@' | иконка, count, title }])` — плавающие круглые кнопки-переходы столбиком справа снизу над кнопкой «Вниз» (новая: появляется, когда лента прокручена вверх; `scrollDownButton: false`), бейдж числа, `count: 0` прячет; клик → `onJump(id)`. `jumpTo(id, loader, { pulse: 'reaction' })` и `feed.pulseReactions(id)` коротко «пульсируют» блоком реакций сообщения. React `<ChatFeed jumps onJump scrollDownButton>`. Демо: `chat.html`.
+- **Лента чата:** `onAvatarClick(id, message)` / `onAuthorClick(id, message)` — аватар и имя автора над пузырём становятся кнопками «Профиль: <имя>» (курсор, `role=button`, Enter и пробел); без колбэков — как раньше.
 
 ## 0.137.0
 

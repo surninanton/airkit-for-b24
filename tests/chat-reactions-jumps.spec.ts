@@ -87,3 +87,34 @@ test('лента: кнопки-переходы над «Вниз», count 0 п�
   expect(noDown).toBe(true);
   expect(errors()).toEqual([]);
 });
+
+test('лента: onAvatarClick / onAuthorClick — аватар и имя автора как кнопки «Профиль», клик и клавиатура', async ({ page }) => {
+  const { errors } = await open(page, '/chat.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div'); host.id = 'pf'; host.style.cssText = 'height:300px;width:520px;display:flex;flex-direction:column;background:#fff'; document.body.prepend(host);
+    const w = window as any; w.__prof = [];
+    const messages = [
+      { id: 'a1', dir: 'in', author: 'Мария Образцова', time: new Date(2025, 0, 1, 10, 0), text: 'Привет' },
+      { id: 'a2', dir: 'in', author: 'Иван Примеров', time: new Date(2025, 0, 1, 10, 5), text: 'Здравствуйте' },
+    ];
+    B.createChatFeed(host, { messages, showAvatars: true, onAvatarClick: (id: string, m: any) => w.__prof.push(['avatar', id, m.author]), onAuthorClick: (id: string) => w.__prof.push(['author', id]) });
+    const host2 = document.createElement('div'); host2.id = 'pf2'; host2.style.cssText = 'height:200px;width:520px;display:flex;flex-direction:column'; document.body.prepend(host2);
+    B.createChatFeed(host2, { messages, showAvatars: true });
+  });
+  const msg = page.locator('#pf [data-id="a1"]');
+  const av = msg.locator('.b24-avatar');
+  await expect(av).toHaveAttribute('role', 'button');
+  await expect(av).toHaveAttribute('aria-label', 'Профиль: Мария Образцова');
+  expect(await av.evaluate((el) => getComputedStyle(el).cursor)).toBe('pointer');
+  await av.click();
+  await msg.locator('.b24-chat-msg__author').click();
+  await av.focus();
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => (window as any).__prof)).toEqual([['avatar', 'a1', 'Мария Образцова'], ['author', 'a1'], ['avatar', 'a1', 'Мария Образцова']]);
+  // без колбэков — обычные элементы
+  const av2 = page.locator('#pf2 [data-id="a1"] .b24-avatar');
+  await expect(av2).not.toHaveAttribute('role', 'button');
+  expect(await av2.evaluate((el) => getComputedStyle(el).cursor)).not.toBe('pointer');
+  expect(errors()).toEqual([]);
+});

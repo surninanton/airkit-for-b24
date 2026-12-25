@@ -160,11 +160,11 @@ export interface ChatFeedProps extends Omit<ChatFeedOptions, 'messages'> {
  * Лента: передавайте весь список messages — кит сам поймёт, что пришло сверху («Показать раньше», позиция сохраняется)
  * или снизу (прокрутка вниз, если пользователь был у низа или сообщение наше).
  */
-export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick, onVideoExpand, lightbox, photoGrid, showAvatars, emptyText, noteLabel, reactionsHint, reactionsInBubble, onReact, quickReactions, onReply, onEdit, copy, actions, decorate, formatting, onReplyClick, onQuote, onForward, onSaveToFavorites, hasNewer, onLoadNewer, onLoadAround, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, feedRef, jumps, onJump, scrollDownButton }: ChatFeedProps) {
+export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick, onVideoExpand, lightbox, photoGrid, showAvatars, emptyText, noteLabel, reactionsHint, reactionsInBubble, onReact, quickReactions, onReply, onEdit, copy, actions, decorate, formatting, onReplyClick, onQuote, onForward, onSaveToFavorites, hasNewer, onLoadNewer, onLoadAround, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, feedRef, jumps, onJump, scrollDownButton, onAvatarClick, onAuthorClick }: ChatFeedProps) {
   const host = useRef<HTMLDivElement>(null);
   const h = useRef<ChatFeedHandle | null>(null);
-  const cbs = useRef({ onLoadMore, onRetry, onPhotoClick, onVideoExpand, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onSaveToFavorites, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, onJump });
-  cbs.current = { onLoadMore, onRetry, onPhotoClick, onVideoExpand, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onSaveToFavorites, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, onJump };
+  const cbs = useRef({ onLoadMore, onRetry, onPhotoClick, onVideoExpand, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onSaveToFavorites, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, onJump, onAvatarClick, onAuthorClick });
+  cbs.current = { onLoadMore, onRetry, onPhotoClick, onVideoExpand, onReact, onReply, onEdit, actions, decorate, onLoadNewer, onLoadAround, onReplyClick, onQuote, onForward, onSaveToFavorites, onPollVote, onPollUnvote, onPollClose, onPollRemind, onPollVoters, onJump, onAvatarClick, onAuthorClick };
   useEffect(() => {
     h.current = createChatFeed(host.current!, {
       messages, hasMore, hasNewer, showAvatars, emptyText, quickReactions, copy, noteLabel, reactionsHint, reactionsInBubble, formatting,
@@ -190,6 +190,8 @@ export function ChatFeed({ messages, hasMore, onLoadMore, onRetry, onPhotoClick,
       onPollRemind: onPollRemind ? (id, m) => cbs.current.onPollRemind?.(id, m) : undefined,
       onPollVoters: onPollVoters ? (id, i, m) => cbs.current.onPollVoters?.(id, i, m) : undefined,
       onJump: (id) => cbs.current.onJump?.(id), scrollDownButton,
+      onAvatarClick: onAvatarClick ? (id, m) => cbs.current.onAvatarClick?.(id, m) : undefined,
+      onAuthorClick: onAuthorClick ? (id, m) => cbs.current.onAuthorClick?.(id, m) : undefined,
     });
     if (jumps?.length) h.current.setJumps(jumps);
     if (feedRef) feedRef.current = h.current;

@@ -705,6 +705,10 @@ export interface ChatFeedOptions {
   background?: ChatFeedBackground | null;
   /** аватары у входящих (групповой чат) */
   showAvatars?: boolean;
+  /** клик по аватару автора (профиль сотрудника): аватар становится кнопкой «Профиль: <имя>» с курсором; имя автора над пузырём — тоже, если нет onAuthorClick */
+  onAvatarClick?: (id: string, message: ChatMessage) => void;
+  /** клик по имени автора над пузырём (групповой чат); по умолчанию — onAvatarClick */
+  onAuthorClick?: (id: string, message: ChatMessage) => void;
   /** повторить отправку («не доставлено» → «Повторить») */
   onRetry?: (message: ChatMessage) => void;
   onPhotoClick?: (attachment: ChatAttachment & { type: 'photo' }, message: ChatMessage) => void;
@@ -1273,8 +1277,19 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
     const vdir = (options.channel || flat) && m.dir === 'out' ? 'in' : m.dir;
     const el = h('div', { class: `b24-chat-msg is-${m.dir === 'note' ? `${m.mine === false ? 'in' : 'out'} is-note` : vdir}${m.status === 'failed' ? ' is-failed' : ''}${grouped ? ' is-grouped' : ''}${m.deleted ? ' is-deleted' : ''}${flat ? ' is-flat' : ''}${selected.has(m.id) ? ' is-selected' : ''}`, 'data-id': m.id });
     el.append(h('span', { class: 'b24-chat-msg__check', role: 'checkbox', 'aria-checked': String(selected.has(m.id)), 'aria-label': t('Выбрать') }, html(icon('check', { size: 14 }))));
-    if (flat) el.append(html(avatarHtml(m.author ?? '', m.avatar, 'md')).firstElementChild!);
-    else if ((options.showAvatars && m.dir === 'in') || (m.dir === 'note' && m.mine === false)) el.append(grouped ? h('span', { class: 'b24-chat-msg__avatar' }) : html(avatarHtml(m.author ?? '', m.avatar, 'sm')).firstElementChild!);
+    // аватар и имя автора — кнопки «Профиль: <имя>», если приложение слушает клик (onAvatarClick / onAuthorClick)
+    const profileBtn = (node: HTMLElement, cb: ((id: string, message: ChatMessage) => void) | undefined) => {
+      if (!cb) return node;
+      node.classList.add('is-clickable');
+      node.setAttribute('role', 'button');
+      node.setAttribute('tabindex', '0');
+      node.setAttribute('aria-label', `${t('Профиль')}: ${m.author ?? ''}`);
+      node.addEventListener('click', (e) => { e.stopPropagation(); cb(m.id, m); });
+      node.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); cb(m.id, m); } });
+      return node;
+    };
+    if (flat) el.append(profileBtn(html(avatarHtml(m.author ?? '', m.avatar, 'md')).firstElementChild as HTMLElement, options.onAvatarClick));
+    else if ((options.showAvatars && m.dir === 'in') || (m.dir === 'note' && m.mine === false)) el.append(grouped ? h('span', { class: 'b24-chat-msg__avatar' }) : profileBtn(html(avatarHtml(m.author ?? '', m.avatar, 'sm')).firstElementChild as HTMLElement, options.onAvatarClick));
     const bubble = h('div', { class: 'b24-chat-msg__bubble' });
     // только стикер: без пузыря, время плашкой поверх нижнего угла
     const a0 = m.attachments?.[0];
@@ -1286,8 +1301,9 @@ export function createChatFeed(host: HTMLElement, options: ChatFeedOptions = {})
       bubble.append(h('div', { class: 'b24-chat-msg__important' }, html(icon('megaphone', { size: 12 })), h('span', {}, t('Важное'))));
     }
     if (m.dir === 'note') bubble.append(h('div', { class: 'b24-chat-msg__note' }, html(icon('lock', { size: 12 })), h('span', {}, options.noteLabel ?? t('Видят только сотрудники'))));
-    if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), h('time', { datetime: isoOf(d) }, hm(d))));
-    else if (m.author && !grouped) bubble.append(h('div', { class: 'b24-chat-msg__author' }, m.author));
+    const authorCb = options.onAuthorClick ?? options.onAvatarClick;
+    if (flat) bubble.append(h('div', { class: 'b24-chat-msg__flathead' }, profileBtn(h('span', { class: 'b24-chat-msg__author' }, m.author ?? ''), m.author ? authorCb : undefined), h('time', { datetime: isoOf(d) }, hm(d))));
+    else if (m.author && !grouped) bubble.append(profileBtn(h('div', { class: 'b24-chat-msg__author' }, m.author), authorCb));
     const del = !!m.deleted;
     if (del) bubble.append(h('div', { class: 'b24-chat-msg__deleted' }, t('Сообщение удалено')));
     else {
