@@ -39,10 +39,13 @@
     { id: 'o21', no: 21, name: 'Эльмира Хасанова', phone: '+7 900 000-00-21', brand: 'MB', total: 1055, pay: 'Картой', paid: true, readyAt: ago(33), items: items(2, 2, ['Пицца Пепперони', 'Картофель фри']) },
     { id: 'o24', no: 24, name: 'Марат Гилязов', phone: '+79871112233', brand: 'ПиР', total: 1450, pay: 'Картой', paid: true, eta: 6, items: items(4, 2, ['Сет «Самурай»', 'Ролл Филадельфия', 'Ролл Калифорния', 'Имбирь']) },
     { id: 'o25', no: 25, name: 'Лейла Нуриева', phone: '+79870001122', brand: 'ПиР', total: 780, pay: 'Наличными', paid: false, eta: 11, items: items(3, 1, ['Пицца Четыре сыра', 'Чебурек', 'Морс']) },
+    // уже выданные за смену: в очереди не видны, есть в счётчике «Выдано» и в поиске (например, для возврата)
+    { id: 'o15', no: 15, name: 'Гульнара Шакирова', phone: '+79170004455', brand: 'MB', total: 1290, pay: 'Картой', paid: true, fiscal: true, readyAt: ago(70), issued: true, issuedAt: ago(48), items: items(2, 2, ['Пицца Гавайская', 'Кола 0,5']) },
+    { id: 'o18', no: 18, name: 'Тимур Валеев', phone: '+79170006677', brand: 'ПиР', total: 560, pay: 'Наличными', paid: true, fiscal: true, readyAt: ago(40), issued: true, issuedAt: ago(16), items: items(1, 1, ['Ролл Дракон']) },
   ];
   const split = () => ({
-    cooking: orders.filter((o) => !B24UI.pickupReady(o)),
-    ready: orders.filter((o) => B24UI.pickupReady(o)).sort((a, b) => +new Date(b.readyAt ?? 0) - +new Date(a.readyAt ?? 0)),
+    cooking: orders.filter((o) => !o.issued && !B24UI.pickupReady(o)),
+    ready: orders.filter((o) => !o.issued && B24UI.pickupReady(o)).sort((a, b) => +new Date(b.readyAt ?? 0) - +new Date(a.readyAt ?? 0)),
   });
   const queue = B24UI.createQueueBoard(document.getElementById('queue'), {
     ...split(), pageSize: 4, sound: false, showMinutes: false,
@@ -58,7 +61,7 @@
     onCall: (o) => B24UI.toast(`Звонок: ${o.name}`),
     onNotFound: (q) => B24UI.toast(`Заказ «${q}» не найден`, { type: 'warning' }),
     onIssue: (o, { print }) => {
-      orders = orders.filter((x) => x.id !== o.id);
+      const mine = orders.find((x) => x.id === o.id); if (mine) { mine.issued = true; mine.issuedAt = Date.now(); }
       B24UI.showResult({ type: 'success', title: `Заказ №${o.no} выдан`, subtitle: print ? 'Чек отправлен на печать' : undefined, autoClose: 2500 });
       queue.setOrders(split());
     },
@@ -67,7 +70,7 @@
   const sync = () => { desk.setOrders(orders.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i })) }))); queue.setOrders(split()); };
   // кухня отмечает приготовленные позиции: прогресс растёт и на выдаче, и на экране очереди
   document.getElementById('cook').addEventListener('click', () => {
-    const o = orders.find((x) => !B24UI.pickupReady(x)); if (!o) return;
+    const o = orders.find((x) => !x.issued && !B24UI.pickupReady(x)); if (!o) return;
     const it = o.items.find((i) => !i.done); if (it) it.done = true;
     if (B24UI.pickupReady(o)) o.readyAt = Date.now();
     sync();

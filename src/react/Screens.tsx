@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { createChart, sparkline, type ChartHandle, type ChartOptions } from '../js/chart';
 import { createScheduler, type SchedulerHandle, type SchedulerOptions } from '../js/scheduler';
 import { createLockScreen, type LockScreenOptions } from '../js/lock-screen';
+import { createPickupDesk, createQueueBoard, type PickupDeskHandle, type PickupDeskOptions, type PickupOrder, type QueueBoardHandle, type QueueBoardOptions } from '../js/pickup';
 import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx } from './utils';
@@ -192,6 +193,67 @@ export function Scheduler({ className, ...options }: SchedulerProps) {
     else if (options.date != null) h.setDate(options.date);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.days, dateKey]);
+  return <div ref={host} className={className} />;
+}
+
+/* ── Выдача заказов ────────────────────────────────────── */
+export interface PickupDeskProps extends PickupDeskOptions {
+  className?: string;
+  /** выбранный заказ (id) — управляемый выбор карточки */
+  selected?: string | null;
+}
+/** Рабочее место выдачи: обёртка над createPickupDesk. Новые `orders` применяются через setOrders (отметки проверки состава сохраняются), колбэки берутся из последнего рендера. */
+export function PickupDesk({ className, selected, ...options }: PickupDeskProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const desk = useRef<PickupDeskHandle | null>(null);
+  const opts = useRef(options);
+  opts.current = options;
+  useEffect(() => {
+    const cb = <K extends keyof PickupDeskOptions>(k: K) => ((...a: unknown[]) => (opts.current[k] as ((...x: unknown[]) => unknown) | undefined)?.(...a)) as PickupDeskOptions[K];
+    desk.current = createPickupDesk(host.current!, {
+      ...opts.current,
+      onIssue: cb('onIssue'), onCall: cb('onCall'), onItemToggle: cb('onItemToggle'), onNotFound: cb('onNotFound'),
+      beforeIssue: options.beforeIssue ? cb('beforeIssue') : undefined,
+      issueLabels: options.issueLabels ? cb('issueLabels') : undefined,
+    });
+    if (selected !== undefined) desk.current.select(selected);
+    return () => { desk.current?.destroy(); desk.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const first = useRef(true);
+  const key = JSON.stringify(options.orders ?? null, (_k, v: unknown) => (v instanceof Date ? +v : v));
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    desk.current?.setOrders((options.orders ?? []) as PickupOrder[]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const firstSel = useRef(true);
+  useEffect(() => {
+    if (firstSel.current) { firstSel.current = false; return; }
+    if (selected !== undefined) desk.current?.select(selected);
+  }, [selected]);
+  return <div ref={host} className={className} />;
+}
+
+export interface QueueBoardProps extends QueueBoardOptions { className?: string }
+/** Экран очереди для клиентов: обёртка над createQueueBoard. Новые `cooking` / `ready` применяются через setOrders (новые готовые подсвечиваются и звучат, как в JS). */
+export function QueueBoard({ className, ...options }: QueueBoardProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const board = useRef<QueueBoardHandle | null>(null);
+  const opts = useRef(options);
+  opts.current = options;
+  useEffect(() => {
+    board.current = createQueueBoard(host.current!, { ...opts.current, sound: typeof options.sound === 'function' ? () => { const s = opts.current.sound; if (typeof s === 'function') s(); } : options.sound });
+    return () => { board.current?.destroy(); board.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const first = useRef(true);
+  const key = JSON.stringify([options.cooking ?? null, options.ready ?? null], (_k, v: unknown) => (v instanceof Date ? +v : v));
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    board.current?.setOrders({ cooking: options.cooking ?? [], ready: options.ready ?? [] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
   return <div ref={host} className={className} />;
 }
 

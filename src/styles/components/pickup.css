@@ -27,6 +27,10 @@
 .b24-pickup__order.is-late .b24-pickup__wait { color: var(--b24-color-danger); }
 .b24-pickup__order.is-soon .b24-pickup__wait { color: var(--b24-text-secondary); }
 .b24-pickup__order.has-accent .b24-pickup__wait { color: var(--b24-text-secondary); }
+/* выданный заказ (фильтр «Выдано» и поиск): серая полоса, «выдан 16:35» */
+.b24-pickup__order.is-issued { border-left-color: var(--b24-border, #dfe3e8); opacity: 0.9; }
+.b24-pickup__order.is-issued .b24-pickup__wait { color: var(--b24-text-secondary); font-weight: var(--b24-font-weight-medium); }
+.b24-pickup__sec.is-issued { color: var(--b24-glass-text-secondary, var(--b24-text-secondary)); }
 .b24-pickup__overdue { grid-column: 1 / -1; justify-self: start; padding: 1px 8px; font-size: var(--b24-font-size-xs); font-weight: var(--b24-font-weight-semibold); color: var(--b24-color-soft-text-orange); background: var(--b24-bg-warning); border-radius: var(--b24-radius-pill); }
 .b24-pickup__meta { grid-column: 1 / -1; font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
 .b24-pickup__bar, .b24-queue__bar { display: block; grid-column: 1 / -1; height: 8px; border-radius: var(--b24-radius-2xs); background: var(--b24-divider, #e8edf2); overflow: hidden; }
@@ -55,6 +59,9 @@
 .b24-pickup__lock { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
 .b24-pickup__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
 .b24-pickup__actions .b24-btn { flex: 1 1 200px; height: 56px; font-size: 17px; font-weight: var(--b24-font-weight-semibold); }
+/* карточка выданного: вместо кнопок — плашка «Выдан в 16:35» */
+.b24-pickup__issued { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; margin-top: auto; padding: 12px 16px; font-size: 17px; font-weight: var(--b24-font-weight-semibold); color: var(--b24-color-soft-text-green, #008a4b); background: var(--b24-bg-success, #e7fff5); border-radius: var(--b24-radius-lg); }
+.b24-pickup__issued-icon { display: grid; place-items: center; width: 28px; height: 28px; color: #fff; background: var(--b24-color-success); border-radius: 50%; }
 
 /* экран очереди для клиентов */
 .b24-queue { display: flex; flex-direction: column; gap: 12px; padding: 22px 26px 14px; border-radius: var(--b24-radius-3xl); background: rgba(7, 28, 82, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); color: #fff; min-height: 420px; }

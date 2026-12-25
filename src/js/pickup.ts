@@ -38,6 +38,10 @@ export interface PickupOrder {
   /** обещанное время готовности: у готовящегося заказа после него появляется бейдж «просрочен N мин» */
   dueAt?: number | string | Date;
   note?: string;
+  /** заказ выдан: в очереди не показывается, виден по фильтру «Выдано» и в поиске; карточка без кнопок выдачи */
+  issued?: boolean;
+  /** когда выдан: «выдан 16:35» в строке и «Выдан в 16:35» в карточке, сортировка фильтра «Выдано» */
+  issuedAt?: number | string | Date;
 }
 
 const first = (name: string) => (name || '').trim().split(/\s+/)[0] ?? '';
@@ -90,6 +94,9 @@ export interface PickupDeskHandle {
 }
 
 const minutesSince = (v: PickupOrder['readyAt']): number => (v == null ? 0 : Math.max(0, Math.floor((Date.now() - +new Date(v)) / 60000)));
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const hhmm = (v: PickupOrder['issuedAt']): string => { if (v == null) return ''; const d = new Date(v); return Number.isNaN(+d) ? '' : `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const isIssued = (o: PickupOrder) => o.issued === true;
 
 export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions = {}): PickupDeskHandle {
   const warn = options.waitWarn ?? 30;
@@ -97,7 +104,7 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
   let orders = (options.orders ?? []).map((o) => ({ ...o, items: o.items?.map((i) => ({ ...i })) }));
   let selected: string | null = null;
   let query = '';
-  let filter: 'ready' | 'late' | 'soon' | null = null;
+  let filter: 'ready' | 'late' | 'soon' | 'issued' | null = null;
   const root = h('div', { class: 'b24-pickup' });
   const input = h('input', { type: 'search', class: 'b24-pickup__search', placeholder: options.placeholder ?? t('Номер, 4 цифры телефона, имя — или сканируйте QR'), 'aria-label': t('Поиск заказа'), autocomplete: 'off', inputmode: 'search' }) as HTMLInputElement;
   const searchBox = h('label', { class: 'b24-pickup__searchbox' }, h('span', { class: 'b24-pickup__searchicon', 'aria-hidden': 'true' }, html(icon('search', { size: 22 }))), input);
@@ -117,23 +124,31 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
     if (d && q === d) return String(o.no) === d || (d.length >= 4 && digits(o.phone).endsWith(d));
     return o.name.toLowerCase().includes(q) || String(o.no) === q.replace(/^№\s*/, '');
   };
-  const visible = () => orders.filter(matches).filter((o) => !filter || kind(o) === filter || (filter === 'ready' && kind(o) === 'late'));
+  const byIssued = (a: PickupOrder, b: PickupOrder) => +new Date(b.issuedAt ?? 0) - +new Date(a.issuedAt ?? 0);
+  /** очередь — невыданные; фильтр «Выдано» — только выданные (новые сверху); поиск без фильтра ищет и среди выданных */
+  const visible = () => {
+    if (filter === 'issued') return orders.filter(isIssued).filter(matches).sort(byIssued);
+    const queue = orders.filter((o) => !isIssued(o)).filter(matches).filter((o) => !filter || kind(o) === filter || (filter === 'ready' && kind(o) === 'late'));
+    return query && !filter ? [...queue, ...orders.filter(isIssued).filter(matches).sort(byIssued)] : queue;
+  };
 
   const card = (o: PickupOrder) => {
     const k = kind(o);
+    const issued = isIssued(o);
     const wait = minutesSince(o.readyAt);
-    const tone = k === 'soon' ? 'soon' : k === 'late' ? 'late' : wait >= warn ? 'warn' : 'ok';
-    const right = k === 'soon' ? (o.eta != null ? t('через {n} мин').replace('{n}', String(o.eta)) : t('готовится')) : t('{n} мин').replace('{n}', String(wait));
+    const tone = issued ? 'issued' : k === 'soon' ? 'soon' : k === 'late' ? 'late' : wait >= warn ? 'warn' : 'ok';
+    const at = hhmm(o.issuedAt);
+    const right = issued ? (at ? t('выдан {t}', { t: at }) : t('выдан')) : k === 'soon' ? (o.eta != null ? t('через {n} мин').replace('{n}', String(o.eta)) : t('готовится')) : t('{n} мин').replace('{n}', String(wait));
     // просрочка бейджем: готовый — сверх waitLate (при accent), готовящийся — после dueAt
-    const lateMin = k === 'late' && o.accent ? Math.max(1, wait - late) : k === 'soon' && o.dueAt != null && Date.now() > +new Date(o.dueAt) ? Math.max(1, minutesSince(o.dueAt)) : 0;
+    const lateMin = issued ? 0 : k === 'late' && o.accent ? Math.max(1, wait - late) : k === 'soon' && o.dueAt != null && Date.now() > +new Date(o.dueAt) ? Math.max(1, minutesSince(o.dueAt)) : 0;
     const el = h('button', { type: 'button', class: `b24-pickup__order is-${tone}${o.accent ? ' has-accent' : ''}${o.id === selected ? ' is-selected' : ''}`, 'data-id': o.id },
       h('span', { class: 'b24-pickup__no' }, `№${o.no}`),
       h('span', { class: 'b24-pickup__who' }, o.name),
       h('span', { class: 'b24-pickup__wait' }, right),
       ...(lateMin ? [h('span', { class: 'b24-pickup__overdue' }, t('просрочен {n} мин', { n: lateMin }))] : []),
       h('span', { class: 'b24-pickup__meta' }, [o.total != null ? formatMoney(o.total) : '', o.pay ?? '', o.paid ? t('оплачен') : ''].filter(Boolean).join(' · ')),
-      ...(k === 'soon' ? [h('span', { class: 'b24-pickup__bar' }, h('i', { style: `width:${pickupProgress(o)}%` }))] : []));
-    if (o.accent) el.style.borderLeftColor = o.accent;
+      ...(k === 'soon' && !issued ? [h('span', { class: 'b24-pickup__bar' }, h('i', { style: `width:${pickupProgress(o)}%` }))] : []));
+    if (o.accent && !issued) el.style.borderLeftColor = o.accent;
     el.addEventListener('click', () => select(o.id));
     return el;
   };
@@ -142,20 +157,24 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
   const paintList = () => {
     const all = visible();
     const byWait = (a: PickupOrder, b: PickupOrder) => +new Date(a.readyAt ?? 0) - +new Date(b.readyAt ?? 0);
-    const ready = all.filter((o) => kind(o) === 'ready').sort(byWait);
-    const lateL = all.filter((o) => kind(o) === 'late').sort(byWait);
-    const soon = all.filter((o) => kind(o) === 'soon').sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
+    const live = all.filter((o) => !isIssued(o));
+    const issuedL = all.filter(isIssued);
+    const ready = live.filter((o) => kind(o) === 'ready').sort(byWait);
+    const lateL = live.filter((o) => kind(o) === 'late').sort(byWait);
+    const soon = live.filter((o) => kind(o) === 'soon').sort((a, b) => (a.eta ?? 999) - (b.eta ?? 999));
     list.replaceChildren(
       ...section(query ? t('Найдено') : t('Ждут клиента'), ready),
       ...section(t('Просрочено'), lateL, 'is-late'),
       ...section(t('Скоро будут готовы'), soon),
+      ...section(query && filter !== 'issued' ? t('Найдено среди выданных') : t('Выдано'), issuedL, 'is-issued'),
     );
-    if (!all.length) list.append(h('div', { class: 'b24-pickup__empty' }, query ? t('Ничего не найдено') : t('Заказов нет')));
-    const cnt = (k: string) => orders.filter((o) => kind(o) === k).length;
+    if (!all.length) list.append(h('div', { class: 'b24-pickup__empty' }, query ? t('Ничего не найдено') : filter === 'issued' ? t('Выданных заказов нет') : t('Заказов нет')));
+    const cnt = (k: string) => orders.filter((o) => !isIssued(o) && kind(o) === k).length;
     const items = [
       { id: 'ready', label: t('Ждут клиента'), count: cnt('ready') + cnt('late'), color: 'success' },
       { id: 'late', label: t('Просрочено'), count: cnt('late'), color: 'danger' },
       { id: 'soon', label: t('Скоро'), count: cnt('soon'), color: 'warning' },
+      { id: 'issued', label: t('Выдано'), count: orders.filter(isIssued).length, color: 'gray' },
     ];
     if (!counters) counters = createCounterPanel(countersHost, { items, active: filter, onClick: (id) => { filter = filter === id ? null : (id as typeof filter); counters?.setActive(filter); paintList(); } });
     else counters.setItems(items);
@@ -167,10 +186,12 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
     detail.replaceChildren();
     if (!o) { detail.append(h('div', { class: 'b24-pickup__hint' }, t('Найдите заказ по номеру, телефону или имени — карточка откроется здесь'))); return; }
     const k = kind(o);
+    const issued = isIssued(o);
     const items = o.items ?? [];
-    const cooking = k === 'soon';
-    const packMode = !cooking || !!options.issueCooking;
-    const mark = (i: PickupItem) => (packMode ? i.packed : i.done);
+    const cooking = k === 'soon' && !issued;
+    const packMode = !issued && (!cooking || !!options.issueCooking);
+    // выданный заказ: состав только для чтения, все позиции отмечены
+    const mark = (i: PickupItem) => (issued ? true : packMode ? i.packed : i.done);
     const done = items.filter(mark).length;
     const needCheck = (options.requireChecklist ?? true) && items.length > 0;
     const allChecked = done === items.length;
@@ -192,9 +213,15 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
       const row = h('button', { type: 'button', class: `b24-pickup__item${mark(it) ? ' is-done' : ''}`, 'aria-pressed': String(!!mark(it)), disabled: !packMode },
         h('span', { class: 'b24-pickup__box', 'aria-hidden': 'true' }, mark(it) ? html(icon('check', { size: 16 })) : ''),
         h('span', { class: 'b24-pickup__iname' }, it.name), it.qty && it.qty > 1 ? h('span', { class: 'b24-pickup__qty' }, `× ${it.qty}`) : '');
-      row.addEventListener('click', () => { it.packed = !it.packed; options.onItemToggle?.(o, i, !!it.packed); paintDetail(); });
+      if (packMode) row.addEventListener('click', () => { it.packed = !it.packed; options.onItemToggle?.(o, i, !!it.packed); paintDetail(); });
       checklist.append(row);
     });
+    if (issued) {
+      const at = hhmm(o.issuedAt);
+      const badge = h('div', { class: 'b24-pickup__issued', role: 'status' }, h('span', { class: 'b24-pickup__issued-icon', 'aria-hidden': 'true' }, html(icon('check', { size: 20 }))), h('span', {}, at ? t('Выдан в {t}', { t: at }) : t('Выдан')));
+      detail.append(head, pay, checklist, ...(o.note ? [h('div', { class: 'b24-pickup__note' }, o.note)] : []), badge);
+      return;
+    }
     const progress = h('div', { class: 'b24-pickup__dprog' }, h('span', {}, k === 'soon' ? t('Готовится: {a} из {b}').replace('{a}', String(cookedCount)).replace('{b}', String(items.length)) : t('Состав: {a} из {b}').replace('{a}', String(done)).replace('{b}', String(items.length))),
       h('span', { class: 'b24-pickup__bar' }, h('i', { style: `width:${pickupProgress(o)}%` })));
     const labels = options.issueLabels?.(o) ?? {};
@@ -207,7 +234,9 @@ export function createPickupDesk(host: HTMLElement, options: PickupDeskOptions =
         try {
           if (options.beforeIssue && (await options.beforeIssue(o, opts)) === false) { paintDetail(); return; }
           if ((await options.onIssue?.(o, opts)) === false) { paintDetail(); return; }
-          orders = orders.filter((x) => x.id !== o.id); selected = null; input.value = ''; query = ''; paintList(); paintDetail(); input.focus();
+          // выданный остаётся в данных как issued: счётчик «Выдано» и поиск видят его сразу, до setOrders из приложения
+          o.issued = true; o.issuedAt = o.issuedAt ?? Date.now();
+          selected = null; input.value = ''; query = ''; paintList(); paintDetail(); input.focus();
         } catch (e) { console.error(e); paintDetail(); }
       });
       return b;
