@@ -34,6 +34,20 @@
           <div class="b24-pickup__items" id="items"></div>
         </div>
         <div class="b24-row" style="margin-top: 16px; flex-wrap: wrap; gap: 8px" id="tags"></div>
+        <h3 class="b24-h4" style="margin-top: 20px">Экранная клавиатура</h3>
+        <p class="b24-text-sm b24-text-secondary">Киоск без системной клавиатуры: <code>enableVirtualKeyboard()</code> — панель снизу при фокусе в поле, ввод как настоящий (input, keydown Enter/Backspace, submit формы).</p>
+        <div class="b24-row" style="gap: 8px; flex-wrap: wrap">
+          <button type="button" class="b24-btn b24-btn--primary b24-btn--sm" id="vk-on">Включить клавиатуру</button>
+          <button type="button" class="b24-btn b24-btn--secondary b24-btn--sm" id="vk-off">Выключить</button>
+          <button type="button" class="b24-btn b24-btn--secondary b24-btn--sm" id="vk-prompt">prompt() в модалке</button>
+        </div>
+        <form class="b24-stack" id="vk-form" style="margin-top: 12px; gap: 10px">
+          <label class="b24-field"><span class="b24-field__label">Поиск заказа (Enter — отправка формы)</span><input class="b24-input" type="search" id="vk-search" placeholder="Номер, телефон, имя" autocomplete="off"></label>
+          <label class="b24-field"><span class="b24-field__label">Телефон (tel-раскладка)</span><input class="b24-input" type="tel" id="vk-tel" placeholder="+7"></label>
+          <label class="b24-field"><span class="b24-field__label">Сумма (decimal)</span><input class="b24-input" type="text" inputmode="decimal" id="vk-sum" placeholder="0,00"></label>
+          <label class="b24-field"><span class="b24-field__label">Комментарий (Enter — новая строка)</span><textarea class="b24-input" rows="2" id="vk-note"></textarea></label>
+          <label class="b24-field"><span class="b24-field__label">Без клавиатуры (data-vk="off")</span><input class="b24-input" type="text" data-vk="off" placeholder="системная"></label>
+        </form>
         <h3 class="b24-h4" style="margin-top: 20px">Журнал событий</h3>
         <div class="demo-touch__log b24-card b24-card--flat" id="log"></div>
       </section>
@@ -75,6 +89,18 @@
     row.addEventListener('click', () => { const on = row.classList.toggle('is-done'); row.setAttribute('aria-pressed', String(on)); row.querySelector('.b24-pickup__box').innerHTML = on ? B24UI.icon('check', { size: 16 }) : ''; window.demoTouch.toggles++; say(`${name}: ${on ? 'отмечено' : 'снято'}`); });
     items.append(row);
   });
+  // экранная клавиатура: включается явно (на киоске — по флагу приложения)
+  window.demoVk = { events: [], submits: 0 };
+  document.getElementById('vk-on').addEventListener('click', () => { window.demoVk.kb = B24UI.enableVirtualKeyboard({ onToggle: (open) => say(`клавиатура: ${open ? 'показана' : 'скрыта'}`) }); say('клавиатура включена'); });
+  document.getElementById('vk-off').addEventListener('click', () => { B24UI.getVirtualKeyboard()?.disable(); say('клавиатура выключена'); });
+  document.getElementById('vk-prompt').addEventListener('click', async () => { const v = await B24UI.prompt({ title: 'Имя клиента', placeholder: 'Введите имя' }); say(`prompt → ${JSON.stringify(v)}`); });
+  const form = document.getElementById('vk-form');
+  form.addEventListener('submit', (e) => { e.preventDefault(); window.demoVk.submits++; say(`submit: «${document.getElementById('vk-search').value}»`); });
+  for (const id of ['vk-search', 'vk-tel', 'vk-sum', 'vk-note']) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', (e) => window.demoVk.events.push([id, 'input', e.inputType, e.data]));
+    el.addEventListener('keydown', (e) => window.demoVk.events.push([id, 'keydown', e.key]));
+  }
   const tags = document.getElementById('tags');
   ['Курьеры', 'Операторы', 'Кухня', 'Админы'].forEach((name) => {
     const tag = document.createElement('span');

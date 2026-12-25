@@ -102,6 +102,7 @@ export { createScheduler, bx24SchedulerLoader, type SchedulerOptions, type Sched
 export { t, setLocale, getLocale, addMessages, intlLocale, type Messages } from './i18n';
 export { init, delegateGlobalEvents, getAuto, destroyAuto } from './auto';
 export { installTouchGuard, hasTouch, type TouchGuardOptions } from './touch';
+export { enableVirtualKeyboard, getVirtualKeyboard, type VirtualKeyboardOptions, type VirtualKeyboardHandle, type VirtualKeyboardLayout } from './virtual-keyboard';
 export { setAirWallpaper, clearAirWallpaper, scrimFor, type WallpaperOptions, type WallpaperAnalysis } from './air-wallpaper';
 export { setTheme, getTheme, setAirPreset, type Theme, type AirPreset } from './theme';
 export { escapeHtml, h, html, safeHref, debounce, destroyable, onOutside, placeNear, type Destroyable, type OutsideTarget, type PlaceNearOptions, type Placement } from './dom';
