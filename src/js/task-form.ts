@@ -12,7 +12,7 @@ import { avatarHtml } from './avatar';
 import { openSidePanel } from './sidepanel';
 import { openMenuUnder } from './context-menu';
 import { taskBadge, type TaskBadge, type TaskLink } from './chat-task';
-import { taskLinks, type TaskTermMode, type TaskFieldOption } from './task-slider';
+import { taskLinks, createTaskFieldsInput, type TaskTermMode, type TaskFieldOption, type TaskFieldInputValue, type TaskFieldInput, type TaskPhoto } from './task-slider';
 
 /* ── Форма задачи (taskForm) и редактор шаблона (templateEditor) ──
  * Окно: заголовок, описание, исполнитель (вкладки «Человек | Должность | Кто на смене»), срок (дата + время и быстрые кнопки),
@@ -28,7 +28,7 @@ export type TaskAssignee =
   | { type: 'shift'; id?: string | null; name?: string };
 export interface TaskFormItem { id?: string; text: string; required?: boolean; needPhoto?: boolean }
 /** поле ввода задачи (результат, который исполнитель заполнит в слайдере); select — options, term — modes */
-export interface TaskFormField { code: string; label: string; type: TaskTemplateFieldType; required?: boolean; options?: TaskFieldOption[]; modes?: TaskTermMode[] }
+export interface TaskFormField { code: string; label: string; type: TaskTemplateFieldType; required?: boolean; options?: TaskFieldOption[]; modes?: TaskTermMode[]; /** значение (fieldsMode: 'fill'): value варианта, { mode, date? }, число, строка, { url } или File */ value?: TaskFieldInputValue | null; placeholder?: string }
 /** правило согласования в шаблоне: значение поля (число / сумма / список) больше gt → задача «На согласовании» у должностей groups (id из positions / approvalGroups) */
 export interface TaskApprovalRule { field: string; gt: number; groups: Array<string | number> }
 export interface TaskFormData {
@@ -69,6 +69,10 @@ interface CommonFormOptions {
   requireAssignee?: boolean;
   title?: string;
   submitText?: string;
+  /** блок «Поля ввода»: 'fill' — заполнение значений полей шаблона (структуру не правят), 'edit' — редактор полей. По умолчанию 'fill', если задача из шаблона (value.templateId или выбран шаблон), иначе 'edit' */
+  fieldsMode?: 'edit' | 'fill';
+  /** загрузка фото в поле-фото при заполнении (fill); без неё значением остаётся File */
+  uploadPhoto?: (file: File, field: TaskFieldInput) => void | TaskPhoto | Promise<void | TaskPhoto>;
 }
 export interface TaskFormOptions extends CommonFormOptions {
   value?: Partial<TaskFormData>;
@@ -398,6 +402,12 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
   const dl = deadlineBox(options, v.deadline ?? null);
   const error = h('div', { class: 'b24-task-form__error', role: 'alert', hidden: '' });
   let templateId: string | null = v.templateId ?? null;
+  // поля шаблона — заполнение значений (редактора полей в этом окне нет)
+  const fieldsFill = createTaskFieldsInput(null, { fields: v.fields ?? [], uploadPhoto: options.uploadPhoto });
+  const isFill = () => (options.fieldsMode ?? (templateId ? 'fill' : 'edit')) === 'fill';
+  const fieldsField = field(t('Поля ввода'), fieldsFill.element);
+  const syncFields = () => { fieldsField.hidden = !isFill() || !fieldsFill.get().length; };
+  syncFields();
   const top: HTMLElement[] = [];
   if (options.templates) {
     const tb = h('button', { type: 'button', class: 'b24-btn b24-btn--secondary b24-btn--sm b24-task-form__tpl', 'aria-haspopup': 'menu' }, html(icon('file', { size: 14 })), h('span', {}, t('Из шаблона')), html(icon('chevronDown', { size: 14 })));
@@ -406,7 +416,9 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
         const data = tpl.data ?? (options.loadTemplate ? await options.loadTemplate(tpl.id) : {});
         f.fill(data);
         if (data.deadline !== undefined) dl.set(data.deadline ?? null);
+        if (data.fields) fieldsFill.setFields(data.fields);
         templateId = tpl.id;
+        syncFields();
         tb.querySelector('span')!.textContent = tpl.name;
       } catch { error.textContent = t('Не удалось загрузить шаблон'); error.hidden = false; }
     }));
@@ -422,6 +434,7 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
     h('div', { class: 'b24-task-form__switches' }, f.urgent.el, f.photo.el, f.review.el),
     ...(options.showPay ? [field(t('Оплата, ₽'), f.payIn)] : []),
     field(t('Чек-лист'), f.list.element),
+    fieldsField,
     error);
   return new Promise((resolve) => {
     const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); return false; };
@@ -444,11 +457,12 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
             if (deadline === undefined) return fail(t('Проверьте дату срока'));
             const pay = options.showPay ? num(f.payIn.value) : null;
             if (pay != null && Number.isNaN(pay)) return fail(PERIOD_ERR(), f.payIn);
+            if (!fieldsField.hidden && !fieldsFill.validate()) return fail(t('Заполните обязательные поля'));
             const data: TaskFormData = {
               title, description: f.descIn.value.trim(), assignee, deadline, urgent: f.urgent.input.checked, needPhoto: f.photo.input.checked, needReview: f.review.input.checked,
               pay: pay ?? null, checklist: f.list.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
               templateId,
-              ...(v.fields !== undefined ? { fields: v.fields } : {}),
+              ...(!fieldsField.hidden ? { fields: fieldsFill.get() as TaskFormField[] } : v.fields !== undefined ? { fields: v.fields } : {}),
               ...(v.badge !== undefined ? { badge: v.badge } : {}), ...(v.links !== undefined ? { links: v.links } : {}), ...(v.clientPhone !== undefined ? { clientPhone: v.clientPhone } : {}),
             };
             const done = (r: void | boolean | string) => { if (typeof r === 'string') return fail(r); if (r === false) return false; void ctx.close(data); return false; };
@@ -466,7 +480,7 @@ export function taskForm(options: TaskFormOptions = {}): Promise<TaskFormData | 
     });
     m.element.classList.add('b24-task-form-modal');
     queueMicrotask(() => { if (!v.title) f.titleIn.focus(); });
-    void m.result.then((res) => { dl.destroy(); f.who.destroy(); f.list.destroy(); resolve((res as TaskFormData | undefined) ?? null); });
+    void m.result.then((res) => { dl.destroy(); f.who.destroy(); f.list.destroy(); fieldsFill.destroy(); resolve((res as TaskFormData | undefined) ?? null); });
   });
 }
 
@@ -784,8 +798,24 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   /* блоки по кнопкам: чек-лист, фото, проверка, оплата */
   const steps = stepsEditor((v.checklist ?? []).map((x) => ({ kind: 'item', ...x })), false);
   const listBox = h('div', { class: 'b24-quicktask__block', hidden: v.checklist?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Чек-лист')), steps.element);
-  const fieldSteps = stepsEditor((v.fields ?? []).map((x) => ({ kind: 'field', ...x })), 'fields');
-  const fieldsBox = h('div', { class: 'b24-quicktask__block b24-quicktask__fields', hidden: v.fields?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Поля ввода')), fieldSteps.element);
+  const fieldSteps = stepsEditor((v.fields ?? []).map(({ value: _v, ...x }) => ({ kind: 'field', ...x })), 'fields');
+  // из шаблона — поля заполняют, а не правят: значения сразу, структура только в templateEditor
+  const fieldsFill = createTaskFieldsInput(null, { fields: v.fields ?? [], idPrefix: `b24-tf-${uid()}`, uploadPhoto: options.uploadPhoto });
+  const isFill = () => (options.fieldsMode ?? (templateId ? 'fill' : 'edit')) === 'fill';
+  const fieldsBox = h('div', { class: 'b24-quicktask__block b24-quicktask__fields', hidden: v.fields?.length ? undefined : '' }, h('div', { class: 'b24-quicktask__blocktitle' }, t('Поля ввода')), fieldSteps.element, fieldsFill.element);
+  const modeWatchers: Array<(fill: boolean) => void> = [];
+  const syncFieldsMode = () => {
+    const fill = isFill();
+    fieldsBox.classList.toggle('is-fill', fill);
+    // в блоке живёт только нужный вариант: редактор структуры или заполнение
+    const want = fill ? fieldsFill.element : fieldSteps.element;
+    const drop = fill ? fieldSteps.element : fieldsFill.element;
+    drop.remove();
+    if (!want.isConnected) fieldsBox.append(want);
+    fieldsFill.element.hidden = !fieldsFill.get().length;
+    if (fill) fieldsBox.hidden = !fieldsFill.get().length;
+    modeWatchers.forEach((cb) => cb(fill));
+  };
   const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input b24-input--sm b24-quicktask__pay', placeholder: '0', 'aria-label': t('Оплата, ₽'), value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
   const payBox = h('div', { class: 'b24-quicktask__row', hidden: v.pay != null ? undefined : '' }, h('span', { class: 'b24-quicktask__label' }, t('Оплата, ₽')), payIn);
   const press = (b: HTMLButtonElement, on: boolean) => { b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); };
@@ -800,6 +830,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (!listBox.hidden && !steps.get().length) (steps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click();
   };
   const toggleFields = (b?: HTMLButtonElement | null) => {
+    if (isFill()) return;
     fieldsBox.hidden = !fieldsBox.hidden;
     if (b) press(b, !fieldsBox.hidden);
     if (!fieldsBox.hidden && !fieldSteps.get().length) (fieldSteps.element.querySelector('.b24-task-form__add .b24-btn') as HTMLButtonElement | null)?.click();
@@ -810,13 +841,15 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     chip(t('Нужно фото'), 'image', needPhoto, (b) => { needPhoto = !needPhoto; press(b, needPhoto); }, 'photo'),
     chip(t('Нужна проверка'), 'eye', needReview, (b) => { needReview = !needReview; press(b, needReview); }, 'review'),
     ...(options.showPay ? [chip(t('Оплата'), 'ticket', !payBox.hidden, (b) => { payBox.hidden = !payBox.hidden; press(b, !payBox.hidden); if (!payBox.hidden) payIn.focus(); }, 'pay')] : []));
+  modeWatchers.push((fill) => { const b = chips.querySelector<HTMLButtonElement>('[data-block="fields"]'); if (b) b.hidden = fill; });
+  syncFieldsMode();
   const error = h('div', { class: 'b24-task-form__error', role: 'alert', hidden: '' });
   const collect = (): TaskFormData => ({
     title: titleIn.value.trim(), description: descIn.value.trim(), assignee, deadline, urgent, needPhoto, needReview,
     pay: payBox.hidden ? null : (() => { const n = num(payIn.value); return n == null || Number.isNaN(n) ? null : n; })(),
     checklist: listBox.hidden ? [] : steps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'item' }> => s.kind === 'item' && !!s.text.trim()).map(({ kind: _k, ...x }) => ({ ...x, text: x.text.trim() })),
     // код поля: из шаблона или свой; без кода — f1, f2… по порядку
-    fields: fieldsBox.hidden ? [] : fieldSteps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field' && !!s.label.trim()).map(({ kind: _k, id: _i, ...x }, i) => ({ code: x.code?.trim() || `f${i + 1}`, label: x.label.trim(), type: x.type, ...(x.required ? { required: true } : {}), ...(x.options ? { options: x.options } : {}), ...(x.modes ? { modes: x.modes } : {}) })),
+    fields: isFill() ? fieldsFill.get() as TaskFormField[] : fieldsBox.hidden ? [] : fieldSteps.get().filter((s): s is Extract<TaskTemplateStep, { kind: 'field' }> => s.kind === 'field' && !!s.label.trim()).map(({ kind: _k, id: _i, ...x }, i) => ({ code: x.code?.trim() || `f${i + 1}`, label: x.label.trim(), type: x.type, ...(x.required ? { required: true } : {}), ...(x.options ? { options: x.options } : {}), ...(x.modes ? { modes: x.modes } : {}) })),
     templateId,
     ...(badge !== undefined ? { badge } : {}), ...(links !== undefined ? { links } : {}), ...(clientPhone !== undefined ? { clientPhone } : {}),
   });
@@ -828,6 +861,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (!data.title) { fail(t('Введите название задачи'), titleIn); return null; }
     if (!data.assignee && options.requireAssignee !== false) { fail(t('Выберите исполнителя'), whoBtn); return null; }
     if (options.showPay && !payBox.hidden && Number.isNaN(num(payIn.value) as number)) { fail(t('Введите сумму числом'), payIn); return null; }
+    if (isFill() && !fieldsFill.validate()) { fail(t('Заполните обязательные поля')); return null; }
     const r = options.onSubmit?.(data);
     let res: void | boolean | string = r as void | boolean | string;
     if (r && typeof (r as Promise<unknown>).then === 'function') {
@@ -850,13 +884,15 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     if (d.needReview != null) { needReview = d.needReview; const b = chipOf('review'); if (b) press(b, needReview); }
     if (d.pay !== undefined) { payIn.value = d.pay != null ? String(d.pay) : ''; payBox.hidden = d.pay == null; const b = chipOf('pay'); if (b) press(b, !payBox.hidden); }
     if (d.checklist) { steps.set(d.checklist.map((x) => ({ kind: 'item', ...x }))); listBox.hidden = !d.checklist.length; const b = chipOf('checklist'); if (b) press(b, !listBox.hidden); }
-    if (d.fields) { fieldSteps.set(d.fields.map((x) => ({ kind: 'field', ...x }))); fieldsBox.hidden = !d.fields.length; const b = chipOf('fields'); if (b) press(b, !fieldsBox.hidden); }
+    if (d.fields) { fieldSteps.set(d.fields.map(({ value: _v, ...x }) => ({ kind: 'field', ...x }))); fieldsFill.setFields(d.fields); fieldsBox.hidden = !d.fields.length; const b = chipOf('fields'); if (b) press(b, !fieldsBox.hidden); }
+    if (d.templateId !== undefined) templateId = d.templateId ?? null;
+    syncFieldsMode();
     if (d.badge !== undefined) badge = d.badge;
     if (d.links !== undefined) links = d.links;
     if (d.clientPhone !== undefined) clientPhone = d.clientPhone;
     paintMeta();
   };
-  const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); fieldSteps.destroy(); };
+  const destroy = () => { closePop(); picker?.destroy(); dl?.destroy(); steps.destroy(); fieldSteps.destroy(); fieldsFill.destroy(); };
   /** кнопка «Из шаблона ▾» / «Шаблоны ▾»: меню шаблонов, выбранный заполняет форму */
   const templateButton = (cls: string, label: string) => {
     if (!options.templates?.length && !options.loadTemplate) return null;
@@ -864,14 +900,14 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     tb.addEventListener('click', () => templateMenu(tb, options.templates ?? [], async (tpl) => {
       try {
         const data = tpl.data ?? (options.loadTemplate ? await options.loadTemplate(tpl.id) : {});
-        fill(data);
         templateId = tpl.id;
+        fill(data);
         tb.querySelector('span')!.textContent = tpl.name;
       } catch { error.textContent = t('Не удалось загрузить шаблон'); error.hidden = false; }
     }));
     return tb;
   };
-  return { titleIn, descIn, fitDesc, fire, badgeEl, linksRow, whoBtn, dlBtn, listBox, fieldsBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, toggleFields, templateButton, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
+  return { titleIn, descIn, fitDesc, fire, badgeEl, linksRow, isFill, watchFieldsMode: (cb: (fill: boolean) => void) => { modeWatchers.push(cb); cb(isFill()); }, whoBtn, dlBtn, listBox, fieldsBox, payBox, payIn, chips, error, collect, submit, fill, toggleList, toggleFields, templateButton, closePop, hasPop: () => pop, setTemplate: (id: string | null) => { templateId = id; }, destroy };
 }
 
 /* ── Быстрая форма задачи (как «+» в чатах задач Б24) ──
@@ -967,6 +1003,7 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
   listTool.addEventListener('click', () => d.toggleList(d.chips.querySelector<HTMLButtonElement>('[data-block="checklist"]')));
   const fieldsTool = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--sm b24-taskform__tool' }, html(icon('edit', { size: 16 })), h('span', {}, t('Поля ввода')));
   fieldsTool.addEventListener('click', () => d.toggleFields(d.chips.querySelector<HTMLButtonElement>('[data-block="fields"]')));
+  d.watchFieldsMode((fill) => { fieldsTool.hidden = fill; });
   descTools.append(listTool, fieldsTool);
   const row = (label: string, value: Node) => h('div', { class: 'b24-quicktask__row' }, h('span', { class: 'b24-quicktask__label' }, label), value);
   const author = typeof options.author === 'string' ? (options.author.trim() ? { id: '', name: options.author.trim() } : null) : options.author ?? null;

@@ -379,3 +379,7 @@ button.b24-task__link, a.b24-task__link { cursor: pointer; }
 /* плашка в ленте: бейдж не отбирает место у заголовка */
 .b24-task-card__head > .b24-task-card__title { flex: 1 1 auto; }
 .b24-task-card__head > .b24-task-badge.b24-badge { flex: 0 0 auto; max-width: 40%; }
+/* заполнение полей шаблона в форме (fieldsMode: 'fill') */
+.b24-task-fields-input[hidden] { display: none; }
+.b24-quicktask__fields .b24-task-fields-input { gap: 10px 14px; }
+.b24-task-fields-input .b24-field--error .b24-task__select { outline: 1px solid var(--b24-color-danger); outline-offset: 1px; border-radius: var(--b24-radius-md); }

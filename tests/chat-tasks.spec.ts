@@ -263,11 +263,16 @@ test('taskForm: проверка, исполнитель (человек / до�
   await expect(dlg2.getByPlaceholder('Что нужно сделать')).toHaveValue('Закрыть смену');
   await expect(dlg2.getByRole('textbox', { name: 'Пункт' })).toHaveCount(2);
   await dlg2.getByRole('button', { name: 'Без срока' }).click();
+  // поля шаблона — заполнение: обязательное «Наличные в кассе» держит кнопку
+  await dlg2.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(dlg2.locator('.b24-task-form__error')).toHaveText('Заполните обязательные поля');
+  await dlg2.locator('input[data-code="cash"]').fill('100');
   await dlg2.getByRole('button', { name: 'Поставить задачу' }).click();
   await expect(dlg2).toBeHidden();
   const r2 = await page.evaluate(() => (window as any).__task_result);
   expect(r2.assignee).toEqual({ type: 'position', id: 'op', name: 'Оператор' });
   expect(r2.templateId).toBe('close');
+  expect(r2.fields.map((f: any) => [f.code, f.value])).toEqual([['cash', 100], ['zphoto', null]]);
   expect(r2.deadline).toBeNull();
   expect(r2.urgent).toBe(true);
   expect(errors()).toEqual([]);
@@ -469,7 +474,7 @@ test('openTaskForm: полная форма в слайдере (как «Нов
   expect(errors()).toEqual([]);
 });
 
-test('quickTaskForm: «Из шаблона ▾» заполняет форму, поля ввода шаблона видны и возвращаются в результате; поле можно добавить руками', async ({ page }) => {
+test('quickTaskForm: «Из шаблона ▾» заполняет форму, поля шаблона — заполнение значений (fieldsMode по умолчанию); с fieldsMode: edit — редактор, поле можно добавить руками', async ({ page }) => {
   const { errors } = await open(page, '/tasks.html');
   await page.evaluate(() => (window as any).__quickTask());
   const form = page.locator('.b24-quicktask');
@@ -479,17 +484,33 @@ test('quickTaskForm: «Из шаблона ▾» заполняет форму, 
   await expect(form.locator('.b24-quicktask__title')).toHaveValue('Закрыть смену');
   const fields = form.locator('.b24-quicktask__fields');
   await expect(fields).toBeVisible();
-  await expect(fields.locator('.b24-task-form__step.is-field')).toHaveCount(2);
-  await expect(fields.locator('.b24-task-form__code').first()).toHaveValue('cash');
+  await expect(fields).toHaveClass(/is-fill/);
+  await expect(fields.locator('.b24-task-form__step.is-field')).toHaveCount(0);
+  await expect(fields.locator('.b24-task-fields-input .b24-field')).toHaveCount(2);
   await expect(form.locator('[data-tpl] span')).toHaveText('Закрытие смены');
-  // своё поле: подпись без кода → код f3
-  await fields.getByRole('button', { name: 'Поле ввода' }).click();
-  await fields.locator('.b24-task-form__step.is-field').nth(2).locator('input[aria-label="Подпись поля"]').fill('Комментарий');
+  await fields.locator('input[data-code="cash"]').fill('1500');
   await form.getByRole('button', { name: 'Создать' }).click();
   await expect(form).toBeHidden();
   const r = await page.evaluate(() => (window as any).__task_result);
   expect(r.templateId).toBe('close');
   expect(r.fields).toEqual([
+    { code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true, value: 1500 },
+    { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo', value: null },
+  ]);
+  // fieldsMode: 'edit' — как раньше: редактор полей, своё поле без кода → f3
+  await page.evaluate(() => { const B = (window as any).B24UI; (window as any).__taskForm = B.quickTaskForm({ requireAssignee: false, fieldsMode: 'edit', templates: [{ id: 'close', name: 'Закрытие смены', data: { title: 'Закрыть смену', fields: [{ code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true }, { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo' }] } }] }).then((d: any) => { (window as any).__task_result = d; }); });
+  const form2 = page.locator('.b24-quicktask');
+  await form2.locator('[data-tpl]').click();
+  await page.getByRole('menuitem', { name: 'Закрытие смены' }).click();
+  const fields2 = form2.locator('.b24-quicktask__fields');
+  await expect(fields2.locator('.b24-task-form__step.is-field')).toHaveCount(2);
+  await expect(fields2.locator('.b24-task-form__code').first()).toHaveValue('cash');
+  await fields2.getByRole('button', { name: 'Поле ввода' }).click();
+  await fields2.locator('.b24-task-form__step.is-field').nth(2).locator('input[aria-label="Подпись поля"]').fill('Комментарий');
+  await form2.getByRole('button', { name: 'Создать' }).click();
+  await expect(form2).toBeHidden();
+  const r2 = await page.evaluate(() => (window as any).__task_result);
+  expect(r2.fields).toEqual([
     { code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true },
     { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo' },
     { code: 'f3', label: 'Комментарий', type: 'text' },

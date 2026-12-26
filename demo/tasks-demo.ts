@@ -49,8 +49,8 @@ export function installTaskDemo(B24UI: any) {
     steps: w.__claimFields.map((f) => ({ kind: 'field', ...f })), approval: { field: 'discount', gt: 10, groups: ['adm', 'mgr'] }, behavior: { discount: { field: 'discount', term: 'term', type: 'kind' } },
   });
   // форма рекламации с карточки заказа: уже заполнена связями, телефоном и полями шаблона
-  w.__claimForm = (quick) => {
-    const opts = { ...formCommon, author: { id: '0', name: 'Мария Образцова' }, templates: taskTemplates, loadTemplate, value: w.__claimInit, editing: false };
+  w.__claimForm = (quick, fieldsMode) => {
+    const opts = { ...formCommon, author: { id: '0', name: 'Мария Образцова' }, templates: taskTemplates, loadTemplate, value: w.__claimInit, editing: false, fieldsMode, uploadPhoto: (f) => new Promise((r) => setTimeout(() => r({ url: URL.createObjectURL(f), name: f.name }), 200)) };
     w.__taskForm = (quick ? B24UI.quickTaskForm(opts) : B24UI.openTaskForm(opts)).then((d) => { w.__task_result = d; return d; });
   };
   const loadTemplate = async (id) => ({ title: 'Закрыть смену', urgent: true, needPhoto: true, assignee: { type: 'position', id: 'op', name: 'Оператор' }, checklist: [{ text: 'Снять Z-отчёт', required: true }, { text: 'Вынести мусор' }], fields: [{ code: 'cash', label: 'Наличные в кассе, ₽', type: 'money', required: true }, { code: 'zphoto', label: 'Фото Z-отчёта', type: 'photo' }] });

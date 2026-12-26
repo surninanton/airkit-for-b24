@@ -312,6 +312,166 @@ export function taskDoneBlockers(task: TaskSliderTask): string[] {
   return out;
 }
 
+/* ── Заполнение полей задачи в форме постановки (fieldsMode: 'fill') ──
+ * Поля шаблона — сразу ввод значений: select — сегменты / список, term — «До даты / До использования», text / number / money — инпут,
+ * photo — загрузка (можно прикрепить позже). Структуру полей тут не правят — для этого templateEditor.
+ */
+export type TaskFieldInputValue = TaskField['value'] | File;
+export type TaskFieldInput = Omit<TaskField, 'value'> & { value?: TaskFieldInputValue | null };
+export interface TaskFieldsInputOptions {
+  fields: TaskFieldInput[];
+  idPrefix?: string;
+  onChange?: (code: string, value: TaskFieldInputValue | null) => void;
+  /** загрузка фото: верните { url } — значением станет оно; без обработчика значение поля-фото — File */
+  uploadPhoto?: (file: File, field: TaskFieldInput) => void | TaskPhoto | Promise<void | TaskPhoto>;
+  /** обязательное фото не блокирует отправку — подсказка «можно прикрепить позже» (по умолчанию да) */
+  photoLater?: boolean;
+}
+export interface TaskFieldsInputHandle {
+  element: HTMLElement;
+  /** поля с value: select — value варианта, term — { mode, date? }, number / money — число, text — строка, photo — { url } или File; пустое — null */
+  get(): Array<Omit<TaskField, 'value'> & { value: TaskFieldInputValue | null }>;
+  /** подсветить незаполненные обязательные и числа с ошибкой; true — можно отправлять */
+  validate(): boolean;
+  setError(code: string, error: string | null): void;
+  setFields(fields: TaskFieldInput[]): void;
+  destroy(): void;
+}
+export function createTaskFieldsInput(host: HTMLElement | null, o: TaskFieldsInputOptions): TaskFieldsInputHandle {
+  type F = TaskFieldInput & { error?: string | null };
+  let fields: F[] = o.fields.map((f) => ({ ...f }));
+  const raw = new Map<string, string>();           // текст / число как набрано
+  const termMode = new Map<string, TaskTermMode>();
+  const preview = new Map<string, TaskPhoto>();    // миниатюра фото (локальная или с сервера)
+  const busy = new Set<string>();
+  const pickers: Array<{ destroy(): void }> = [];
+  const prefix = o.idPrefix ?? `b24-tfi-${Math.random().toString(36).slice(2, 7)}`;
+  const root = h('div', { class: 'b24-task__fields b24-task-fields-input' });
+  host?.append(root);
+  const { thumb, pickPhoto } = photoTools(new Map(), () => {});
+  const parseNum = (s: string): number | null => { const x = s.replace(/\s/g, '').replace(',', '.'); if (!x) return null; const n = Number(x); return Number.isFinite(n) ? n : NaN; };
+  const filled = (f: F) => (f.type === 'photo' ? !!f.value : fieldFilled(f as TaskField));
+  const fieldEl = (code: string) => root.querySelector<HTMLElement>(`.b24-field[data-code="${CSS.escape(code)}"]`);
+  const paintError = (f: F) => {
+    const el = fieldEl(f.code);
+    if (!el) return;
+    el.classList.toggle('b24-field--error', !!f.error);
+    el.querySelector(':scope > .b24-field__error')?.remove();
+    el.querySelectorAll('input, select').forEach((x) => { if (f.error) x.setAttribute('aria-invalid', 'true'); else x.removeAttribute('aria-invalid'); });
+    if (f.error) el.append(h('div', { class: 'b24-field__error', role: 'alert' }, f.error));
+  };
+  const setVal = (f: F, v: TaskFieldInputValue | null, error: string | null = null) => { f.value = v; f.error = error; paintError(f); if (!error) o.onChange?.(f.code, v); };
+  const renderField = (f: F): HTMLElement => {
+    const id = `${prefix}-${f.code}`;
+    const label = h('label', { class: 'b24-field__label', for: id }, f.label, f.type === 'money' ? ', ₽' : '', ...(f.required ? [req()] : []));
+    const field = h('div', { class: `b24-field${f.error ? ' b24-field--error' : ''}`, 'data-code': f.code, 'data-type': f.type }, label);
+    if (f.type === 'select') {
+      const opts = f.options ?? [];
+      const cur = f.value == null || isTerm(f.value) || f.value instanceof File ? '' : String(f.value);
+      if (opts.length <= 4) {
+        const name = `${id}-sel`;
+        field.append(h('div', { class: 'b24-segmented b24-task__select', role: 'radiogroup', 'aria-label': f.label, id }, ...opts.map((op) => {
+          const inp = h('input', { type: 'radio', name, value: op.value, 'data-code': f.code }) as HTMLInputElement;
+          inp.checked = op.value === cur;
+          inp.addEventListener('change', () => { if (inp.checked) setVal(f, op.value); });
+          return h('label', {}, inp, h('span', {}, op.label));
+        })));
+      } else {
+        const sel = h('select', { class: 'b24-select', id, 'data-code': f.code }, h('option', { value: '' }, f.placeholder ?? t('Не выбрано')), ...opts.map((op) => h('option', { value: op.value, ...(op.value === cur ? { selected: '' } : {}) }, op.label))) as HTMLSelectElement;
+        sel.addEventListener('change', () => setVal(f, sel.value || null));
+        field.append(sel);
+      }
+    } else if (f.type === 'term') {
+      const modes = (f.modes?.length ? f.modes : ['date', 'until_used']) as TaskTermMode[];
+      const cur = isTerm(f.value) ? f.value : null;
+      const mode = termMode.get(f.code) ?? cur?.mode ?? null;
+      const dateIn = h('input', { type: 'text', class: 'b24-input b24-task__termdate', 'data-code': f.code, 'aria-label': t('Дата'), autocomplete: 'off', placeholder: t('дд.мм.гггг'), value: cur?.mode === 'date' && fromIso(cur.date) ? formatDate(fromIso(cur.date)) : '' }) as HTMLInputElement;
+      dateIn.hidden = mode !== 'date';
+      const apply = () => { const d = parseDate(dateIn.value); setVal(f, d ? { mode: 'date', date: isoDate(d) } : null, !d && dateIn.value.trim() ? t('Проверьте дату') : null); };
+      pickers.push(datepicker(dateIn, { min: startOfDay(new Date()), onChange: apply }));
+      dateIn.addEventListener('change', apply);
+      const name = `${id}-mode`;
+      const seg = h('div', { class: 'b24-segmented b24-task__select b24-task__termmode', role: 'radiogroup', 'aria-label': f.label, id }, ...modes.map((m) => {
+        const inp = h('input', { type: 'radio', name, value: m }) as HTMLInputElement;
+        inp.checked = m === mode;
+        inp.addEventListener('change', () => {
+          if (!inp.checked) return;
+          termMode.set(f.code, m);
+          if (m === 'until_used') setVal(f, { mode: 'until_used' }); else apply();
+          dateIn.hidden = m !== 'date';
+          if (m === 'date') dateIn.focus();
+        });
+        return h('label', {}, inp, h('span', {}, m === 'date' ? t('До даты') : t('До использования')));
+      }));
+      field.append(h('div', { class: 'b24-task__term' }, seg, dateIn));
+    } else if (f.type === 'photo') {
+      const box = h('div', { class: 'b24-task__item-extra', id });
+      const p = preview.get(f.code);
+      if (p) box.append(thumb(p, [p], 0, () => { preview.delete(f.code); setVal(f, null); render(); }, busy.has(f.code)));
+      box.append(pickPhoto((file) => void onPick(f, file), p ? t('Переснять') : t('Фото')));
+      if (!p && o.photoLater !== false) box.append(h('span', { class: 'b24-task__muted' }, t('Можно прикрепить позже, в задаче')));
+      field.append(box);
+    } else {
+      const value = raw.get(f.code) ?? (f.value == null || typeof f.value === 'object' ? '' : String(f.value));
+      const inp = h('input', { class: 'b24-input', id, 'data-code': f.code, value, placeholder: f.placeholder ?? '', ...(f.type === 'text' ? { type: 'text' } : { type: 'text', inputmode: 'decimal', autocomplete: 'off' }) }) as HTMLInputElement;
+      inp.addEventListener('input', () => {
+        let v = inp.value;
+        if (f.type !== 'text') { const c = v.replace(/[^\d.,\-\s]/g, ''); if (c !== v) { v = c; inp.value = c; } }
+        raw.set(f.code, v);
+        if (f.type === 'text') setVal(f, v.trim() || null);
+        else { const n = parseNum(v); setVal(f, Number.isNaN(n) ? null : n, Number.isNaN(n) ? t('Введите число') : null); }
+      });
+      field.append(f.type === 'money' ? h('div', { class: 'b24-task__money' }, inp, h('span', { class: 'b24-task__suffix', 'aria-hidden': 'true' }, '₽')) : inp);
+    }
+    if (f.error) field.append(h('div', { class: 'b24-field__error', role: 'alert' }, f.error));
+    return field;
+  };
+  const onPick = async (f: F, file: File) => {
+    const url = URL.createObjectURL(file);
+    preview.set(f.code, { url, thumb: url, name: file.name });
+    busy.add(f.code);
+    f.value = file; f.error = null;
+    render();
+    try {
+      const r = await o.uploadPhoto?.(file, f);
+      if (r && r.url) { f.value = r; preview.set(f.code, r); }
+    } catch {
+      f.value = null; preview.delete(f.code); f.error = t('Не удалось загрузить фото');
+    } finally {
+      busy.delete(f.code);
+      render();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    o.onChange?.(f.code, f.value ?? null);
+  };
+  const render = () => {
+    const act = document.activeElement as HTMLElement | null;
+    const focusCode = act && root.contains(act) ? act.dataset.code ?? null : null;
+    pickers.splice(0).forEach((p) => p.destroy());
+    root.replaceChildren(...fields.map(renderField));
+    root.hidden = !fields.length;
+    if (focusCode) root.querySelector<HTMLElement>(`[data-code="${CSS.escape(focusCode)}"]:is(input, select)`)?.focus();
+  };
+  render();
+  return {
+    element: root,
+    get: () => fields.map(({ error: _e, ...f }) => ({ ...f, value: f.value ?? null })),
+    validate() {
+      let first: F | null = null;
+      for (const f of fields) {
+        if (f.error && f.type !== 'photo' && !(f.required && !filled(f))) { first ??= f; continue; } // ошибка числа / даты
+        if (f.required && !filled(f) && !(f.type === 'photo' && o.photoLater !== false)) { f.error = t('Заполните поле'); first ??= f; }
+        paintError(f);
+      }
+      if (first) { const el = fieldEl(first.code); el?.scrollIntoView({ block: 'center' }); el?.querySelector<HTMLElement>('input:not([hidden]), select')?.focus(); }
+      return !first;
+    },
+    setError(code, error) { const f = fields.find((x) => x.code === code); if (f) { f.error = error; paintError(f); } },
+    setFields(next) { fields = next.map((f) => ({ ...f })); raw.clear(); termMode.clear(); preview.clear(); busy.clear(); for (const f of fields) if (f.type === 'photo' && f.value && !(f.value instanceof File) && photoOk(f.value as TaskPhoto)) preview.set(f.code, f.value as TaskPhoto); render(); },
+    destroy() { pickers.splice(0).forEach((p) => p.destroy()); root.remove(); },
+  };
+}
+
 const hm = formatClock;
 const dayLabel = (at: number) => formatTaskDeadline(at).replace(/\s\d\d:\d\d$/, '');
 const req = () => h('span', { class: 'b24-task__req', 'aria-hidden': 'true', title: t('Обязательно') }, '*');

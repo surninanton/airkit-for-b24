@@ -87,9 +87,9 @@ test('список и лента: бейдж у названия, строка �
   expect(errors()).toEqual([]);
 });
 
-test('форма с карточки заказа: init с бейджем, связями, телефоном, templateId и полями с вариантами; варианты правятся; результат как есть', async ({ page }) => {
+test('форма с карточки заказа (fieldsMode: edit): init с бейджем, связями, телефоном, templateId и полями с вариантами; варианты правятся; результат как есть', async ({ page }) => {
   const { errors } = await open(page, '/tasks.html');
-  await page.evaluate(() => (window as any).__claimForm());
+  await page.evaluate(() => (window as any).__claimForm(false, 'edit'));
   const form = page.locator('.b24-taskform');
   await expect(form.locator('.b24-quicktask__badge .b24-task-badge')).toHaveText('Рекламация');
   await expect(form.getByPlaceholder('Название задачи')).toHaveValue('Рекламация: заказ №9064');
@@ -128,7 +128,7 @@ test('форма с карточки заказа: init с бейджем, св�
   expect(r.fields[1].options).toEqual([{ value: '10', label: '10%' }, { value: '20', label: '20%' }, { value: '40', label: '40%' }, { value: '30', label: '30%' }]);
   expect(r.fields[3]).toEqual({ code: 'term', label: 'Срок действия', type: 'term', required: true, modes: ['until_used'] });
   // быстрая форма — то же: бейдж, «Связано», результат с init
-  await page.evaluate(() => (window as any).__claimForm(true));
+  await page.evaluate(() => (window as any).__claimForm(true, 'edit'));
   const quick = page.locator('.b24-quicktask');
   await expect(quick.locator('.b24-quicktask__badge .b24-task-badge')).toHaveText('Рекламация');
   await expect(quick.locator('.b24-quicktask__linksrow .b24-task__link')).toHaveCount(4);
@@ -138,14 +138,93 @@ test('форма с карточки заказа: init с бейджем, св�
   expect(q.links).toHaveLength(3);
   expect(q.badge).toEqual({ text: 'Рекламация', color: '#e5483f' });
   expect(q.fields).toHaveLength(4);
-  // «Из шаблона» приносит бейдж и поля с вариантами
+  expect(errors()).toEqual([]);
+});
+
+test('постановка из шаблона — поля заполняют, а не правят: select / term / number / photo сразу вводом, обязательные держат «Поставить», в результате value; «Из шаблона» переключает в заполнение', async ({ page }) => {
+  const { errors } = await open(page, '/tasks.html');
+  await page.evaluate(() => (window as any).__claimForm());
+  const form = page.locator('.b24-taskform');
+  const fields = form.locator('.b24-quicktask__fields');
+  await expect(fields).toBeVisible();
+  await expect(fields).toHaveClass(/is-fill/);
+  await expect(fields.locator('.b24-task-form__step')).toHaveCount(0);           // редактора структуры нет
+  await expect(fields.getByRole('button', { name: 'Поле ввода' })).toHaveCount(0);
+  await expect(form.locator('[data-block="fields"]')).toBeHidden();                 // и кнопок-блоков «Поля ввода» тоже
+  await expect(form.locator('.b24-taskform__tool', { hasText: 'Поля ввода' })).toBeHidden();
+  const input = fields.locator('.b24-task-fields-input');
+  await expect(input.locator('.b24-field')).toHaveCount(4);
+  await expect(input.locator('.b24-field[data-code="kind"] .b24-task__select input')).toHaveCount(4);
+  await expect(input.locator('select[data-code="reason"] option')).toHaveCount(6);
+  // обязательные пустые — не поставить: ошибка у формы и у полей
+  await form.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(form.locator('.b24-task-form__error')).toHaveText('Заполните обязательные поля');
+  await expect(input.locator('.b24-field--error')).toHaveCount(3);
+  await expect(input.locator('.b24-field[data-code="kind"] .b24-field__error')).toHaveText('Заполните поле');
+  await expect(input.locator('.b24-field[data-code="reason"]')).not.toHaveClass(/b24-field--error/);
+  await input.locator('.b24-field[data-code="kind"] label', { hasText: 'Промокод' }).click();
+  await expect(input.locator('.b24-field[data-code="kind"]')).not.toHaveClass(/b24-field--error/);
+  await input.locator('.b24-field[data-code="discount"] label', { hasText: '20%' }).click();
+  await input.locator('select[data-code="reason"]').selectOption('cold');
+  await input.locator('.b24-field[data-code="term"] label', { hasText: 'До даты' }).click();
+  const date = input.locator('.b24-task__termdate');
+  await expect(date).toBeVisible();
+  await date.fill('25.01.2027');
+  await date.press('Tab');
+  await form.getByRole('button', { name: 'Поставить задачу' }).click();
+  await expect(form).toHaveCount(0);
+  const r = await page.evaluate(() => (window as any).__task_result);
+  expect(r.templateId).toBe('claim');
+  expect(r.fields).toEqual([
+    { code: 'kind', label: 'Что делаем', type: 'select', required: true, options: [{ value: 'promo', label: 'Промокод' }, { value: 'redelivery', label: 'Довоз' }, { value: 'refund', label: 'Возврат денег' }, { value: 'discount', label: 'Скидка на следующий заказ' }], value: 'promo' },
+    { code: 'discount', label: 'Скидка', type: 'select', required: true, options: [{ value: '10', label: '10%' }, { value: '20', label: '20%' }, { value: '30', label: '30%' }], value: '20' },
+    { code: 'reason', label: 'Причина', type: 'select', options: [{ value: 'late', label: 'Опоздание' }, { value: 'cold', label: 'Холодная пицца' }, { value: 'wrong', label: 'Перепутали заказ' }, { value: 'quality', label: 'Качество' }, { value: 'other', label: 'Другое' }], value: 'cold' },
+    { code: 'term', label: 'Срок действия', type: 'term', required: true, modes: ['date', 'until_used'], value: { mode: 'date', date: '2027-01-25' } },
+  ]);
+  // быстрая форма: то же заполнение; «До использования» и число
+  await page.evaluate(() => (window as any).__claimForm(true));
+  const quick = page.locator('.b24-quicktask');
+  await expect(quick.locator('.b24-quicktask__fields')).toHaveClass(/is-fill/);
+  await expect(quick.locator('[data-block="fields"]')).toBeHidden();
+  await quick.locator('.b24-field[data-code="kind"] label', { hasText: 'Довоз' }).click();
+  await quick.locator('.b24-field[data-code="discount"] label', { hasText: '10%' }).click();
+  await quick.locator('.b24-field[data-code="term"] label', { hasText: 'До использования' }).click();
+  await quick.getByRole('button', { name: 'Создать' }).click();
+  await expect(quick).toBeHidden();
+  const q = await page.evaluate(() => (window as any).__task_result);
+  expect(q.fields.map((f: any) => f.value)).toEqual(['redelivery', '10', null, { mode: 'until_used' }]);
+  // без шаблона — редактор полей; выбор шаблона в форме переключает блок в заполнение (money — инпут, photo — «можно прикрепить позже»)
   await page.evaluate(() => (window as any).__quickTask());
   const quick2 = page.locator('.b24-quicktask');
+  await expect(quick2.locator('[data-block="fields"]')).toBeVisible();
   await quick2.locator('[data-tpl]').click();
-  await page.getByRole('menuitem', { name: 'Компенсация клиенту' }).click();
-  await expect(quick2.locator('.b24-quicktask__badge .b24-task-badge')).toHaveText('Рекламация');
-  await expect(quick2.locator('.b24-quicktask__fields .b24-task-form__opt')).toHaveCount(12);
-  await page.keyboard.press('Escape');
+  await page.getByRole('menuitem', { name: 'Закрытие смены' }).click();
+  await expect(quick2.locator('.b24-quicktask__fields')).toHaveClass(/is-fill/);
+  await expect(quick2.locator('[data-block="fields"]')).toBeHidden();
+  const cash = quick2.locator('input[data-code="cash"]');
+  await expect(cash).toBeVisible();
+  await expect(quick2.locator('.b24-field[data-code="zphoto"] input[type="file"]')).toHaveCount(1);
+  await expect(quick2.locator('.b24-field[data-code="zphoto"]')).toContainText('Можно прикрепить позже');
+  await cash.fill('1,2,3');
+  await expect(quick2.locator('.b24-field[data-code="cash"]')).toHaveClass(/b24-field--error/);
+  await cash.fill('12 500,50');
+  await expect(quick2.locator('.b24-field[data-code="cash"]')).not.toHaveClass(/b24-field--error/);
+  await quick2.locator('.b24-field[data-code="zphoto"] input[type="file"]').setInputFiles({ name: 'z.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(quick2.locator('.b24-field[data-code="zphoto"] .b24-task__thumb img')).toBeVisible();
+  await quick2.getByRole('button', { name: 'Создать' }).click();
+  await expect(quick2).toBeHidden();
+  const z = await page.evaluate(() => { const r = (window as any).__task_result; return { templateId: r.templateId, fields: r.fields.map((f: any) => ({ code: f.code, type: f.type, value: f.value instanceof File ? 'File' : f.value })) }; });
+  expect(z).toEqual({ templateId: 'close', fields: [{ code: 'cash', type: 'money', value: 12500.5 }, { code: 'zphoto', type: 'photo', value: 'File' }] });
+  // окно taskForm: блок заполнения при templateId, обязательное держит кнопку
+  await page.evaluate(() => { const B = (window as any).B24UI; (window as any).__tf = B.taskForm({ requireAssignee: false, value: { title: 'Рекламация', templateId: 'claim', fields: (window as any).__claimFields.slice(0, 1) } }).then((d: any) => { (window as any).__task_result = d; }); });
+  const dlg = page.getByRole('dialog', { name: 'Задача' });
+  await expect(dlg.locator('.b24-task-fields-input .b24-field')).toHaveCount(1);
+  await dlg.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(dlg.locator('.b24-task-form__error')).toHaveText('Заполните обязательные поля');
+  await dlg.locator('.b24-field[data-code="kind"] label', { hasText: 'Возврат денег' }).click();
+  await dlg.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(dlg).toBeHidden();
+  expect((await page.evaluate(() => (window as any).__task_result)).fields[0].value).toBe('refund');
   expect(errors()).toEqual([]);
 });
 
