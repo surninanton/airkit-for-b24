@@ -1378,6 +1378,10 @@ test('цвета папок: полоски в списке, фон значка
   await expect(a).toHaveAttribute('title', 'Папки: Маркетинг, Смена, VIP, Ещё');
   await expect(page.locator('#zz-host .b24-chat-list__item').nth(1)).not.toHaveAttribute('title', /.+/);
   expect(await a.locator('.b24-chat-list__stripes > span').first().evaluate((e) => getComputedStyle(e).width)).toBe('3px');
+  // полоски лежат в левом поле строки и не сдвигают аватар: у строки с полосками и без них аватар на одном x
+  const avX = (i: number) => page.locator('#zz-host .b24-chat-list__item').nth(i).locator('.b24-avatar').first().evaluate((e) => Math.round(e.getBoundingClientRect().left));
+  expect(await avX(0)).toBe(await avX(1));
+  expect(await a.locator('.b24-chat-list__stripes').evaluate((e) => Math.round(e.getBoundingClientRect().left) - Math.round(e.parentElement!.getBoundingClientRect().left))).toBe(0);
   const ico = page.locator('#zz-rail .b24-chat-rail__icon').first();
   await expect(ico).toHaveClass(/has-color/);
   expect(await ico.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(155, 232, 220)');

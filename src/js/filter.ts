@@ -499,8 +499,8 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
     bar.classList.add('is-open');
     filterBtn.setAttribute('aria-expanded', 'true');
     position();
-    // клики в попапах календаря и в окнах считаем «внутри»
-    offOutside = onOutside([popup, bar, '.b24-datepicker-popup, .b24-overlay, .b24-filter-fields, .b24-context-menu'], () => close());
+    // клики в списках select, попапах календаря и времени, в окнах и меню считаем «внутри»
+    offOutside = onOutside([popup, bar, '.b24-dialog, .b24-datepicker-popup, .b24-timepicker-popup, .b24-overlay, .b24-filter-fields, .b24-context-menu'], () => close());
     addEventListener('resize', position);
     releaseLayer = pushLayer(() => { close(); container.dispatchEvent(new CustomEvent('b24:filter-esc', { bubbles: true })); });
     if (opts.focus !== false) popup.querySelector<HTMLElement>('input,select')?.focus();

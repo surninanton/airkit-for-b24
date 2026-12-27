@@ -58,6 +58,8 @@ test('профиль: имя только в шапке, поля и «Сохр�
   // блок фото: фото на весь блок, статус слева сверху, карандаш справа, снизу стекло с «Позвонить» / «Написать»
   const photo = page.locator('#profile-photo .b24-photo');
   await expect(photo.locator('img.b24-photo__img')).toBeVisible();
+  // панель ещё выезжает — ждём, пока блок остановится
+  await expect.poll(async () => { const a = (await photo.boundingBox())!; await page.waitForTimeout(100); const b = (await photo.boundingBox())!; return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height); }).toBeLessThan(0.5);
   const pb = (await photo.boundingBox())!;
   const st = (await photo.locator('.b24-photo__status').boundingBox())!;
   const ed = (await photo.locator('.b24-photo__edit').boundingBox())!;

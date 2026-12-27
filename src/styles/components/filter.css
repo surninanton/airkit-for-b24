@@ -85,6 +85,7 @@
   width: min(720px, calc(100vw - 16px));
   max-width: none;
   max-height: min(640px, calc(100vh - 120px));
+  max-height: min(640px, calc(100dvh - 120px));
   padding: 0;
   overflow: hidden;
 }
@@ -169,11 +170,15 @@
 .b24-filter-fields__item > span { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .b24-filter-fields__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-.b24-filter-popup__main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+/* min-height: 0 — в колонке (телефон) поля сжимаются и прокручиваются, футер «Найти / Сбросить» остаётся виден */
+.b24-filter-popup__main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; }
 .b24-filter-popup__fields {
   display: flex; flex-direction: column; gap: 12px;
+  flex: 1 1 auto; min-height: 0;
   padding: 16px 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .b24-filter-popup__field { display: flex; flex-direction: column; gap: 4px; }
 .b24-filter-popup__field-row { display: flex; gap: 8px; align-items: center; }
@@ -193,6 +198,7 @@
 .b24-filter-popup__label-row > .b24-filter-popup__remove { margin-left: auto; }
 .b24-filter-popup__links { display: flex; gap: 16px; font-size: var(--b24-font-size-sm); }
 .b24-filter-popup__footer {
+  flex: 0 0 auto;
   display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--b24-divider);

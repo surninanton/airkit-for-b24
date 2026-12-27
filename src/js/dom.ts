@@ -179,9 +179,11 @@ export function bringToFront(el: HTMLElement | null | undefined): void {
     const base = parseInt(getComputedStyle(lock).zIndex, 10) || 90000;
     zLockCounter = Math.max(zLockCounter, base) + 1;
     el.style.zIndex = String(zLockCounter);
+    el.dataset.b24Layer = String(zLockCounter);
     return;
   }
   el.style.zIndex = String(zCounter);
+  el.dataset.b24Layer = String(zCounter);
 }
 
 /** Высота видимой области: минимум из innerHeight, visualViewport и clientHeight (масштаб, экранная клавиатура). */
@@ -209,9 +211,22 @@ export function onOutside(targets: OutsideTarget[], handler: (e: PointerEvent) =
     if (typeof x === 'function') return x().some((n) => n?.contains(t));
     return x.contains(t);
   });
+  // Всплывашки кита, открытые позже и поверх нас (список select, календарь, меню — в <body>, слой от bringToFront,
+  // метка data-b24-layer), принадлежат нам: касание их пункта не должно закрывать наш попап (фильтр, меню оболочки).
+  // Чужие z-index страницы не считаются — только слои кита.
+  const ownLayer = (): number => {
+    for (const x of targets) if (x instanceof HTMLElement) { const z = Number(x.dataset.b24Layer); if (z) return z; }
+    return 0;
+  };
+  const aboveUs = (t: Node): boolean => {
+    const z = ownLayer();
+    if (!z) return false;
+    const layer = (t instanceof Element ? t : t.parentElement)?.closest<HTMLElement>('[data-b24-layer]');
+    return !!layer && Number(layer.dataset.b24Layer) > z;
+  };
   const fn = (e: PointerEvent) => {
     const t = e.target as Node | null;
-    if (!t || inside(t)) return;
+    if (!t || inside(t) || aboveUs(t)) return;
     handler(e);
   };
   document.addEventListener('pointerdown', fn, true);
