@@ -23,5 +23,7 @@
     .b24-root .b24-btn--icon.b24-btn--sm, .b24-root .b24-btn--icon.b24-btn--xs)::after { content: ""; position: absolute; inset: min(0px, calc((100% - 40px) / 2)); }
   /* × у тегов и чипов стоят вплотную к подписи и друг к другу: зона растёт вверх, вниз и вправо, подпись не накрывает */
   :where(.b24-root .b24-tag__remove, .b24-root .b24-chip__remove, .b24-root .b24-chat-attchip__remove)::after { content: ""; position: absolute; inset: -8px -8px -8px -2px; }
-  .b24-root :where(.b24-pickup__item, .b24-menu__item, .b24-dialog__item, .b24-sidebar__item, .b24-chat-list__item) { min-height: 44px; }
+  /* flex-shrink: 0 обязателен: явный min-height снимает автоматический минимум флекс-элемента (min-height: auto),
+   * и в переполненном флекс-столбце (.b24-chat-list, .b24-menu) строки сжимались до 44px — аватар во всю высоту, строки слипались */
+  .b24-root :where(.b24-pickup__item, .b24-menu__item, .b24-dialog__item, .b24-sidebar__item, .b24-chat-list__item) { min-height: 44px; flex-shrink: 0; }
 }
