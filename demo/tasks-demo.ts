@@ -46,7 +46,7 @@ export function installTaskDemo(B24UI: any) {
   w.__claimTemplate = () => w.__newTemplate({
     name: 'Компенсация клиенту', title: 'Рекламация', description: 'Что случилось и что обещали клиенту', badge: { text: 'Рекламация', color: '#e5483f' },
     assignee: { type: 'position', id: 'mgr', name: 'Управляющий' }, deadline: { type: 'hours', hours: 24 },
-    steps: w.__claimFields.map((f) => ({ kind: 'field', ...f })), approval: { field: 'discount', gt: 10, groups: ['adm', 'mgr'] }, behavior: { discount: { field: 'discount', term: 'term', type: 'kind' } },
+    steps: w.__claimFields.map((f) => ({ kind: 'field', ...f })), approval: { field: 'discount', gt: 10, groups: ['adm', 'mgr'] }, places: ['order', 'client'], tab: true, behavior: { discount: { field: 'discount', term: 'term', type: 'kind' } },
   });
   // форма рекламации с карточки заказа: уже заполнена связями, телефоном и полями шаблона
   w.__claimForm = (quick, fieldsMode) => {
@@ -72,7 +72,9 @@ export function installTaskDemo(B24UI: any) {
     shiftEnd: today(23, 0),
     templates: taskTemplates, loadTemplate,
   }).then((d) => { w.__task_result = d; return d; }); };
-  w.__newTemplate = (value) => { w.__taskForm = B24UI.templateEditor({ ...formCommon, value, onDelete: () => true }).then((d) => { w.__task_result = d; return d; }); };
+  // секция «Где показывать»: карточки, в которых предлагать шаблон, и «Отдельной вкладкой в карточке»
+  w.__templatePlaces = [{ value: 'order', label: 'Карточка заказа' }, { value: 'client', label: 'Карточка клиента' }, { value: 'call', label: 'Карточка звонка' }];
+  w.__newTemplate = (value) => { w.__taskForm = B24UI.templateEditor({ ...formCommon, places: w.__templatePlaces, value, onDelete: () => true }).then((d) => { w.__task_result = d; return d; }); };
   // слайдер задачи: чек-лист с фото, поля, фото результата, хронология, обсуждение
   // сообщения чата задачи: «создал задачу» с карточкой, обсуждение, напоминания о сроке
   w.__taskChatMessages = (id) => {

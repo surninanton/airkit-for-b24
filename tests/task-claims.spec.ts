@@ -284,11 +284,24 @@ test('templateEditor: типы «Список» (варианты: подпис�
   await dlg.locator('.b24-task-form__apprgroups').click();
   await page.getByRole('option', { name: 'Администратор' }).click();
   await page.keyboard.press('Escape');
+  // «Где показывать»: переключатель вкладки неактивен, пока не отмечено ни одного места
+  const places = dlg.locator('.b24-task-form__places');
+  await expect(places.getByRole('group', { name: 'Показывать в карточке' }).getByRole('checkbox')).toHaveCount(3);
+  const tabSw = places.getByRole('switch', { name: 'Отдельной вкладкой в карточке' });
+  await expect(tabSw).toBeDisabled();
+  await places.getByRole('checkbox', { name: 'Карточка заказа' }).check();
+  await expect(tabSw).toBeEnabled();
+  await tabSw.check();
+  await places.getByRole('checkbox', { name: 'Карточка заказа' }).uncheck();   // сняли последнее место — вкладка снята и неактивна
+  await expect(tabSw).toBeDisabled(); await expect(tabSw).not.toBeChecked();
+  await places.getByRole('checkbox', { name: 'Карточка заказа' }).check();
+  await places.getByRole('checkbox', { name: 'Карточка звонка' }).check();
+  await tabSw.check();
   await dlg.getByRole('button', { name: 'Сохранить шаблон' }).click();
   await expect(dlg).toBeHidden();
   const r = await page.evaluate(() => (window as any).__task_result);
   expect(r).toMatchObject({
-    name: 'Опрос гостя', badge: { text: 'Опрос', color: '#853af5' }, approval: { field: 'liked', gt: 0, groups: ['adm'] },
+    name: 'Опрос гостя', badge: { text: 'Опрос', color: '#853af5' }, approval: { field: 'liked', gt: 0, groups: ['adm'] }, places: ['order', 'call'], tab: true,
     steps: [
       { kind: 'field', label: 'Понравилось?', type: 'select', code: 'liked', options: [{ value: 'Нет', label: 'Нет' }, { value: 'yes', label: 'Да' }] },
       { kind: 'field', label: 'Срок подарка', type: 'term', code: 'until', modes: ['date'] },
@@ -303,12 +316,17 @@ test('templateEditor: типы «Список» (варианты: подпис�
   await expect(dlg2.locator('.b24-task-form__switch', { hasText: 'Нужно согласование' }).locator('input')).toBeChecked();
   await expect(nativeSelect(dlg2, 'Поле для согласования')).toHaveValue(await nativeSelect(dlg2, 'Поле для согласования').locator('option', { hasText: 'Скидка (discount)' }).getAttribute('value') as string);
   await expect(dlg2.locator('.b24-task-form__apprgroups .b24-tag, .b24-task-form__apprgroups .b24-chip')).toHaveCount(2);
+  await expect(dlg2.getByRole('checkbox', { name: 'Карточка заказа' })).toBeChecked();
+  await expect(dlg2.getByRole('checkbox', { name: 'Карточка клиента' })).toBeChecked();
+  await expect(dlg2.getByRole('checkbox', { name: 'Карточка звонка' })).not.toBeChecked();
+  await expect(dlg2.getByRole('switch', { name: 'Отдельной вкладкой в карточке' })).toBeChecked();
   await dlg2.getByRole('button', { name: 'Сохранить шаблон' }).click();
   await expect(dlg2).toBeHidden();
   const r2 = await page.evaluate(() => (window as any).__task_result);
   expect(r2.approval).toEqual({ field: 'discount', gt: 10, groups: ['adm', 'mgr'] });
   expect(r2.badge).toEqual({ text: 'Рекламация', color: '#e5483f' });
   expect(r2.behavior).toEqual({ discount: { field: 'discount', term: 'term', type: 'kind' } });
+  expect(r2.places).toEqual(['order', 'client']); expect(r2.tab).toBe(true);
   expect(r2.steps.map((s: any) => s.type)).toEqual(['select', 'select', 'select', 'term']);
   expect(r2.steps[3].modes).toEqual(['date', 'until_used']);
   expect(errors()).toEqual([]);

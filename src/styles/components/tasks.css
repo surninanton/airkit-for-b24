@@ -373,6 +373,12 @@ button.b24-task__link, a.b24-task__link { cursor: pointer; }
 .b24-task-form__approval[hidden] { display: none; }
 .b24-task-form__inline--grow { flex: 1 1 260px; }
 .b24-task-form__apprgroups { flex: 1 1 auto; min-width: 0; }
+/* «Где показывать»: чекбоксы карточек в строку, под ними переключатель «Отдельной вкладкой» с подсказкой */
+.b24-task-form__places { display: flex; flex-direction: column; gap: 10px; }
+.b24-task-form__places-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.b24-task-form__places-label { font-size: var(--b24-font-size-sm); color: var(--b24-text-secondary); }
+.b24-task-form__places-tab { display: flex; flex-direction: column; gap: 4px; }
+.b24-task-form__places-tab > .b24-switch:has(input:disabled) { opacity: 0.55; }
 .b24-quicktask__badge { flex: 0 0 auto; }
 .b24-quicktask__badge[hidden] { display: none; }
 .b24-quicktask__static { display: flex; align-items: center; min-height: 32px; min-width: 0; padding: 2px 0; }

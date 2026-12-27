@@ -514,6 +514,10 @@ export interface TaskTemplateData {
   badge?: TaskBadge | null;
   /** согласование: поле (код) больше gt → согласуют должности groups */
   approval?: TaskApprovalRule | null;
+  /** где показывать шаблон: значения из options.places (секция «Где показывать»); есть только при заданных places */
+  places?: string[];
+  /** отдельной вкладкой в карточке (рядом с «Задача» в ленте); только вместе с непустым places */
+  tab?: boolean;
   /** настройки приложения, кит не трогает: вернутся как пришли в value */
   behavior?: unknown;
 }
@@ -523,6 +527,8 @@ export interface TemplateEditorOptions extends CommonFormOptions {
   approvalGroups?: Array<{ id: string; name: string }>;
   /** палитра цветов бейджа (#rrggbb) */
   badgeColors?: string[];
+  /** секция «Где показывать»: карточки, в которых предлагать шаблон ({ value: 'order', label: 'Карточка заказа' }); без опции секции нет */
+  places?: Array<{ value: string; label: string }>;
   onSubmit?: (data: TaskTemplateData) => void | boolean | string | Promise<void | boolean | string>;
   /** кнопка «Удалить шаблон» (только при правке); вернуть false — не закрывать */
   onDelete?: () => void | boolean | Promise<void | boolean>;
@@ -569,6 +575,23 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
   const syncAppr = () => { apprBox.hidden = !apprOn.input.checked; if (!apprBox.hidden) refreshApproval(); };
   apprOn.input.addEventListener('change', syncAppr); syncAppr();
   onSteps = () => { if (!apprBox.hidden) refreshApproval(); };
+  /* где показывать: чекбоксы карточек и переключатель «Отдельной вкладкой» (активен, когда отмечено хоть одно место) */
+  const placesList = options.places ?? [];
+  const placeCbs = placesList.map((pl) => {
+    const cb = h('input', { type: 'checkbox', value: pl.value }) as HTMLInputElement;
+    cb.checked = (v.places ?? []).includes(pl.value);
+    return { cb, el: h('label', { class: 'b24-check b24-task-form__place' }, cb, h('span', {}, pl.label)) };
+  });
+  const tabOn = sw(t('Отдельной вкладкой в карточке'), !!v.tab);
+  const placesChecked = () => placeCbs.filter((x) => x.cb.checked).map((x) => x.cb.value);
+  const syncPlaces = () => { const any = placesChecked().length > 0; tabOn.input.disabled = !any; if (!any) tabOn.input.checked = false; };
+  placeCbs.forEach((x) => x.cb.addEventListener('change', syncPlaces)); syncPlaces();
+  const placesSec = placesList.length
+    ? field(t('Где показывать'), h('div', { class: 'b24-task-form__places' },
+      h('div', { class: 'b24-task-form__places-row', role: 'group', 'aria-label': t('Показывать в карточке') }, h('span', { class: 'b24-task-form__places-label' }, t('Показывать в карточке:')), ...placeCbs.map((x) => x.el)),
+      h('div', { class: 'b24-task-form__places-tab' }, tabOn.el, h('div', { class: 'b24-field__hint' }, t('Вкладка рядом с «Задача» в ленте карточки; если таких шаблонов несколько — вкладкой будет первый по порядку, остальные — в «Шаблоны ▾»')))),
+      { hint: t('В каких карточках предлагать этот шаблон') })
+    : null;
   /* срок */
   const dlSel = h('select', { class: 'b24-select', 'aria-label': t('Срок') },
     h('option', { value: 'none' }, t('Без срока')), h('option', { value: 'hours' }, t('Через … ч после создания')), h('option', { value: 'shiftEnd' }, t('До конца смены')), h('option', { value: 'time' }, t('К времени'))) as HTMLSelectElement;
@@ -636,6 +659,7 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
     ...(options.showPay ? [field(t('Оплата, ₽'), f.payIn)] : []),
     field(t('Пункты и поля ввода'), f.list.element, { hint: t('Перетащите, чтобы поменять порядок. Поля заполняет исполнитель: текст, число, сумма, фото, список вариантов или срок действия.') }),
     field(t('Согласование'), h('div', { class: 'b24-task-form__apprsec' }, apprOn.el, apprBox), { hint: t('Значение поля больше порога — задача уходит на согласование выбранным должностям') }),
+    ...(placesSec ? [placesSec] : []),
     error);
   return new Promise((resolve) => {
     const fail = (msg: string, focus?: HTMLElement) => { error.textContent = msg; error.hidden = false; focus?.focus(); return false; };
@@ -695,6 +719,7 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
             name, title, description: f.descIn.value.trim(), assignee, deadline, urgent: f.urgent.input.checked, needPhoto: f.photo.input.checked, needReview: f.review.input.checked,
             pay: pay ?? null, steps: steps.map((s) => (s.kind === 'item' ? { ...s, text: s.text.trim() } : { ...s, label: s.label.trim() })), repeat, publishToChat: publish.input.checked,
             badge: badgeTxt ? { text: badgeTxt, color: colors.getValue() } : null, approval,
+            ...(placesList.length ? { places: placesChecked(), tab: placesChecked().length > 0 && tabOn.input.checked } : {}),
             ...(v.behavior !== undefined ? { behavior: v.behavior } : {}),
           };
           const done = (res: void | boolean | string) => { if (typeof res === 'string') return fail(res); if (res === false) return false; void ctx.close(data); return false; };

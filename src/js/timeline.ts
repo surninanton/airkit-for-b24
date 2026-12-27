@@ -1,6 +1,7 @@
 /**
  * Композер таймлайна: [data-b24-composer]
  *   .b24-tabs [data-b24-composer-tab="comment" data-placeholder="…"]
+ *   .b24-tabs [data-b24-composer-menu="templates"] — вкладка-меню («Шаблоны ▾»): режим не меняет, шлёт b24:composer-menu { menu, button }
  *   textarea.b24-composer__input
  *   [data-b24-composer-submit], [data-b24-composer-cancel]
  * Событие b24:composer-submit { text, tab } (cancelable: preventDefault — не очищать поле).
@@ -54,6 +55,12 @@ export function initComposer(root: HTMLElement, onSubmit?: (text: string, tab: s
 
   const onClick = (e: MouseEvent) => {
     const t = e.target as HTMLElement;
+    const menuBtn = t.closest<HTMLElement>('[data-b24-composer-menu]');
+    if (menuBtn && root.contains(menuBtn)) {
+      // вкладка-меню: активную вкладку и режим поля не трогаем, меню открывает приложение (openMenuUnder(button, items))
+      root.dispatchEvent(new CustomEvent('b24:composer-menu', { detail: { menu: menuBtn.dataset.b24ComposerMenu || null, button: menuBtn, tab }, bubbles: true }));
+      return;
+    }
     const tabBtn = t.closest<HTMLElement>('[data-b24-composer-tab]');
     if (tabBtn) {
       tab = tabBtn.dataset.b24ComposerTab!;

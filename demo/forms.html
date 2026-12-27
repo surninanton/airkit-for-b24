@@ -333,6 +333,7 @@
             <button class="b24-tabs__item is-active" aria-selected="true" data-b24-composer-tab="comment" data-placeholder="Оставьте комментарий">Комментарий</button>
             <button class="b24-tabs__item" data-b24-composer-tab="activity" data-placeholder="Что нужно сделать">Дело</button>
             <button class="b24-tabs__item" data-b24-composer-tab="sms" data-placeholder="Текст SMS клиенту">SMS</button>
+            <button class="b24-tabs__item" data-b24-composer-menu="templates" aria-haspopup="menu">Шаблоны ▾</button>
           </div>
           <div class="b24-composer__body">
             <textarea class="b24-composer__input" rows="1" placeholder="Оставьте комментарий" aria-label="Сообщение"></textarea>
@@ -400,6 +401,10 @@
     setTimeout(() => { e.detail.resolve(); B24UI.toast('Карточка сохранена: ' + (e.detail.changed.join(', ') || 'без изменений'), { type: 'success' }); }, 500);
   });
   // Композер → новая запись в таймлайне
+  // вкладка-меню «Шаблоны ▾»: режим поля не меняется, список открывает приложение
+  document.getElementById('demo-composer').addEventListener('b24:composer-menu', (e) => {
+    B24UI.openMenuUnder(e.detail.button, [{ label: 'Перезвонить клиенту', onClick: () => B24UI.toast('Шаблон: Перезвонить клиенту') }, { label: 'Компенсация клиенту', onClick: () => B24UI.toast('Шаблон: Компенсация клиенту') }]);
+  });
   document.getElementById('demo-composer').addEventListener('b24:composer-submit', (e) => {
     const { text, tab } = e.detail;
     const titles = { comment: 'Комментарий', activity: 'Новое дело', sms: 'Отправлено SMS-сообщение' };
