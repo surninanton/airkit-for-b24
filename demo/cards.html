@@ -203,13 +203,10 @@
   const profile = () => `
   <div class="b24-entity" data-b24-tabs-scope id="profile-card">
     <div class="b24-entity__head">
-      <span class="b24-avatar b24-avatar--xl" style="--b24-avatar-bg:#c58b4a">АС</span>
       <div class="b24-entity__ident">
         <h3 class="b24-entity__name" id="profile-name">Антон Сергеев</h3>
         <div class="b24-entity__sub"><span>Оператор, Администратор доставки, Кухонный работник</span></div>
-        <div class="b24-entity__sub"><span class="b24-badge b24-badge--success"><span class="b24-dot" style="background:var(--b24-color-success)"></span> в сети</span></div>
       </div>
-      <button type="button" class="b24-btn b24-btn--glass b24-btn--sm" id="profile-edit">${I('edit')}Изменить</button>
     </div>
     <div class="b24-tabs b24-tabs--pills b24-tabs--glass" data-b24-tabs style="align-self:flex-start">
       <button type="button" class="b24-tabs__item" data-b24-tab="main" aria-selected="true">Основное</button>
@@ -221,14 +218,17 @@
       <div style="display:contents">
         <div class="b24-entity__main" style="grid-column:1">
           <div data-b24-tab-panel="main" class="b24-entity__main">
+            <div class="b24-entity__photo-row">
+              <div id="profile-photo"></div>
+              ${card('Контакты', `<div class="b24-props b24-props--rows">
+              ${propHtml('Телефон для входа', phoneRow('+7 900 000-00-00'))}
+              ${propHtml('Почта', `<span class="b24-prop__value">anton@example.com</span>`)}
+              ${prop('Telegram', 'привязан')}</div>`)}
+            </div>
             <div id="profile-form-card" hidden>${card('Имя', `<form class="b24-form" onsubmit="return false">
               <div class="b24-form-row"><div class="b24-field"><label class="b24-field__label" for="pf-last">Фамилия</label><input class="b24-input" id="pf-last" value="Сергеев"></div>
               <div class="b24-field"><label class="b24-field__label" for="pf-first">Имя</label><input class="b24-input" id="pf-first" value="Антон"></div></div>
               <div class="b24-field"><label class="b24-field__label" for="pf-mid">Отчество</label><input class="b24-input" id="pf-mid" value=""></div></form>`)}</div>
-            ${card('Контакты', `<div class="b24-props b24-props--rows">
-              ${propHtml('Телефон для входа', phoneRow('+7 900 000-00-00'))}
-              ${propHtml('Почта', `<span class="b24-prop__value">anton@example.com</span>`)}
-              ${prop('Telegram', 'привязан')}</div>`)}
             ${card('Учётная запись', `<div class="b24-props b24-props--rows">
               ${prop('Логин', '79000000000')}
               ${prop('Группы', 'Оператор, Администратор доставки, Кухонный работник, Упаковщик-логист, Управляющий')}
@@ -357,9 +357,15 @@
     const pl = p.body.querySelector('#call-player'); if (pl) B24UI.createAudioPlayer(pl, { src: wav, duration: 12, label: 'Запись разговора', download: true });
     if (key === 'profile') {
       const foot = p.element.querySelector('.b24-sidepanel__footer'); foot.hidden = true;
-      const formCard = p.body.querySelector('#profile-form-card'), editBtn = p.body.querySelector('#profile-edit');
+      const formCard = p.body.querySelector('#profile-form-card');
+      // фото профиля: фото на весь блок, статус слева сверху, карандаш «Изменить» справа, снизу стекло с «Позвонить» / «Написать»
+      const photo = B24UI.createProfilePhoto(p.body.querySelector('#profile-photo'), {
+        name: 'Антон Сергеев', src: opts.noPhoto ? null : './demo-photo.svg', status: 'в сети', subtitle: 'Администратор доставки',
+        phone: '+7 900 000-00-00', onCall: () => B24UI.toast('Звонок: +7 900 000-00-00'), onWrite: () => B24UI.toast('Открыт диалог'),
+        onEdit: () => mode(true),
+      });
+      const editBtn = photo.element.querySelector('.b24-photo__edit'); editBtn.id = 'profile-edit';
       const mode = (on) => { formCard.hidden = !on; foot.hidden = !on; editBtn.hidden = on; if (on) p.body.querySelector('#pf-last').focus(); };
-      editBtn.addEventListener('click', () => mode(true));
       foot.querySelector('[data-cancel]').addEventListener('click', () => mode(false));
       foot.querySelector('[data-save]').addEventListener('click', () => {
         const v = (id) => p.body.querySelector(id).value.trim();

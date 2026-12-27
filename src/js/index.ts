@@ -72,6 +72,7 @@ export { qrMatrix, qrSvg, createQr, type QrEcc, type QrSvgOptions, type QrOption
 export { createMemberList, pickUser, pickMembers, matchMember, type Member, type MemberAction, type MemberListOptions, type MemberListHandle, type PickUserOptions, type PickGroup, type PickGroupItem, type PickTitleField, type PickMembersResult } from './members';
 export { notifySound, desktopNotify, requestNotifyPermission, claimNotify, type NotifySoundOptions, type DesktopNotifyOptions } from './notify';
 export { initials, avatarColor, avatarHtml, type AvatarHtmlOptions } from './avatar';
+export { profilePhotoHtml, createProfilePhoto, type ProfilePhotoOptions, type ProfilePhotoHandle, type ProfilePhotoStatus, type ProfilePhotoAction, type ProfilePhotoTone } from './profile-photo';
 export { creditHtml, REPO_URL } from './credit';
 export { timepicker, parseTime, formatTime, type TimePickerOptions, type TimePickerHandle, type TimeSlot, type TimeSlots } from './timepicker';
 export { multiValue, type MultiValueOptions, type MultiValueHandle } from './multi-value';

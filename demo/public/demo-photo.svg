@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Условный портрет">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9ec5ea"/>
+      <stop offset="0.55" stop-color="#c7dcef"/>
+      <stop offset="1" stop-color="#e3d8c6"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5f7f9f"/>
+      <stop offset="1" stop-color="#3d5a78"/>
+    </linearGradient>
+    <radialGradient id="skin" cx="0.42" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#f3d2b8"/>
+      <stop offset="1" stop-color="#d9ab88"/>
+    </radialGradient>
+    <radialGradient id="light" cx="0.25" cy="0.2" r="0.6">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <circle cx="330" cy="90" r="70" fill="#ffffff" opacity="0.18"/>
+  <circle cx="70" cy="330" r="110" fill="#5a8fc2" opacity="0.14"/>
+  <ellipse cx="200" cy="470" rx="190" ry="150" fill="url(#shirt)"/>
+  <path d="M120 330 Q200 300 280 330 L280 400 L120 400 Z" fill="#f4f6f8" opacity="0.9"/>
+  <path d="M168 258 Q200 300 232 258 L240 330 L160 330 Z" fill="#e2b592"/>
+  <ellipse cx="200" cy="200" rx="86" ry="98" fill="url(#skin)"/>
+  <path d="M114 190 Q120 110 200 102 Q280 110 286 190 Q268 150 200 146 Q132 150 114 190 Z" fill="#4b3a2f"/>
+  <ellipse cx="170" cy="210" rx="7" ry="8" fill="#2d2a2a"/>
+  <ellipse cx="230" cy="210" rx="7" ry="8" fill="#2d2a2a"/>
+  <path d="M176 258 Q200 276 224 258" stroke="#9b5f4a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <rect width="400" height="400" fill="url(#light)"/>
+</svg>

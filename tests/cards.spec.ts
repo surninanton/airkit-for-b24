@@ -55,6 +55,25 @@ test('профиль: имя только в шапке, поля и «Сохр�
   await open(page, '/cards.html?card=profile');
   await expect(page.locator('#pf-last')).toBeHidden();
   await expect(page.locator('.b24-sidepanel__footer')).toBeHidden();
+  // блок фото: фото на весь блок, статус слева сверху, карандаш справа, снизу стекло с «Позвонить» / «Написать»
+  const photo = page.locator('#profile-photo .b24-photo');
+  await expect(photo.locator('img.b24-photo__img')).toBeVisible();
+  const pb = (await photo.boundingBox())!;
+  const st = (await photo.locator('.b24-photo__status').boundingBox())!;
+  const ed = (await photo.locator('.b24-photo__edit').boundingBox())!;
+  const bar = (await photo.locator('.b24-photo__bar').boundingBox())!;
+  expect(Math.abs(pb.width - pb.height)).toBeLessThan(2); // квадрат
+  expect(st.x - pb.x).toBeLessThan(20); expect(st.y - pb.y).toBeLessThan(20);
+  expect(pb.x + pb.width - (ed.x + ed.width)).toBeLessThan(20); expect(ed.y - pb.y).toBeLessThan(20);
+  expect(Math.abs(bar.y + bar.height - (pb.y + pb.height))).toBeLessThan(2);
+  expect(bar.width).toBe(pb.width);
+  await expect(photo.locator('.b24-photo__status')).toHaveText(/в сети/);
+  await expect(photo.locator('.b24-photo__sub')).toHaveText('Администратор доставки');
+  await expect(photo.getByRole('button', { name: 'Позвонить' })).toBeVisible();
+  await expect(photo.getByRole('button', { name: 'Написать' })).toBeVisible();
+  await expect(page.locator('.b24-entity__head .b24-avatar')).toHaveCount(0); // аватар в шапке не дублируется
+  await photo.getByRole('button', { name: 'Позвонить' }).click();
+  await expect(page.locator('.b24-toast')).toContainText('+7 900 000-00-00');
   await page.locator('#profile-edit').click();
   await expect(page.locator('#pf-last')).toBeVisible();
   await expect(page.locator('.b24-sidepanel__footer')).toBeVisible();

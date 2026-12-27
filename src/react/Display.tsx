@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx } from './utils';
 import { avatarColor as colorFor, initials } from '../js/avatar';
+import type { ProfilePhotoAction, ProfilePhotoStatus } from '../js/profile-photo';
 import { t } from '../js/i18n';
 import { resultIconHtml, type ResultType } from '../js/result';
 
@@ -316,4 +317,55 @@ export function Chip({ children, href, id, avatar, onRemove }: { children: React
 /** Иконка результата операции (круг с галочкой / крестиком / «!», знак рисуется анимацией); окно — showResult() */
 export function ResultIcon({ type = 'success', animate = true, size, className }: { type?: ResultType; animate?: boolean; size?: number; className?: string }) {
   return <span className={cx('b24-result-icon-host', className)} dangerouslySetInnerHTML={{ __html: resultIconHtml(type, { animate, size }) }} />;
+}
+
+/* ── Фото профиля: фото на весь блок, статус слева сверху, карандаш справа, снизу стеклянная панель с «Позвонить» / «Написать» ── */
+export interface ProfilePhotoProps {
+  name: string;
+  src?: string | null;
+  status?: ProfilePhotoStatus | string | null;
+  title?: string;
+  subtitle?: string;
+  phone?: string | null;
+  onCall?: (phone: string | null) => void;
+  writeHref?: string;
+  onWrite?: () => void;
+  actions?: ProfilePhotoAction[];
+  onEdit?: () => void;
+  editLabel?: string;
+  wide?: boolean;
+  /** смещение кадра, как object-position */
+  position?: string;
+  className?: string;
+}
+const PHOTO_TONE: Record<string, string> = {
+  success: 'var(--b24-color-success)', warning: 'var(--b24-color-warning)', danger: 'var(--b24-color-danger)', gray: 'var(--b24-text-disabled)', primary: 'var(--b24-color-primary)',
+};
+export function ProfilePhoto({ name, src, status, title, subtitle, phone, onCall, writeHref, onWrite, actions = [], onEdit, editLabel, wide, position, className }: ProfilePhotoProps) {
+  const st = status == null || status === '' ? null : typeof status === 'string' ? { text: status } : status;
+  const style = { '--b24-avatar-bg': colorFor(name), ...(position ? { '--b24-photo-position': position } : {}) } as CSSProperties;
+  const round = (key: string, variant: string, label: string, icon: IconName, href?: string, onClick?: () => void) => {
+    const cls = cx('b24-btn', `b24-btn--${variant}`, 'b24-btn--round', 'b24-btn--icon');
+    return onClick || !href
+      ? <button key={key} type="button" className={cls} aria-label={label} title={label} onClick={onClick}><Icon name={icon} /></button>
+      : <a key={key} className={cls} href={href} aria-label={label} title={label}><Icon name={icon} /></a>;
+  };
+  const buttons: ReactNode[] = [];
+  if (phone || onCall) buttons.push(round('call', 'success', t('Позвонить'), 'phone', `tel:${(phone ?? '').replace(/[^\d+]/g, '')}`, onCall ? () => onCall(phone ?? null) : undefined));
+  if (writeHref || onWrite) buttons.push(round('write', 'primary', t('Написать'), 'chat', writeHref, onWrite));
+  actions.forEach((a, i) => buttons.push(round(`a${i}`, a.variant ?? 'primary', a.label, a.icon, a.href, a.onClick)));
+  const edit = editLabel ?? t('Изменить');
+  return (
+    <div className={cx('b24-photo', wide && 'b24-photo--wide', className)} style={style}>
+      {src ? <img className="b24-photo__img" src={src} alt={name} /> : <span className="b24-photo__initials" aria-label={name}>{initials(name)}</span>}
+      {st && <span className="b24-badge b24-photo__status"><span className="b24-dot" style={{ background: PHOTO_TONE[st.tone ?? 'success'] }} />{st.text}</span>}
+      {onEdit && <button type="button" className="b24-btn b24-btn--glass b24-btn--round b24-btn--icon b24-btn--sm b24-photo__edit" aria-label={edit} title={edit} onClick={onEdit}><Icon name="edit" /></button>}
+      {(title || subtitle || buttons.length > 0) && (
+        <div className="b24-photo__bar">
+          {(title || subtitle) && <span className="b24-photo__text">{title && <span className="b24-photo__title">{title}</span>}{subtitle && <span className="b24-photo__sub">{subtitle}</span>}</span>}
+          {buttons.length > 0 && <span className="b24-photo__actions">{buttons}</span>}
+        </div>
+      )}
+    </div>
+  );
 }

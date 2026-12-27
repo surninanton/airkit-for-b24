@@ -1,0 +1,66 @@
+/* ── Фото профиля (.b24-photo) ───────────────────────────
+ * Фото занимает весь блок; статус — в левом верхнем углу, карандаш «Изменить» — в правом,
+ * снизу поверх фото стеклянная панель: имя / должность и круглые кнопки «Позвонить», «Написать».
+ *
+ * .b24-photo [--wide] [style="--b24-avatar-bg:#…"]
+ *   > img.b24-photo__img | .b24-photo__initials
+ *   + .b24-photo__status (.b24-badge с .b24-dot)
+ *   + button.b24-photo__edit (.b24-btn--glass --round --icon --sm)
+ *   + .b24-photo__bar > .b24-photo__text (.b24-photo__title + .b24-photo__sub) + .b24-photo__actions (круглые .b24-btn--icon)
+ */
+.b24-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--b24-photo-ratio, 1);
+  overflow: hidden;
+  border-radius: var(--b24-radius-lg);
+  background: var(--b24-avatar-bg, #7fa3c8);
+  color: #fff;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.b24-photo--wide { --b24-photo-ratio: 4 / 3; }
+.b24-photo__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: var(--b24-photo-position, 50% 25%); }
+/* без фото — инициалы на цвете аватара */
+.b24-photo__initials {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  font-size: clamp(40px, 26cqw, 112px);
+  font-weight: var(--b24-font-weight-semibold);
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.92);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--b24-avatar-bg, #7fa3c8) 82%, #fff) 0%, var(--b24-avatar-bg, #7fa3c8) 55%, color-mix(in srgb, var(--b24-avatar-bg, #7fa3c8) 72%, #000) 100%);
+}
+.b24-photo__status {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  --_bg: rgba(20, 30, 50, 0.34); --_color: #fff;
+  height: 26px; padding: 0 10px 0 8px; gap: 6px;
+  font-size: var(--b24-font-size-sm);
+  border-radius: var(--b24-radius-pill);
+  backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.b24-photo__status .b24-dot { width: 8px; height: 8px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25); }
+.b24-photo__edit { position: absolute; top: 10px; right: 10px; z-index: 2; --_bg: rgba(20, 30, 50, 0.34); --_bg-hover: rgba(20, 30, 50, 0.48); --_border: rgba(255, 255, 255, 0.22); }
+.b24-photo__bar {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: flex; align-items: center; gap: 10px;
+  min-height: 56px; padding: 8px 10px 8px 14px;
+  color: var(--b24-glass-text);
+  background: rgba(20, 30, 50, 0.3);
+  backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.b24-photo__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.b24-photo__title { font-size: var(--b24-font-size-md); font-weight: var(--b24-font-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b24-photo__sub { font-size: var(--b24-font-size-sm); color: var(--b24-glass-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b24-photo__actions { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+.b24-photo__actions > .b24-btn { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); }
+/* без подписи кнопки стоят по центру */
+.b24-photo__bar:not(:has(.b24-photo__text)) { justify-content: center; }
+.b24-photo__bar:not(:has(.b24-photo__text)) .b24-photo__actions { margin-left: 0; }
+
+/* Карточка профиля: фото слева, данные справа; на телефоне — фото на всю ширину сверху */
+.b24-entity__photo-row { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--b24-space-md); align-items: start; }
+@media (max-width: 640px) { .b24-entity__photo-row { grid-template-columns: minmax(0, 1fr); } }
