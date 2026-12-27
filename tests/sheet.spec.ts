@@ -135,6 +135,49 @@ test.describe('шторка снизу на телефоне', () => {
     expect(errors()).toEqual([]);
   });
 
+  test('iOS: экранная клавиатура — подвал шторки прижат к низу видимой области без просвета, подложка и фон подвала до низа экрана', async ({ page }) => {
+    test.skip(!isMobile(page), 'только телефон');
+    const { errors } = await open(page, '/mobile.html');
+    const vp = page.viewportSize()!;
+    const KB = 300;
+    // подменяем visualViewport: видимая область на 300px ниже экрана (клавиатура), layout viewport прежний
+    await page.evaluate((KB) => {
+      const w = window as any; const ls: Array<() => void> = [];
+      w.__vv = { offsetTop: 0, offsetLeft: 0, width: innerWidth, height: innerHeight - KB, scale: 1, addEventListener: (_: string, f: () => void) => ls.push(f), removeEventListener: () => {}, __fire: () => ls.forEach((f) => f()) };
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: w.__vv });
+      const tpl = (html: string) => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+      w.B24UI.openSidePanel({ title: 'Клавиатура', content: tpl('<div style="height:1400px">длинное содержимое</div>'), footer: tpl('<button type="button" class="b24-btn b24-btn--primary">Поставить</button><button type="button" class="b24-btn b24-btn--plain">Отмена</button>') });
+    }, KB);
+    const sheet = page.locator('.b24-sidepanel');
+    const footer = sheet.locator('.b24-sidepanel__footer');
+    await expect(footer.getByRole('button', { name: 'Поставить' })).toBeVisible();
+    await expect.poll(() => sheet.evaluate((el) => Math.round(el.getBoundingClientRect().bottom))).toBe(vp.height);   // шторка доехала
+    const geo = () => page.evaluate(() => {
+      const o = document.querySelector<HTMLElement>('.b24-sidepanel-overlay')!, s = document.querySelector<HTMLElement>('.b24-sidepanel')!;
+      const f = s.querySelector<HTMLElement>('.b24-sidepanel__footer')!, b = f.querySelector<HTMLElement>('button')!, body = s.querySelector<HTMLElement>('.b24-sidepanel__body')!;
+      const R = (el: Element) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+      return { gap: o.style.getPropertyValue('--b24-vv-gap'), overlay: R(o), sheet: R(s), footer: R(f), button: R(b), body: R(body), footerBg: getComputedStyle(f).backgroundColor };
+    });
+    let g = await geo();
+    expect(g.gap).toBe(`${KB}px`);
+    expect(g.overlay).toEqual({ top: 0, bottom: vp.height });          // подложка до низа экрана — страница под клавиатурой не видна
+    expect(g.sheet.bottom).toBe(vp.height);                            // шторка до низа экрана…
+    expect(g.footer.bottom).toBe(vp.height);                           // …и подвал своим фоном до низа (под клавиатурой), без просвета
+    expect(g.button.bottom).toBeLessThanOrEqual(vp.height - KB - 8);   // кнопки — над клавиатурой
+    expect(g.button.bottom).toBeGreaterThan(vp.height - KB - 60);
+    expect(g.body.bottom).toBeLessThanOrEqual(g.button.top);           // содержимое над подвалом, не под ним
+    expect(g.footerBg).not.toBe('rgba(0, 0, 0, 0)');
+    // клавиатура закрылась: видимая область снова весь экран — отступа нет
+    await page.evaluate(() => { const w = window as any; w.__vv.height = innerHeight; w.__vv.__fire(); });
+    g = await geo();
+    expect(g.gap).toBe('0px');
+    expect(g.button.bottom).toBeGreaterThan(vp.height - 60);
+    expect(g.footer.bottom).toBe(vp.height);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    expect(errors()).toEqual([]);
+  });
+
   test('iOS: палец вверх и вбок по содержимому у верха не глушится (своя прокрутка, вложенные .b24-tabs), жест берётся только при явном движении вниз; без touch-action на шторке; оверлей по visualViewport', async ({ page }) => {
     test.skip(!isMobile(page), 'только телефон');
     const { errors } = await open(page, '/mobile.html');

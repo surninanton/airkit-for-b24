@@ -107,14 +107,21 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
   panel.addEventListener('touchend', onEnd);
   panel.addEventListener('touchcancel', onEnd);
   // iOS Safari: видимая область меньше layout viewport (нижняя панель браузера, клавиатура) — fixed-оверлей с inset: 0 уезжает под панель,
-  // низ шторки обрезан. Оверлей — по window.visualViewport (высота и смещение), пересчёт при его resize/scroll
+  // низ шторки обрезан. Верх оверлея — по window.visualViewport.offsetTop, низ — до конца layout viewport (подложка закрывает
+  // и полупрозрачную область под панелью Safari и клавиатурой, иначе там видна страница). Разница между низом видимой области
+  // и низом layout — в --b24-vv-gap: шторка получает такой нижний отступ, подвал заливает его своим фоном и стоит
+  // ровно над клавиатурой без просвета. Пересчёт при resize/scroll visualViewport.
   const overlay = panel.parentElement instanceof HTMLElement && panel.parentElement.classList.contains('b24-sidepanel-overlay') ? panel.parentElement : null;
   const vv = overlay && typeof window !== 'undefined' ? window.visualViewport : null;
   const fit = () => {
     if (!overlay || !vv) return;
-    overlay.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
-    overlay.style.height = `${Math.round(vv.height)}px`;
+    const top = Math.max(0, Math.round(vv.offsetTop));
+    const layoutH = window.innerHeight;
+    const gap = Math.max(0, Math.round(layoutH - (vv.offsetTop + vv.height)));
+    overlay.style.top = `${top}px`;
+    overlay.style.height = `${Math.max(0, layoutH - top)}px`;
     overlay.style.bottom = 'auto';
+    overlay.style.setProperty('--b24-vv-gap', `${gap}px`);
   };
   if (vv) { fit(); vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   // системный «назад» (Android, свайп iOS): своя запись в истории; закрытие другим способом убирает её
@@ -131,7 +138,7 @@ export function enhanceSheet(panel: HTMLElement, close: () => void, options: { h
   return () => {
     panel.removeEventListener('touchstart', onStart); panel.removeEventListener('touchmove', onMove);
     panel.removeEventListener('touchend', onEnd); panel.removeEventListener('touchcancel', onEnd);
-    if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); if (overlay) { overlay.style.top = ''; overlay.style.height = ''; overlay.style.bottom = ''; } }
+    if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); if (overlay) { overlay.style.top = ''; overlay.style.height = ''; overlay.style.bottom = ''; overlay.style.removeProperty('--b24-vv-gap'); } }
     popHistory?.(); popHistory = null;
   };
 }
