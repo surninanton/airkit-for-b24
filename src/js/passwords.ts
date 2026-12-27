@@ -7,7 +7,7 @@
  */
 import { icon, type IconName } from '../icons';
 import { destroyable, h, html, type Destroyable } from './dom';
-import { enhanceSelect, type ComboboxHandle } from './combobox';
+import { enhanceSelect, selectField, type ComboboxHandle } from './combobox';
 import { openMenuUnder, type ContextMenuItem } from './context-menu';
 import { copyText } from './logs';
 import { t } from './i18n';
@@ -538,7 +538,7 @@ export function createAccessEditor(host: HTMLElement, options: AccessEditorOptio
       del.addEventListener('click', () => { rows.splice(i, 1); emit(); render(); });
       const row = h('div', { class: 'b24-access__row' }, h('span', { class: 'b24-access__subject' }, subjSel), h('span', { class: 'b24-access__level' }, lvlSel, hint), del);
       const searchable = options.searchable ?? subjects.length > 7;
-      if (searchable) combos.push(enhanceSelect(subjSel, { searchable: true, placeholder: t('Кому') }));
+      combos.push(enhanceSelect(subjSel, { searchable: searchable || undefined, placeholder: t('Кому') }), enhanceSelect(lvlSel));
       return row;
     }));
     empty.hidden = rows.length > 0 || inherited.length > 0;
@@ -624,7 +624,7 @@ export function createFolderList(host: HTMLElement, options: FolderListOptions):
   const select = h('select', { class: 'b24-select b24-folders__select', 'aria-label': options.label ?? t('Папки') }) as HTMLSelectElement;
   const addBtn = options.onAdd ? h('button', { type: 'button', class: 'b24-btn b24-btn--link b24-btn--sm b24-folders__add' }, html(icon('plus', { size: 16 })), h('span', {}, options.addLabel ?? t('Папка'))) : null;
   if (addBtn) addBtn.addEventListener('click', () => options.onAdd!());
-  root.append(select, list, ...(addBtn ? [addBtn] : []));
+  root.append(selectField(select), list, ...(addBtn ? [addBtn] : []));
   host.append(root);
 
   const emit = (id: string) => {

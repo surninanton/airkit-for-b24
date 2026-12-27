@@ -89,7 +89,7 @@ test('детализация расчёта: группы, бейджи в ли�
   expect(top).toBeLessThanOrEqual(20);
   // клики по select и кнопке в слоте действий не сворачивают секцию
   const sec = page.locator('#bd3 [data-key="w"]');
-  await sec.locator('select').click();
+  await sec.locator('.b24-combobox').click();
   await page.keyboard.press('Escape');
   await sec.locator('[data-action="shift"]').click();
   await expect(page.locator('#log')).toHaveText('action w/shift');
@@ -97,7 +97,7 @@ test('детализация расчёта: группы, бейджи в ли�
   // выравнивание по центру линии заголовка (на узком экране слот переносится на свою строку)
   if (info.project.name === 'mobile') return;
   const hy = await sec.locator('.b24-breakdown__section-title').boundingBox();
-  const sy = await sec.locator('select').boundingBox();
+  const sy = await sec.locator('.b24-combobox').boundingBox();
   expect(Math.abs((hy!.y + hy!.height / 2) - (sy!.y + sy!.height / 2))).toBeLessThan(4);
 });
 

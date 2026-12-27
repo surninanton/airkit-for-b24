@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { open, isMobile, noHorizontalScroll } from './helpers';
+import { open, isMobile, noHorizontalScroll, nativeSelect } from './helpers';
 
 const ev = (page: Page, id: string) => page.locator(`.b24-scheduler__event[data-event="${id}"]`);
 const model = (page: Page, id: string) => page.evaluate((id) => {
@@ -152,12 +152,12 @@ test.describe('планировщик', () => {
     await expect(dlg.locator('.b24-field__error:visible')).toContainText('Укажите название');
     // на сотрудника в отпуске «сервер» отказывает — ошибка в окне
     await dlg.getByLabel('Название').fill('Демо для «Луча», финал');
-    await dlg.getByLabel('Сотрудник').selectOption('u03');
+    await nativeSelect(dlg, 'Сотрудник').selectOption('u03');
     await dlg.getByRole('button', { name: 'Сохранить' }).click();
     await expect(dlg.locator('.b24-alert')).toContainText('отсутствует');
-    await dlg.getByLabel('Сотрудник').selectOption('u00');
-    await dlg.getByLabel('Тип').selectOption('training');
-    await dlg.getByLabel('Место').selectOption('online');
+    await nativeSelect(dlg, 'Сотрудник').selectOption('u00');
+    await nativeSelect(dlg, 'Тип').selectOption('training');
+    await nativeSelect(dlg, 'Место').selectOption('online');
     await dlg.getByLabel('Комментарий').fill('Показать отчёты');
     await dlg.getByRole('button', { name: 'Сохранить' }).click();
     await expect(dlg).toBeHidden();

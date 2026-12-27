@@ -1,5 +1,5 @@
 import { icon } from '../icons';
-import { createCombobox, type ComboItem, type CreateComboboxHandle } from './combobox';
+import { createCombobox, selectField, type ComboItem, type CreateComboboxHandle } from './combobox';
 import { h, html } from './dom';
 import { t as tr } from './i18n';
 import { createKeyValue, createRepeater, valueField, type KeyValueHandle, type RepeaterHandle } from './repeater';
@@ -120,11 +120,11 @@ export function normalizeTransform(t?: FieldTransform | null): FieldTransform | 
 const configured = (t?: FieldTransform | null) => !!normalizeTransform(t);
 const pairsToMap = (pairs: Array<{ key: string; value: string }>) => Object.fromEntries(pairs.filter((p) => p.key !== '').map((p) => [p.key, p.value]));
 
-function nativeSelect(opts: Array<{ value: string; label: string }>, value: string, onChange: (v: string) => void, attrs: Record<string, string> = {}): HTMLSelectElement {
+function nativeSelect(opts: Array<{ value: string; label: string }>, value: string, onChange: (v: string) => void, attrs: Record<string, string> = {}): HTMLElement {
   const sel = h('select', { class: 'b24-select b24-select--sm', ...attrs }) as HTMLSelectElement;
   for (const o of opts) sel.add(new Option(o.label, o.value, false, o.value === value));
   sel.addEventListener('change', () => onChange(sel.value));
-  return sel;
+  return selectField(sel);
 }
 
 export function createFieldMapper(host: HTMLElement, options: FieldMapperOptions): FieldMapperHandle {

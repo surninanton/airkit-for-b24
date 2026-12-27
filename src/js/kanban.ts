@@ -12,6 +12,7 @@
  */
 
 import { h, destroyable, type Destroyable } from './dom';
+import { selectField } from './combobox';
 import { dragGesture } from './drag';
 import { t } from './i18n';
 import { readableTextColor } from './color';
@@ -383,7 +384,7 @@ export function openKanbanQuickAdd(column: HTMLElement, options: KanbanQuickAddO
   const error = h('div', { class: 'b24-kanban__quick-error', role: 'alert' });
   const save = h('button', { type: 'submit', class: 'b24-btn b24-btn--success b24-btn--xs' }, options.submitText ?? t('Сохранить'));
   const cancel = h('button', { type: 'button', class: 'b24-btn b24-btn--plain b24-btn--xs' }, t('Отмена'));
-  const form = h('form', { class: 'b24-kanban__quick', novalidate: true, 'aria-label': t('Быстрое добавление') }, ...controls, error, h('div', { class: 'b24-kanban__quick-actions' }, save, cancel));
+  const form = h('form', { class: 'b24-kanban__quick', novalidate: true, 'aria-label': t('Быстрое добавление') }, ...controls.map((c) => (c instanceof HTMLSelectElement ? selectField(c) : c)), error, h('div', { class: 'b24-kanban__quick-actions' }, save, cancel));
 
   const columnId = column.dataset.column ?? '';
   const close = () => {

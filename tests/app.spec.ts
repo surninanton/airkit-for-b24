@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, noHorizontalScroll, isMobile } from './helpers';
+import { open, noHorizontalScroll, isMobile, nativeSelect } from './helpers';
 
 // Демо компонентов приложения: страница собирается без ошибок, на десктопе без горизонтальной прокрутки
 for (const path of ['index.html', 'react.html']) {
@@ -14,11 +14,12 @@ for (const path of ['index.html', 'react.html']) {
 test('React Combobox creatable: введённое значение доходит до onChange и показывается в поле', async ({ page }) => {
   await open(page, '/react.html');
   await page.getByRole('button', { name: /Создать/ }).first().click();
-  const combo = page.locator('.b24-modal .b24-combobox[role="combobox"]').filter({ hasText: /Выберите источник/ });
+  // длинный список со свободным вводом — подсказка при вводе: печатаем прямо в поле
+  const combo = page.locator('.b24-modal .b24-combobox').filter({ has: page.locator('input[placeholder="Выберите источник"]') });
   await combo.click();
-  await page.locator('.b24-dialog__search input, .b24-dialog input[type="search"], .b24-dialog input').first().fill('Своя служба 7');
+  await combo.locator('input').fill('Своя служба 7');
   await page.locator('.b24-dialog__item', { hasText: 'Своя служба 7' }).first().click();
-  await expect(page.locator('.b24-modal .b24-combobox__value', { hasText: 'Своя служба 7' })).toBeVisible();
+  await expect(combo.locator('input')).toHaveValue('Своя служба 7');
 });
 
 test.describe('DataTable: шапка и панель при прокрутке страницы, массовое редактирование', () => {
@@ -126,11 +127,11 @@ test.describe('DataTable: действия с уточнением в панел
     await bar.getByRole('button', { name: /Действия/ }).click();
     await page.getByRole('menuitem', { name: 'Параметры сделки' }).click();
     const apply = bar.getByRole('button', { name: 'Применить' });
-    await bar.getByLabel('Поле').selectOption('owner');
+    await nativeSelect(bar, 'Поле').selectOption('owner');
     await expect(bar.locator('select').nth(1)).toBeVisible();
     await bar.locator('select').nth(1).selectOption({ index: 2 });
     await expect(apply).toBeEnabled();
-    await bar.getByLabel('Поле').selectOption('closed');
+    await nativeSelect(bar, 'Поле').selectOption('closed');
     await expect(bar.getByRole('radiogroup')).toBeVisible();
     await expect(apply).toBeDisabled(); // значение сброшено, поле обязательное
     await bar.getByText('Да', { exact: true }).click();
@@ -141,11 +142,11 @@ test.describe('DataTable: действия с уточнением в панел
     const bar = page.locator('.b24-grid-actions');
     await expect(bar).toBeVisible(); // панель видна и без отметки
     await expect(rows(page)).toHaveCount(10);
-    await bar.getByLabel('Показывать по').selectOption('20');
+    await nativeSelect(bar, 'Показывать по').selectOption('20');
     await expect(rows(page)).toHaveCount(20);
     await expect(bar.locator('.b24-pagination')).toBeVisible();
     await page.reload();
     await expect(rows(page)).toHaveCount(20);
-    await expect(bar.getByLabel('Показывать по')).toHaveValue('20');
+    await expect(nativeSelect(bar, 'Показывать по')).toHaveValue('20');
   });
 });

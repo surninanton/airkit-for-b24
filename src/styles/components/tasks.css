@@ -165,7 +165,7 @@ button.b24-task-card:focus-visible { outline: 2px solid var(--b24-focus-color); 
 .b24-task-form__day { min-width: 40px; justify-content: center; padding: 3px 8px; }
 .b24-task-form__deadline { display: flex; flex-direction: column; gap: 8px; }
 .b24-task-form__dt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.b24-task-form__dt > .b24-input:not(.b24-task-form__time):not(.b24-task-form__short), .b24-task-form__dt > .b24-select { flex: 1 1 160px; min-width: 0; }
+.b24-task-form__dt > .b24-input:not(.b24-task-form__time):not(.b24-task-form__short), .b24-task-form__dt > .b24-select, .b24-task-form__dt > .b24-select-field > .b24-combobox { flex: 1 1 160px; min-width: 0; }
 .b24-task-form__time { flex: 0 0 96px; width: 96px; }
 .b24-task-form__short { flex: 0 0 84px; width: 84px; }
 .b24-task-form__switches { display: flex; flex-wrap: wrap; gap: 10px 22px; }

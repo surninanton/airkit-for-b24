@@ -63,7 +63,7 @@ test.describe('фильтр: «Добавить поле», поиск по от
     await expect(field('Логин')).toBeVisible();
     await page.keyboard.press('Escape');
     // nullable в режиме «Не заполнено»: контрола нет — крестик у подписи
-    await field('E-Mail').locator('.b24-filter-popup__mode').selectOption('empty');
+    await field('E-Mail').locator('select.b24-filter-popup__mode').selectOption('empty');
     await expect(field('E-Mail').locator('.b24-filter-popup__label-row > .b24-filter-popup__remove')).toHaveCount(1);
     await field('E-Mail').getByRole('button', { name: 'Скрыть поле: E-Mail' }).click();
     await expect(field('E-Mail')).toHaveCount(0);
@@ -123,8 +123,8 @@ test.describe('фильтр: «Добавить поле», поиск по от
     const popup = page.locator('.b24-filter-popup');
     const email = popup.locator('.b24-filter-popup__field', { hasText: 'E-Mail' });
     await expect(email.locator('input.b24-input')).toBeVisible();
-    await expect(popup.locator('.b24-filter-popup__field', { hasText: 'Логин' }).locator('.b24-filter-popup__mode')).toHaveCount(0);
-    await email.locator('.b24-filter-popup__mode').selectOption('empty');
+    await expect(popup.locator('.b24-filter-popup__field', { hasText: 'Логин' }).locator('select.b24-filter-popup__mode')).toHaveCount(0);
+    await email.locator('select.b24-filter-popup__mode').selectOption('empty');
     await expect(email.locator('input.b24-input')).toHaveCount(0); // поле ввода спрятано
     // select с nullable: пункты в самом списке
     await popup.getByRole('button', { name: 'Добавить поле' }).click();
@@ -138,8 +138,8 @@ test.describe('фильтр: «Добавить поле», поиск по от
     await expect(page.locator('#fa .b24-filter__chip:not(.b24-filter__chip--more)')).toHaveText(['E-Mail: не заполнено', 'Источник регистрации: заполнено']);
     // снова открыли — режим на месте, «Значение» возвращает поле ввода
     await page.locator('#fa .b24-filter__chip').first().click();
-    await expect(email.locator('.b24-filter-popup__mode')).toHaveValue('empty');
-    await email.locator('.b24-filter-popup__mode').selectOption('');
+    await expect(email.locator('select.b24-filter-popup__mode')).toHaveValue('empty');
+    await email.locator('select.b24-filter-popup__mode').selectOption('');
     await expect(email.locator('input.b24-input')).toBeVisible();
   });
 

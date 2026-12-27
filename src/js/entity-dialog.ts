@@ -29,6 +29,8 @@ export interface EntityDialogOptions {
   multiple?: boolean;
   selected?: DialogItem[];
   searchable?: boolean;
+  /** внешнее поле ввода (подсказка при вводе в самом поле, как у комбобокса): диалог слушает его, своего поиска не рисует */
+  searchInput?: HTMLInputElement;
   placeholder?: string;
   /** имя диалога для скринридера (по умолчанию — placeholder) */
   label?: string;
@@ -83,9 +85,10 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     width, compact, avatars = true, placement = 'bottom-start', debounce = 250,
   } = options;
   let selected = [...(options.selected ?? [])];
+  const external = options.searchInput ?? null;
   const withGroups = (list: DialogItem[]) => (options.groupBy ? list.map((i) => ({ ...i, group: i.group ?? options.groupBy!(i) })) : list);
   let items: DialogItem[] = withGroups(options.items ?? []);
-  let query = '';
+  let query = external?.value ?? '';
   let tab: string | null = tabs[0]?.id ?? null;
   let active = 0;
   let loading = false;
@@ -100,7 +103,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     style: `background:var(--b24-bg-surface)${width ? `;--b24-dialog-width:${width}px` : ''}`,
   });
   const listId = `b24-dlg-${Math.random().toString(36).slice(2, 8)}`;
-  const search = h('input', {
+  const search = external ?? h('input', {
     class: 'b24-input',
     placeholder,
     'aria-label': placeholder,
@@ -110,9 +113,10 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     'aria-autocomplete': 'list',
     autocomplete: 'off',
   });
+  if (external) external.setAttribute('aria-controls', listId);
   const list = h('div', { class: 'b24-dialog__list', id: listId, role: 'listbox', 'aria-multiselectable': multiple ? 'true' : undefined });
 
-  if (searchable) {
+  if (searchable && !external) {
     root.append(h('div', { class: 'b24-dialog__search' },
       h('div', { class: 'b24-input-group' }, h('span', { class: 'b24-input-group__icon' }, html(icon('search'))), search)));
   }
@@ -239,7 +243,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       if (multiple) el.append(h('span', { class: 'b24-dialog__check' }, html(icon('check'))));
       list.append(el);
     });
-    (searchable ? search : list).setAttribute('aria-activedescendant', `${listId}-${active}`);
+    (searchable || external ? search : list).setAttribute('aria-activedescendant', `${listId}-${active}`);
     list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
   };
 
@@ -247,6 +251,8 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     if (item.disabled) return;
     if (multiple) {
       selected = isSelected(item) ? selected.filter((s) => itemKey(s) !== itemKey(item)) : [...selected, item];
+      // подсказка при вводе: после выбора пункта набранное стирается, список снова полный
+      if (external && query) { external.value = ''; query = ''; if (options.load) reload(); }
       options.onChange?.(selected);
       renderList();
       renderFooter();
@@ -285,14 +291,15 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
     active = Number(el.dataset.index);
     toggle(visible()[active]);
   });
-  search.addEventListener('input', () => {
+  const onInput = () => {
     query = search.value;
     active = 0;
     clearTimeout(timer);
     if (options.load) timer = setTimeout(reload, debounce);
     else renderList();
-  });
-  root.addEventListener('keydown', (e) => {
+  };
+  search.addEventListener('input', onInput);
+  const onKeydown = (e: KeyboardEvent) => {
     const data = visible();
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -309,11 +316,13 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       renderTabs();
       reload();
     }
-  });
+  };
+  root.addEventListener('keydown', onKeydown);
+  if (external) external.addEventListener('keydown', onKeydown);
 
   const position = () => { placeNear(anchor, root, { align: placement === 'bottom-end' ? 'end' : 'start' }); };
 
-  const releaseLayer = pushLayer(() => { handle.close(); anchor.focus?.(); });
+  const releaseLayer = pushLayer(() => { handle.close(); (external ?? anchor).focus?.(); });
   const handle: EntityDialogHandle = {
     element: root,
     getSelected: () => [...selected],
@@ -328,6 +337,12 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       offOutside();
       removeEventListener('resize', position);
       removeEventListener('scroll', onScroll, true);
+      if (external) {
+        external.removeEventListener('input', onInput);
+        external.removeEventListener('keydown', onKeydown);
+        external.removeAttribute('aria-controls');
+        external.removeAttribute('aria-activedescendant');
+      }
       root.remove();
       options.onClose?.(selected);
     },
@@ -344,7 +359,8 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
   const offOutside = onOutside([root, anchor], () => handle.close());
   addEventListener('resize', position);
   addEventListener('scroll', onScroll, true);
-  if (searchable) search.focus({ preventScroll: true });
+  if (external) { /* фокус уже в поле */ }
+  else if (searchable) search.focus({ preventScroll: true });
   else {
     list.tabIndex = 0;
     list.focus({ preventScroll: true });

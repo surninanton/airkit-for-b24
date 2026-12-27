@@ -6,6 +6,7 @@ import { Icon } from './Icon';
 import type { IconName } from '../icons';
 import { cx } from './utils';
 import { t } from '../js/i18n';
+import { enhanceSelect, type ComboboxHandle } from '../js/combobox';
 
 type Size = 'sm' | 'md' | 'lg';
 
@@ -95,18 +96,44 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   size?: Size;
   options?: SelectOption[];
   placeholder?: string;
+  /** системный список вместо поля кита */
+  native?: boolean;
+  /** поиск в списке; по умолчанию — если вариантов больше 7 */
+  searchable?: boolean;
+  /** подсказка при вводе в самом поле; по умолчанию — когда есть поиск */
+  typeahead?: boolean;
 }
+/** Список: нативный <select> хранит значение и уходит с формой, а виден — список кита с поиском и подсказкой при вводе (native — системный). */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
-  { size = 'md', options, placeholder, className, children, ...rest },
+  { size = 'md', options, placeholder, native, searchable, typeahead, className, children, ...rest },
   ref,
 ) {
-  return (
-    <select ref={ref} className={cx('b24-select', size !== 'md' && `b24-select--${size}`, className)} {...rest}>
+  const inner = useRef<HTMLSelectElement>(null);
+  const handle = useRef<ComboboxHandle | null>(null);
+  const setRef = (el: HTMLSelectElement | null) => {
+    inner.current = el;
+    if (typeof ref === 'function') ref(el); else if (ref) ref.current = el;
+  };
+  useEffect(() => {
+    const el = inner.current;
+    if (native || !el) return;
+    const cb = enhanceSelect(el, { searchable, typeahead, size: size === 'sm' ? 'sm' : 'md' });
+    // классы раскладки (ширина, место в строке) — и на поле кита
+    cb.element.classList.add(...(className ?? '').split(/\s+/).filter((c) => c && !c.startsWith('b24-select')));
+    handle.current = cb;
+    return () => { cb.destroy(); handle.current = null; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [native, searchable, typeahead, size]);
+  // React меняет selected у <option> напрямую — поле кита перерисовываем после каждого рендера
+  useEffect(() => { handle.current?.refresh(); });
+  const select = (
+    <select ref={setRef} className={cx('b24-select', size !== 'md' && `b24-select--${size}`, className)} data-b24-native={native ? '' : undefined} {...rest}>
       {placeholder !== undefined && <option value="" disabled hidden={!!rest.required}>{placeholder}</option>}
       {options?.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
       {children}
     </select>
   );
+  return native ? select : <span className="b24-select-field">{select}</span>;
 });
 
 export interface CheckProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {

@@ -19,7 +19,7 @@ export {
 export { createFilter, readJsonConfig, type FilterOptions, type FilterHandle , createFilterQuickBar, type FilterQuickBarOptions, type FilterQuickBarHandle } from './filter';
 export * from './filter-model';
 export { openEntityDialog, bx24UserLoader, itemKey, isCreatedItem, type DialogItem, type DialogTab, type EntityDialogOptions, type EntityDialogHandle } from './entity-dialog';
-export { enhanceSelect, createCombobox, type ComboboxOptions, type ComboboxHandle, type ComboItem, type CreateComboboxOptions, type CreateComboboxHandle } from './combobox';
+export { enhanceSelect, selectField, createCombobox, type ComboboxOptions, type ComboboxHandle, type ComboItem, type CreateComboboxOptions, type CreateComboboxHandle } from './combobox';
 export { createRepeater, initRepeater, createKeyValue, valueField, type RepeaterOptions, type RepeaterHandle, type RepeaterRowContext, type KeyValueOptions, type KeyValueHandle, type KeyValueField, type KeyValuePair } from './repeater';
 export { createFieldMapper, UPDATE_RULES, type FieldMapperOptions, type FieldMapperHandle, type FieldMapping, type FieldTransform, type TransformType, type UpdateRule, type MissingAction, type ValueMapTransform, type AmountWordsTransform, type InflectTransform, type InflectCase } from './field-mapper';
 export { createTagSelector, type TagSelectorOptions, type TagSelectorHandle } from './tag-selector';

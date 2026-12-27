@@ -1,4 +1,16 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Нативный <select> под полем кита: getByLabel находит и select, и поле кита — берём именно select (selectOption / toHaveValue работают) */
+export const nativeSelect = (scope: Locator | Page, label: string) => scope.getByLabel(label, { exact: true }).and(scope.locator('select'));
+/** Поле кита, стоящее за нативным select */
+export const comboOf = (select: Locator) => select.locator('xpath=following-sibling::*[1]');
+/** Выбрать пункт в поле кита как пользователь: открыть поле и кликнуть пункт списка */
+export async function pick(page: Page, select: Locator, value: string | { label: string }) {
+  const text = typeof value === 'string' ? (await select.locator(`option[value="${value}"]`).textContent())?.trim() ?? value : value.label;
+  await comboOf(select).click();
+  const dialog = page.locator('.b24-dialog').last();
+  await dialog.locator('.b24-dialog__item', { has: page.locator('.b24-dialog__item-title', { hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }) }).first().click();
+}
 
 export const isMobile = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 960;
 

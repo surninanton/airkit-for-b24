@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { enableKanbanDnd, readableTextColor, stagePicker, type KanbanMove, type KanbanDropZone, type KanbanQuickField, type StagePickerHandle, type StagePickerStage } from '../js/kanban';
 import { Icon } from './Icon';
+import { Select } from './Form';
 import { cx } from './utils';
 import { t } from '../js/i18n';
 
@@ -160,9 +161,8 @@ function QuickAddForm({ fields, onSave, onClose }: {
     <form ref={formRef} className={cx('b24-kanban__quick', busy && 'is-busy')} noValidate aria-label={t('Быстрое добавление')} onSubmit={submit}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       {list.map((f) => f.type === 'select' ? (
-        <select key={f.name} className="b24-select" name={f.name} aria-label={f.placeholder} value={values[f.name]} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}>
-          {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <Select key={f.name} name={f.name} aria-label={f.placeholder} value={values[f.name]} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
+          options={f.options} />
       ) : (
         <input key={f.name} className="b24-input" name={f.name} type={f.type === 'number' ? 'number' : 'text'} placeholder={f.placeholder} aria-label={f.placeholder} autoComplete="off"
           value={values[f.name]} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} />

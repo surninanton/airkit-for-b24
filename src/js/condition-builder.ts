@@ -11,7 +11,7 @@
  *   cb.validate();   // { ok, errors: [{ index, message }] } — пустые значения подсвечены, ошибка под строкой
  */
 import { icon } from '../icons';
-import { createCombobox, type ComboItem, type CreateComboboxHandle } from './combobox';
+import { createCombobox, selectField, type ComboItem, type CreateComboboxHandle } from './combobox';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { formatTime, parseTime, timepicker } from './timepicker';
@@ -220,7 +220,7 @@ export function createConditionBuilder(host: HTMLElement, options: ConditionBuil
         sel.disabled = readonly;
         sel.addEventListener('change', () => change(sel.value === 'Y'));
         row.inputs.push(sel);
-        row.valueHost.append(sel);
+        row.valueHost.append(selectField(sel));
         return;
       }
       case 'select': {
@@ -228,7 +228,7 @@ export function createConditionBuilder(host: HTMLElement, options: ConditionBuil
         sel.disabled = readonly;
         sel.addEventListener('change', () => change(sel.value));
         row.inputs.push(sel);
-        row.valueHost.append(sel);
+        row.valueHost.append(selectField(sel));
         return;
       }
       case 'multiselect': {
@@ -270,7 +270,7 @@ export function createConditionBuilder(host: HTMLElement, options: ConditionBuil
 
   const renderRow = (row: Row) => {
     row.combo?.destroy(); row.combo = null;
-    row.el.querySelector(':scope > .b24-cond__op')?.remove();
+    row.el.querySelector(':scope > .b24-select-field')?.remove();
     row.fieldHost.textContent = '';
     row.combo = createCombobox(row.fieldHost, {
       items: fieldItems(row), value: row.field?.id ?? null, placeholder: t('Условие'), ariaLabel: t('Условие'), searchable: true, disabled: readonly,
@@ -299,7 +299,7 @@ export function createConditionBuilder(host: HTMLElement, options: ConditionBuil
         renderValue(row);
         emit();
       });
-      row.fieldHost.after(sel);
+      row.fieldHost.after(selectField(sel));
     }
     renderValue(row);
   };

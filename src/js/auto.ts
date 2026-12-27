@@ -48,7 +48,8 @@ import { installTouchGuard, hasTouch } from './touch';
  *   [data-b24-kanban]              — drag & drop; событие b24:kanban-move (preventDefault → откат)
  *   [data-b24-filter]              — фильтр; конфиг FilterOptions в <script type="application/json"> внутри
  *                                    или data-b24-filter="#config-id"; событие b24:filter-apply
- *   select[data-b24-combobox]      — select с поиском и тегами (data-search="false" — без поиска)
+ *   select.b24-select              — всегда поле кита с поиском и тегами (data-search="false" — без поиска, data-typeahead="false" — поиск
+ *                                    внутри списка, data-b24-native — оставить системный список); select[data-b24-combobox] — то же вне класса
  *   [data-b24-entity-selector]     — поле с тегами + диалог; JSON-конфиг TagSelectorOptions внутри
  *   [data-b24-uploader]            — загрузчик; data-name, data-url, data-accept, data-max-size (МБ), data-single, data-view="grid"
  *   [data-b24-editor]              — карточка с полями; JSON-конфиг EntityEditorOptions (без onSave), событие b24:editor-save
@@ -117,6 +118,37 @@ export function destroyAuto(root: ParentNode): void {
   }
 }
 
+const SELECT_SEL = 'select[data-b24-combobox], select.b24-select:not([data-b24-native]):not(.b24-combobox__native)';
+/** Все select.b24-select — поле кита (data-b24-native — оставить системный список) */
+function initSelects(root: ParentNode): void {
+  const list: HTMLSelectElement[] = root instanceof HTMLSelectElement && root.matches(SELECT_SEL) ? [root] : [];
+  list.push(...root.querySelectorAll<HTMLSelectElement>(SELECT_SEL));
+  for (const select of list) {
+    if (select.dataset.b24Ready) continue;
+    select.dataset.b24Ready = '1';
+    keep(select, enhanceSelect(select));
+  }
+}
+/** select, добавленные на страницу после init() (innerHTML, шаблоны, свой JS), тоже становятся полем кита — после того, как скрипт страницы их заполнит */
+let selectWatcher: MutationObserver | null = null;
+function watchSelects(): void {
+  if (selectWatcher || typeof MutationObserver === 'undefined' || !document.body) return;
+  const pending = new Set<Element>();
+  let queued = false;
+  selectWatcher = new MutationObserver((muts) => {
+    for (const m of muts) for (const n of Array.from(m.addedNodes)) if (n.nodeType === 1) pending.add(n as Element);
+    if (queued || !pending.size) return;
+    queued = true;
+    queueMicrotask(() => {
+      queued = false;
+      const nodes = Array.from(pending);
+      pending.clear();
+      for (const n of nodes) if (n.isConnected) initSelects(n);
+    });
+  });
+  selectWatcher.observe(document.body, { childList: true, subtree: true });
+}
+
 export function init(root: ParentNode = document): void {
   if (root === document) { watchShellScroll(); watchShellMenu(); }
   if (root === document) initEmbed();     // ?embed=1, window.name='b24-embed' или <html data-b24-embed>: страница без оболочки
@@ -178,11 +210,8 @@ export function init(root: ParentNode = document): void {
     keep(el, createFilter(el, config));
   });
 
-  root.querySelectorAll<HTMLSelectElement>('select[data-b24-combobox]').forEach((select) => {
-    if (select.dataset.b24Ready) return;
-    select.dataset.b24Ready = '1';
-    keep(select, enhanceSelect(select));
-  });
+  initSelects(root);
+  if (root === document) watchSelects();
 
   root.querySelectorAll<HTMLElement>('[data-b24-entity-selector]').forEach((el) => {
     if (el.dataset.b24Ready) return;

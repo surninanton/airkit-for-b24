@@ -1,5 +1,6 @@
 import type { IconName } from '../icons';
 import { h } from './dom';
+import { selectField } from './combobox';
 import { t } from './i18n';
 import { modal, type ModalButton } from './modal';
 import { datepicker, type DatePickerHandle } from './calendar';
@@ -88,11 +89,11 @@ export function openEventEditor(o: EventEditorOptions): void {
     typeSel = h('select', { class: 'b24-select', id: `se-type-${uid}` }) as HTMLSelectElement;
     for (const ty of o.types) typeSel.append(h('option', { value: ty.id, selected: ty.id === ev.type }, ty.label));
     if (!ev.type) typeSel.value = o.types[0].id;
-    row1.append(field(t('Тип'), typeSel, typeSel.id).f);
+    row1.append(field(t('Тип'), selectField(typeSel), typeSel.id).f);
   }
   const resSel = h('select', { class: 'b24-select', id: `se-res-${uid}` }) as HTMLSelectElement;
   for (const r of o.resources) resSel.append(h('option', { value: r.id, selected: r.id === ev.resourceId }, r.name));
-  row1.append(field(t('Сотрудник'), resSel, resSel.id).f);
+  row1.append(field(t('Сотрудник'), selectField(resSel), resSel.id).f);
   form.append(row1);
 
   const allDayIn = h('input', { type: 'checkbox', id: `se-allday-${uid}` }) as HTMLInputElement;
@@ -131,7 +132,7 @@ export function openEventEditor(o: EventEditorOptions): void {
     } else {
       el = h('input', { class: 'b24-input', id, type: def.type === 'number' ? 'number' : 'text', value: val, placeholder: def.placeholder }) as HTMLInputElement;
     }
-    const x = field(def.label, el, id, def.required);
+    const x = field(def.label, el instanceof HTMLSelectElement ? selectField(el) : el, id, def.required);
     custom.push({ def, el, x });
     form.append(x.f);
   }

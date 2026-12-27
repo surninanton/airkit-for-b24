@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button } from './Button';
-import { Checkbox } from './Form';
+import { Checkbox, Select } from './Form';
 import { Combobox } from './Select';
 import { EmptyState, Loader } from './Display';
 import { Icon } from './Icon';
@@ -336,10 +336,9 @@ export function DataTable<T>({
     let control: ReactNode;
     if (cfg.type === 'select') {
       control = (
-        <select autoFocus className="b24-select b24-select--sm b24-cell-editor" value={e.draft} onKeyDown={onKey}
-          onChange={(ev) => void commitEdit(row, c, ev.target.value)} onBlur={() => { if (!e.saving) setEdit(null); }}>
-          {cfg.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <Combobox size="sm" className="b24-cell-editor" autoOpen options={cfg.options ?? []} value={e.draft} aria-label={t('Значение')}
+          onChange={(v) => void commitEdit(row, c, v ?? '')}
+          onClose={() => setEdit((cur) => (cur && !cur.saving && cur.draft === cur.original ? null : cur))} />
       );
     } else if (cfg.type === 'date') {
       control = <DatePicker size="sm" autoFocus className="b24-cell-editor" value={parseDate(e.draft)} onChange={(d) => void commitEdit(row, c, formatDate(d))} />;
@@ -442,9 +441,8 @@ export function DataTable<T>({
     let control: ReactNode;
     if (cfg.type === 'select') {
       control = (
-        <select className="b24-select b24-select--sm b24-cell-editor" aria-label={String(typeof c.title === 'string' ? c.title : c.key)} value={value} onChange={(ev) => setDraft(k, c.key, ev.target.value)}>
-          {cfg.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        <Select size="sm" className="b24-cell-editor" aria-label={String(typeof c.title === 'string' ? c.title : c.key)} value={value} onChange={(ev) => setDraft(k, c.key, ev.target.value)}
+          options={cfg.options} />
       );
     } else if (cfg.type === 'date') {
       control = <DatePicker size="sm" className="b24-cell-editor" value={parseDate(value)} onChange={(d) => setDraft(k, c.key, formatDate(d))} />;
@@ -593,10 +591,10 @@ export function DataTable<T>({
     let control: ReactNode;
     if (p.type === 'select') {
       control = (
-        <select className="b24-select b24-select--sm" aria-label={label} value={typeof v === 'string' ? v : ''} onChange={(e) => setParam(p.key, e.target.value || null)}>
+        <Select size="sm" aria-label={label} value={typeof v === 'string' ? v : ''} onChange={(e) => setParam(p.key, e.target.value || null)}>
           <option value="">{p.placeholder ?? '—'}</option>
           {p.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
+        </Select>
       );
     } else if (p.type === 'tree') {
       control = (
@@ -837,9 +835,9 @@ export function DataTable<T>({
             {hasSize && (
               <label className="b24-grid-actions__size">
                 <span>{t('Показывать по')}</span>
-                <select className="b24-select b24-select--sm" value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
+                <Select size="sm" aria-label={t('Показывать по')} value={pageSize} onChange={(e) => changeSize(Number(e.target.value))}>
                   {sizeOptions.map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
+                </Select>
               </label>
             )}
             {hasPager && <Pagination page={page!} pages={pages!} onChange={onPageChange!} />}

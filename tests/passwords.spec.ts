@@ -11,9 +11,9 @@ test('passwords.html: без ошибок и горизонтальной про
   await expect(grid.locator('tbody tr[data-id]')).toHaveCount(3);
   if (isMobile(page)) {
     await expect(page.locator('.b24-folders__list')).toBeHidden();
-    await page.locator('.b24-folders__select').selectOption('archive');
+    await page.locator('select.b24-folders__select').selectOption('archive');
   } else {
-    await expect(page.locator('.b24-folders__select')).toBeHidden();
+    await expect(page.locator('.b24-combobox.b24-folders__select')).toBeHidden();
     await expect(page.locator('.b24-folders__item.is-active')).toHaveText(/Общие/);
     await page.locator('.b24-folders__item', { hasText: 'Архив' }).click();
   }
@@ -176,7 +176,7 @@ test('0.119.1: раскладка папок не растягивается г�
   expect(lay.rightRight).toBeLessThanOrEqual(lay.layoutRight + 1);
   expect(lay.pageOver).toBeLessThanOrEqual(0);
   // setEmpty: у архива свой текст без кнопки
-  if (isMobile(page)) await page.locator('.b24-folders__select').selectOption('archive');
+  if (isMobile(page)) await page.locator('select.b24-folders__select').selectOption('archive');
   else await page.locator('.b24-folders__item', { hasText: 'Архив' }).click();
   const grid = page.locator('#vault-grid');
   await expect(grid.locator('.b24-datagrid__empty .b24-empty__title')).toHaveText('Архив пуст');

@@ -61,7 +61,7 @@
 
 /* ── Combobox (поле-триггер для select с поиском) ───────── */
 /* исходный <select> под комбобоксом: невидим, но участвует в форме и required-валидации */
-select.b24-combobox__native { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; clip: rect(0 0 0 0); }
+select.b24-combobox__native { position: absolute; width: 1px !important; min-width: 0 !important; max-width: none !important; height: 1px !important; min-height: 0 !important; flex: 0 0 1px !important; margin: 0; padding: 0; border: 0; opacity: 0; overflow: hidden; pointer-events: none; clip: rect(0 0 0 0); }
 .b24-combobox {
   position: relative;
   display: flex;
@@ -104,6 +104,23 @@ select.b24-combobox__native { position: absolute; width: 1px; height: 1px; margi
 .b24-combobox[aria-disabled="true"] { background: var(--b24-bg-surface-2); color: var(--b24-text-subtle); cursor: not-allowed; }
 .b24-combobox--sm { min-height: var(--b24-size-sm); font-size: var(--b24-font-size-sm); padding-top: 2px; padding-bottom: 2px; }
 .b24-field--error .b24-combobox, .b24-combobox[aria-invalid="true"] { border-color: var(--b24-color-danger); background-color: var(--b24-color-soft-red-3); }
+
+/* select, собранный в JS (selectField): обёртка прозрачна для раскладки, поле кита стоит на месте select */
+.b24-select-field { display: contents; }
+
+/* Подсказка при вводе: поле текстовое, набранное фильтрует список; выбранное одиночное значение — текст в поле */
+.b24-combobox--typeahead { cursor: text; }
+.b24-combobox--typeahead:focus-within { outline: none; border-color: var(--b24-color-primary-light); box-shadow: 0 0 0 3px rgba(88, 177, 255, 0.22); }
+.b24-combobox__input {
+  flex: 1 1 60px; min-width: 40px; width: 0; height: 22px;
+  margin: 0; padding: 0 4px; border: 0; outline: none; background: transparent;
+  font: inherit; color: inherit; text-overflow: ellipsis; cursor: text;
+}
+.b24-combobox__input::placeholder { color: var(--b24-text-disabled); opacity: 1; }
+.b24-combobox__input:disabled { cursor: not-allowed; }
+.b24-combobox--sm .b24-combobox__input { height: 20px; }
+.b24-combobox--typeahead .b24-combobox__code, .b24-combobox--typeahead .b24-combobox__raw { flex: 0 0 auto; }
+.b24-combobox--glass .b24-combobox__input::placeholder { color: var(--b24-glass-text-secondary); }
 
 /* ── Tag selector (поле «Ответственный», «Наблюдатели») ─── */
 .b24-tag-selector {

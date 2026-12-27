@@ -13,6 +13,7 @@ import { plural } from './i18n';
 import { formatClock } from './format';
 import { formatPhone } from './phone';
 import { datepicker } from './calendar';
+import { selectField } from './combobox';
 import { formatDate, parseDate, startOfDay } from './date';
 
 /* ── Слайдер задачи ───────────────────────────────────────────
@@ -379,7 +380,7 @@ export function createTaskFieldsInput(host: HTMLElement | null, o: TaskFieldsInp
       } else {
         const sel = h('select', { class: 'b24-select', id, 'data-code': f.code }, h('option', { value: '' }, f.placeholder ?? t('Не выбрано')), ...opts.map((op) => h('option', { value: op.value, ...(op.value === cur ? { selected: '' } : {}) }, op.label))) as HTMLSelectElement;
         sel.addEventListener('change', () => setVal(f, sel.value || null));
-        field.append(sel);
+        field.append(selectField(sel));
       }
     } else if (f.type === 'term') {
       const modes = (f.modes?.length ? f.modes : ['date', 'until_used']) as TaskTermMode[];
@@ -748,7 +749,7 @@ export function openTaskSlider(options: TaskSliderOptions): TaskSliderHandle {
             const sel = h('select', { class: 'b24-select', id, 'data-code': f.code, ...(f.error ? { 'aria-invalid': 'true' } : {}) },
               h('option', { value: '' }, f.placeholder ?? t('Не выбрано')), ...opts.map((o) => h('option', { value: o.value, ...(o.value === cur ? { selected: '' } : {}) }, o.label))) as HTMLSelectElement;
             sel.addEventListener('change', () => setVal(sel.value || null));
-            field.append(sel);
+            field.append(selectField(sel));
           }
         } else if (f.type === 'term') {
           // срок действия: «До даты [дата] / До использования»; наружу — { mode: 'until_used' } | { mode: 'date', date: 'YYYY-MM-DD' }

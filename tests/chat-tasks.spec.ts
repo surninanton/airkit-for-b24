@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, isMobile, openAt } from './helpers';
+import { open, isMobile, openAt, nativeSelect } from './helpers';
 
 test('задачи в ленте: карточка задачи (как в чате задачи Б24) — заголовок, Статус / Постановщик / Исполнитель / Крайний срок, onTaskOpen, feed.update', async ({ page }) => {
   const { errors } = await open(page, '/chat.html?tasks');
@@ -113,7 +113,7 @@ test('страница «Задачи» (отдельный пункт меню)
   await expect(page.locator('.b24-taskform')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.b24-taskform')).toHaveCount(0);
-  await header.getByRole('combobox', { name: 'Роль' }).selectOption('shift');
+  await nativeSelect(header, 'Роль').selectOption('shift');
   await t1.click();
   await expect(page.locator('.b24-task-panel')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__task_calls)).toEqual(['create', 'role:shift', 'discussion']);
@@ -286,16 +286,16 @@ test('templateEditor: пункты и поля одним списком, пов
   await dlg.getByPlaceholder('Что нужно сделать').fill('Открыть смену');
   await dlg.getByRole('button', { name: 'Поле ввода' }).click();
   await dlg.getByRole('textbox', { name: 'Подпись поля' }).fill('Размен в кассе');
-  await dlg.getByRole('combobox', { name: 'Тип поля' }).selectOption('money');
+  await nativeSelect(dlg, 'Тип поля').selectOption('money');
   await dlg.getByRole('textbox', { name: 'Код поля' }).fill('change');
   await dlg.getByRole('button', { name: 'Пункт', exact: true }).click();
   await dlg.getByRole('textbox', { name: 'Пункт' }).fill('Включить свет');
   // пункт выше поля: Alt+↑ по ручке
   await dlg.locator('.b24-sortable__handle').nth(1).focus();
   await page.keyboard.press('Alt+ArrowUp');
-  await dlg.getByRole('combobox', { name: 'Срок' }).selectOption('shiftEnd');
-  await dlg.getByRole('combobox', { name: 'Повтор' }).selectOption('shiftStart');
-  await dlg.getByRole('combobox', { name: 'Смена должности' }).selectOption('cash');
+  await nativeSelect(dlg, 'Срок').selectOption('shiftEnd');
+  await nativeSelect(dlg, 'Повтор').selectOption('shiftStart');
+  await nativeSelect(dlg, 'Смена должности').selectOption('cash');
   await dlg.locator('.b24-task-form__switch', { hasText: 'Публиковать в чат' }).click();
   await dlg.getByRole('button', { name: 'Сохранить шаблон' }).click();
   await expect(dlg).toBeHidden();

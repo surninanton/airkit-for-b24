@@ -1,4 +1,5 @@
 import { icon, type IconName } from '../icons';
+import { createCombobox, selectField, type CreateComboboxHandle } from './combobox';
 import { storageGet, storageSet } from './storage';
 import { h, html } from './dom';
 import { dropdown, type DropdownHandle } from './dropdown';
@@ -721,7 +722,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
         table.dispatchEvent(new CustomEvent('b24:page-size-change', { detail: { pageSize: p.pageSize }, bubbles: true }));
         renderPager();
       });
-      pager.append(h('label', { class: 'b24-grid-panel__size' }, h('span', {}, t('На странице:')), sel));
+      pager.append(h('label', { class: 'b24-grid-panel__size' }, h('span', {}, t('На странице:')), selectField(sel)));
       const pages = pagesCount();
       if (loadedFrom > p.page) loadedFrom = p.page;
       // текущая — порция под шапкой (viewPage), в пределах подгруженных loadedFrom…page; остальные подгруженные — .is-loaded (без заливки)
@@ -850,18 +851,26 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
     const original = cell.innerHTML;
     cell.classList.add('is-editing');
     cell.innerHTML = '';
-    let control: HTMLInputElement | HTMLSelectElement;
+    let control: HTMLInputElement | null = null;
+    let combo: CreateComboboxHandle | null = null;
     let dp: DatePickerHandle | null = null;
+    const errorEl = h('div', { class: 'b24-cell-error', role: 'alert', hidden: true });
     if (cfg.type === 'select') {
-      const sel = h('select', { class: 'b24-select b24-select--sm b24-cell-editor' });
-      for (const o of cfg.options ?? []) sel.append(h('option', { value: o.value, selected: o.value === oldValue }, o.label));
-      control = sel;
+      // список — поле кита, открывается сразу; закрыли без выбора — правка отменяется
+      const host = h('div', { class: 'b24-cell-editor b24-cell-editor--select' });
+      cell.append(host, errorEl);
+      combo = createCombobox(host, {
+        items: (cfg.options ?? []).map((o) => ({ value: o.value, label: o.label })), value: oldValue, size: 'sm', ariaLabel: t('Значение'),
+        onChange: () => void commit(),
+        onClose: () => { if (!busy && !finished && String(combo?.getValue() ?? '') === oldValue) cancel(); },
+      });
     } else {
       control = h('input', { class: 'b24-input b24-input--sm b24-cell-editor', value: oldValue, inputmode: cfg.type === 'number' ? 'decimal' : undefined });
+      cell.append(control, errorEl);
+      if (cfg.type === 'date') dp = datepicker(control, { onChange: () => void commit() });
     }
-    const errorEl = h('div', { class: 'b24-cell-error', role: 'alert', hidden: true });
-    cell.append(control, errorEl);
-    if (cfg.type === 'date') dp = datepicker(control as HTMLInputElement, { onChange: () => void commit() });
+    const focusControl = () => (combo ? combo.focus() : control?.focus());
+    const currentValue = () => (combo ? String(combo.getValue() ?? '') : control?.value ?? '');
 
     let busy = false;
     let finished = false;
@@ -869,6 +878,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       if (finished) return;
       finished = true;
       dp?.destroy();
+      combo?.destroy();
       cell.classList.remove('is-editing', 'is-saving', 'is-error');
       cell.innerHTML = html;
       if (editing?.cell === cell) editing = null;
@@ -877,7 +887,7 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
 
     async function commit(moveNext = false) {
       if (busy || finished) return;
-      const value = control.value.trim();
+      const value = currentValue().trim();
       if (value === oldValue) { cancel(); if (moveNext) editNext(cell); return; }
       if (cfg.type === 'number' && value !== '' && !Number.isFinite(Number(value.replace(/\s/g, '').replace(',', '.')))) {
         showError(t('Введите число'));
@@ -912,17 +922,16 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       cell.classList.add('is-error');
       errorEl.textContent = msg;
       errorEl.hidden = false;
-      control.focus();
+      focusControl();
     }
 
-    control.addEventListener('keydown', (e) => {
+    control?.addEventListener('keydown', (e) => {
       const ke = e as KeyboardEvent;
       if (ke.key === 'Enter') { ke.preventDefault(); void commit(); }
       else if (ke.key === 'Escape') { ke.preventDefault(); ke.stopPropagation(); cancel(); }
       else if (ke.key === 'Tab') { ke.preventDefault(); void commit(true); }
     });
-    if (cfg.type === 'select') control.addEventListener('change', () => void commit());
-    control.addEventListener('blur', () => {
+    control?.addEventListener('blur', () => {
       // клик в календаре — не уход из ячейки
       setTimeout(() => {
         if (finished || busy) return;
@@ -933,8 +942,9 @@ export function initGrid(table: HTMLTableElement, options: GridOptions = {}): Gr
       }, 0);
     });
     editing = { cell, cleanup: () => { if (!busy) void commit(); } };
-    control.focus();
-    if (control instanceof HTMLInputElement) control.select();
+    if (combo) { combo.open(); return; }
+    control!.focus();
+    control!.select();
     dp?.open(); // календарь сразу, не дожидаясь события фокуса
   }
 

@@ -99,7 +99,7 @@ test.describe('AppShell: меню раздела при прокрутке', () 
     await expect(popup).toBeVisible();
     const box = await popup.boundingBox();
     expect(box!.y).toBeGreaterThanOrEqual(0);
-    await popup.getByRole('combobox').first().or(popup.locator('select').first()).waitFor({ state: 'visible' });
+    await popup.locator('.b24-combobox').first().waitFor({ state: 'visible' });
     await expect(page.locator('.b24-shell__search-field')).toBeVisible();
   });
 });

@@ -9,12 +9,12 @@ test('редактор условий: строки из value, оператор
   const value = () => page.evaluate(() => (window as any).__cond.getValue());
   await expect(rows).toHaveCount(2);
   // время: «не раньше» 21:00
-  await expect(rows.nth(0).locator('.b24-cond__field .b24-combobox__value')).toHaveText('Конец смены');
-  await expect(rows.nth(0).locator('.b24-cond__op')).toHaveValue('gte');
-  await expect(rows.nth(0).locator('.b24-cond__op option')).toHaveText(['не раньше', 'не позже', 'между']);
+  await expect(rows.nth(0).locator('.b24-cond__field .b24-combobox input')).toHaveValue('Конец смены');
+  await expect(rows.nth(0).locator('select.b24-cond__op')).toHaveValue('gte');
+  await expect(rows.nth(0).locator('select.b24-cond__op option')).toHaveText(['не раньше', 'не позже', 'между']);
   await expect(rows.nth(0).locator('.b24-cond__value input')).toHaveValue('21:00');
   // мультивыбор: «любое из» Сб, Вс
-  await expect(rows.nth(1).locator('.b24-cond__op option')).toHaveText(['любое из', 'ни одно из']);
+  await expect(rows.nth(1).locator('select.b24-cond__op option')).toHaveText(['любое из', 'ни одно из']);
   await expect(rows.nth(1).locator('.b24-cond__value .b24-combobox')).toContainText('Сб');
   expect(await value()).toEqual([{ field: 'shift_end', op: 'gte', value: '21:00' }, { field: 'weekday', op: 'in', value: ['6', '7'] }]);
   // крестик у чипа при открытом списке: список видит снятие, следующий выбор не возвращает убранное
@@ -29,7 +29,7 @@ test('редактор условий: строки из value, оператор
   await page.keyboard.press('Escape');
   await expect(page.locator('.b24-dialog')).toHaveCount(0);
   // «между» со временем через полночь 21:00–03:00 — валидно; прежнее значение остаётся первым
-  await rows.nth(0).locator('.b24-cond__op').selectOption('between');
+  await rows.nth(0).locator('select.b24-cond__op').selectOption('between');
   const times = rows.nth(0).locator('.b24-cond__value input');
   await expect(times).toHaveCount(2);
   await expect(times.nth(0)).toHaveValue('21:00');
@@ -44,9 +44,9 @@ test('редактор условий: строки из value, оператор
   expect((await value()).length).toBe(2);
   await rows.nth(2).locator('.b24-cond__field .b24-combobox').click();
   await expect(dialog().locator('.b24-dialog__group').first()).toBeVisible();
-  await dialog().locator('.b24-dialog__search input').fill('выруч');
+  await rows.nth(2).locator('.b24-cond__field .b24-combobox input').fill('выруч');
   await dialog().locator('.b24-dialog__item', { hasText: 'Выручка суток' }).click();
-  await expect(rows.nth(2).locator('.b24-cond__op option')).toHaveText(['не меньше', 'не больше', 'равно', 'между']);
+  await expect(rows.nth(2).locator('select.b24-cond__op option')).toHaveText(['не меньше', 'не больше', 'равно', 'между']);
   await expect(rows.nth(2).locator('.b24-cond__unit')).toHaveText('₽');
   // validate: пустое значение подсвечено, ошибка под строкой, правка снимает
   expect(await page.evaluate(() => (window as any).__cond.validate())).toEqual({ ok: false, errors: [{ index: 2, message: 'Укажите значение' }] });
@@ -59,13 +59,13 @@ test('редактор условий: строки из value, оператор
   // смена поля сбрасывает оператор и значение: событие — без них
   await rows.nth(2).locator('.b24-cond__field .b24-combobox').click();
   await dialog().locator('.b24-dialog__item', { hasText: 'День рождения' }).click();
-  await expect(rows.nth(2).locator('.b24-cond__op')).toHaveCount(0);
+  await expect(rows.nth(2).locator('select.b24-cond__op')).toHaveCount(0);
   await expect(rows.nth(2).locator('.b24-cond__value > *')).toHaveCount(0);
   expect((await value())[2]).toEqual({ field: 'birthday' });
   // boolean — «да / нет» без оператора
   await rows.nth(2).locator('.b24-cond__field .b24-combobox').click();
   await dialog().locator('.b24-dialog__item', { hasText: 'Праздник' }).click();
-  await expect(rows.nth(2).locator('.b24-cond__op')).toHaveCount(0);
+  await expect(rows.nth(2).locator('select.b24-cond__op')).toHaveCount(0);
   await expect(rows.nth(2).locator('.b24-cond__value select option')).toHaveText(['да', 'нет']);
   expect((await value())[2]).toEqual({ field: 'holiday', op: 'eq', value: true });
   // × убирает строку, onChange
@@ -75,7 +75,7 @@ test('редактор условий: строки из value, оператор
   // узкий экран: поле сверху во всю ширину, оператор и значение второй строкой
   if (isMobile(page)) {
     const g = await rows.nth(1).evaluate((r) => {
-      const f = r.querySelector('.b24-cond__field')!.getBoundingClientRect(); const o = r.querySelector('.b24-cond__op')!.getBoundingClientRect();
+      const f = r.querySelector('.b24-cond__field')!.getBoundingClientRect(); const o = r.querySelector('.b24-combobox.b24-cond__op')!.getBoundingClientRect();
       return { fieldWide: f.width > r.getBoundingClientRect().width * 0.7, below: o.top >= f.bottom };
     });
     expect(g).toEqual({ fieldWide: true, below: true });

@@ -160,6 +160,8 @@
 .b24-filter-popup__label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .b24-filter-popup__label-row > .b24-field__label { margin: 0; }
 .b24-filter-popup__mode { width: auto; height: 24px; padding: 0 22px 0 6px; font-size: var(--b24-font-size-xs); color: var(--b24-text-secondary); }
+.b24-combobox.b24-filter-popup__mode { height: auto; min-height: 24px; padding-top: 0; padding-bottom: 0; }
+.b24-combobox.b24-filter-popup__mode::after { right: 8px; width: 6px; height: 6px; margin-top: -5px; }
 /* «Добавить поле»: все поля чекбоксами в три колонки */
 .b24-filter-fields { width: min(640px, calc(100vw - 16px)); max-width: none; padding: 12px 16px; }
 .b24-filter-fields__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }

@@ -181,12 +181,12 @@ export function Filter({
         <div className="b24-filter-popup__label-row">
           <label className="b24-field__label" htmlFor={id}>{f.label}</label>
           {f.nullable && !inSelect && (
-            <select className="b24-select b24-select--sm b24-filter-popup__mode" aria-label={`${f.label}: ${t('Значение')}`} value={mode?.mode ?? ''}
+            <Select size="sm" className="b24-filter-popup__mode" aria-label={`${f.label}: ${t('Значение')}`} value={mode?.mode ?? ''}
               onChange={(e) => setField(f.id, e.target.value ? { mode: e.target.value as FilterMode['mode'] } : undefined)}>
               <option value="">{t('Значение')}</option>
               <option value="empty">{t('Не заполнено')}</option>
               <option value="filled">{t('Заполнено')}</option>
-            </select>
+            </Select>
           )}
           {!control && remove}
         </div>

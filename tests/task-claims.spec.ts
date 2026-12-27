@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open, isMobile } from './helpers';
+import { open, isMobile, nativeSelect } from './helpers';
 
 /* Рекламации в задачах: поля «список» и «срок действия», бейдж, согласование (approval / approve / reject), связи и телефон клиента */
 
@@ -102,7 +102,7 @@ test('форма с карточки заказа (fieldsMode: edit): init с б
   await expect(fields.locator('.b24-task-form__step.is-field')).toHaveCount(4);
   const items = fields.locator('.b24-sortable__item');
   await expect(items.nth(0).locator('.b24-task-form__opt')).toHaveCount(4);
-  await expect(items.nth(0).getByRole('combobox', { name: 'Тип поля' })).toHaveValue('select');
+  await expect(nativeSelect(items.nth(0), 'Тип поля')).toHaveValue('select');
   // «Скидка»: добавить вариант 40%
   await items.nth(1).getByRole('button', { name: 'Вариант', exact: true }).click();
   const newOpt = items.nth(1).locator('.b24-task-form__opt').nth(3);
@@ -113,7 +113,7 @@ test('форма с карточки заказа (fieldsMode: edit): init с б
   await newOpt.getByRole('button', { name: 'Выше' }).click();
   // срок: только «до использования»
   const termItem = items.nth(3);
-  await expect(termItem.getByRole('combobox', { name: 'Тип поля' })).toHaveValue('term');
+  await expect(nativeSelect(termItem, 'Тип поля')).toHaveValue('term');
   await termItem.locator('.b24-task-form__mode', { hasText: 'До даты' }).click();
   await form.getByRole('button', { name: 'Поставить задачу' }).click();
   await expect(form).toHaveCount(0);
@@ -243,7 +243,7 @@ test('templateEditor: типы «Список» (варианты: подпис�
   await dlg.getByRole('button', { name: 'Поле ввода' }).click();
   const f1 = dlg.locator('.b24-sortable__item').nth(0);
   await f1.getByRole('textbox', { name: 'Подпись поля' }).fill('Понравилось?');
-  await f1.getByRole('combobox', { name: 'Тип поля' }).selectOption('select');
+  await nativeSelect(f1, 'Тип поля').selectOption('select');
   await expect(f1.locator('.b24-task-form__opt')).toHaveCount(1);
   // без вариантов не сохранить
   await dlg.getByRole('button', { name: 'Сохранить шаблон' }).click();
@@ -265,7 +265,7 @@ test('templateEditor: типы «Список» (варианты: подпис�
   await dlg.getByRole('button', { name: 'Поле ввода' }).click();
   const f2 = dlg.locator('.b24-sortable__item').nth(1);
   await f2.getByRole('textbox', { name: 'Подпись поля' }).fill('Срок подарка');
-  await f2.getByRole('combobox', { name: 'Тип поля' }).selectOption('term');
+  await nativeSelect(f2, 'Тип поля').selectOption('term');
   await expect(f2.locator('.b24-task-form__mode input')).toHaveCount(2);
   await f2.locator('.b24-task-form__mode', { hasText: 'До использования' }).click();
   await f2.locator('.b24-task-form__mode', { hasText: 'До даты' }).click(); // последний режим снять нельзя
@@ -273,7 +273,7 @@ test('templateEditor: типы «Список» (варианты: подпис�
   await f2.getByRole('textbox', { name: 'Код поля' }).fill('until');
   // согласование: поле из списка полей шаблона (число / сумма / список), порог, должности
   await dlg.locator('.b24-task-form__switch', { hasText: 'Нужно согласование' }).click();
-  const apprField = dlg.getByRole('combobox', { name: 'Поле для согласования' });
+  const apprField = nativeSelect(dlg, 'Поле для согласования');
   await expect(apprField.locator('option')).toHaveText(['Выберите поле', 'Понравилось? (liked)']);
   await dlg.getByRole('button', { name: 'Сохранить шаблон' }).click();
   await expect(dlg.locator('.b24-task-form__error')).toHaveText('Выберите поле для согласования');
@@ -301,7 +301,7 @@ test('templateEditor: типы «Список» (варианты: подпис�
   const dlg2 = page.getByRole('dialog', { name: 'Шаблон задачи' });
   await expect(dlg2.getByRole('textbox', { name: 'Текст бейджа' })).toHaveValue('Рекламация');
   await expect(dlg2.locator('.b24-task-form__switch', { hasText: 'Нужно согласование' }).locator('input')).toBeChecked();
-  await expect(dlg2.getByRole('combobox', { name: 'Поле для согласования' })).toHaveValue(await dlg2.getByRole('combobox', { name: 'Поле для согласования' }).locator('option', { hasText: 'Скидка (discount)' }).getAttribute('value') as string);
+  await expect(nativeSelect(dlg2, 'Поле для согласования')).toHaveValue(await nativeSelect(dlg2, 'Поле для согласования').locator('option', { hasText: 'Скидка (discount)' }).getAttribute('value') as string);
   await expect(dlg2.locator('.b24-task-form__apprgroups .b24-tag, .b24-task-form__apprgroups .b24-chip')).toHaveCount(2);
   await dlg2.getByRole('button', { name: 'Сохранить шаблон' }).click();
   await expect(dlg2).toBeHidden();

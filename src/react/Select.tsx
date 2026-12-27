@@ -21,6 +21,12 @@ interface ComboBase {
   loadOptions?: (query: string, signal: AbortSignal) => Promise<ComboOption[]>;
   placeholder?: string;
   searchable?: boolean;
+  /** подсказка при вводе: поле само текстовое, набранное фильтрует список; по умолчанию — когда есть поиск */
+  typeahead?: boolean;
+  /** открыть список сразу при монтировании (редактор ячейки) */
+  autoOpen?: boolean;
+  /** список закрыт — после выбора или без него */
+  onClose?: () => void;
   /** свободный ввод значения не из списка */
   creatable?: boolean;
   /** счётчик «N из M» внизу списка */
@@ -45,10 +51,13 @@ const fromItem = (i: DialogItem): ComboOption => { const d = i.data as Partial<C
 
 /** Выпадающий список с поиском и мультивыбором тегами. */
 export function Combobox(props: ComboboxProps) {
-  const { options = [], loadOptions, placeholder = t('Не выбрано'), searchable, creatable, counter, groupBy, size = 'md', disabled, id, className, multiple } = props;
+  const { options = [], loadOptions, placeholder = t('Не выбрано'), searchable, typeahead, autoOpen, creatable, counter, groupBy, size = 'md', disabled, id, className, multiple } = props;
   const ref = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<EntityDialogHandle | null>(null);
   const [open, setOpen] = useState(false);
+  const hasSearch = searchable ?? (!!loadOptions || creatable || options.length > 7);
+  const ta = typeahead ?? hasSearch;
   // для loadOptions помним подписи выбранных значений
   const known = useRef(new Map<string, ComboOption>());
   options.forEach((o) => known.current.set(o.value, o));
@@ -59,6 +68,15 @@ export function Combobox(props: ComboboxProps) {
 
   useEffect(() => () => dialog.current?.close(), []);
   useEffect(() => { dialog.current?.setSelected(selected.map(toItem)); });
+  // текст в поле подсказки: закрытое одиночное — подпись значения; с чипами — пусто
+  const singleLabel = !multiple && selected[0] ? selected[0].label : '';
+  useEffect(() => {
+    const el = input.current;
+    if (!el || open) return;
+    el.value = singleLabel;
+    el.placeholder = multiple && selected.length ? '' : placeholder;
+  }, [open, singleLabel, multiple, selected.length, placeholder]);
+  useEffect(() => { if (autoOpen) openDialog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const emit = (items: DialogItem[]) => {
     const opts = items.map(fromItem);
@@ -68,15 +86,22 @@ export function Combobox(props: ComboboxProps) {
     else p.onChange(opts[0]?.value ?? null, opts[0] ?? null);
   };
 
-  const openDialog = () => {
+  const openDialog = (typing = false) => {
     if (dialog.current || disabled || !ref.current) return;
     setOpen(true);
+    const el = input.current;
+    if (ta && el && !typing) {
+      // открыли кликом: поле пустое, прежнее значение — подсказкой, список полный
+      el.value = '';
+      if (singleLabel) el.placeholder = singleLabel;
+    }
     dialog.current = openEntityDialog(ref.current, {
       items: loadOptions ? undefined : options.map(toItem),
       load: loadOptions ? async (q, _t, signal) => (await loadOptions(q, signal)).map(toItem) : undefined,
       multiple,
       selected: selected.map(toItem),
-      searchable: searchable ?? (!!loadOptions || creatable || options.length > 7),
+      searchable: hasSearch,
+      searchInput: ta ? el ?? undefined : undefined,
       creatable,
       counter,
       groupBy: groupBy ? (i) => groupBy(fromItem(i)) : undefined,
@@ -84,7 +109,7 @@ export function Combobox(props: ComboboxProps) {
       compact: true,
       width: Math.max(ref.current.offsetWidth, 220),
       onChange: emit,
-      onClose: () => { dialog.current = null; setOpen(false); },
+      onClose: () => { dialog.current = null; setOpen(false); propsRef.current.onClose?.(); },
     });
   };
 
@@ -92,29 +117,34 @@ export function Combobox(props: ComboboxProps) {
   const isRaw = (v: string) => !loadOptions && !options.some((o) => o.value === v);
   const remove = (v: string) => emit(selected.filter((o) => o.value !== v).map(toItem));
 
+  const removeLast = () => { if (selected.length) remove(selected[selected.length - 1].value); };
   return (
     <div
       ref={ref}
       id={id}
-      role="combobox"
-      tabIndex={disabled ? -1 : 0}
-      aria-haspopup="listbox"
+      role={ta ? undefined : 'combobox'}
+      tabIndex={ta ? undefined : disabled ? -1 : 0}
+      aria-haspopup={ta ? undefined : 'listbox'}
       aria-expanded={open}
       aria-disabled={disabled || undefined}
       aria-invalid={props['aria-invalid']}
       aria-describedby={props['aria-describedby']}
-      aria-label={props['aria-label']}
-      className={cx('b24-combobox', size === 'sm' && 'b24-combobox--sm', open && 'is-open', className)}
-      onClick={() => (dialog.current ? dialog.current.close() : openDialog())}
+      aria-label={ta ? undefined : props['aria-label']}
+      className={cx('b24-combobox', size === 'sm' && 'b24-combobox--sm', ta && 'b24-combobox--typeahead', open && 'is-open', className)}
+      onClick={(e) => {
+        if (!ta) { dialog.current ? dialog.current.close() : openDialog(); return; }
+        if (dialog.current && e.target === ref.current) dialog.current.close();
+        else if (!dialog.current) openDialog();
+        input.current?.focus();
+      }}
       onKeyDown={(e) => {
+        if (e.target !== ref.current) return;
         if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); openDialog(); }
-        if (e.key === 'Backspace' && multiple && selected.length) remove(selected[selected.length - 1].value);
+        if (e.key === 'Backspace' && multiple) removeLast();
       }}
     >
-      {!selected.length && <span className="b24-combobox__placeholder">{placeholder}</span>}
-      {!multiple && selected[0] && <span className={cx('b24-combobox__value', isRaw(selected[0].value) && 'is-raw')}>{selected[0].label}</span>}
-      {!multiple && selected[0]?.subtitle && <span className="b24-combobox__code">{selected[0].subtitle}</span>}
-      {!multiple && selected[0] && isRaw(selected[0].value) && <span className="b24-combobox__raw" title={t('Значения нет в справочнике — сохранится как введено')}>{t('не из списка')}</span>}
+      {!ta && !selected.length && <span className="b24-combobox__placeholder">{placeholder}</span>}
+      {!ta && !multiple && selected[0] && <span className={cx('b24-combobox__value', isRaw(selected[0].value) && 'is-raw')}>{selected[0].label}</span>}
       {multiple && selected.map((o) => (
         <span key={o.value} className="b24-tag">
           <span className="b24-tag__text">{o.label}</span>
@@ -123,6 +153,35 @@ export function Combobox(props: ComboboxProps) {
           </button>
         </span>
       ))}
+      {ta && (
+        <input
+          ref={input}
+          type="text"
+          className="b24-combobox__input"
+          role="combobox"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-label={props['aria-label']}
+          aria-invalid={props['aria-invalid']}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          disabled={disabled}
+          defaultValue={singleLabel}
+          placeholder={multiple && selected.length ? '' : placeholder}
+          onInput={() => { if (!dialog.current) openDialog(true); }}
+          onFocus={(e) => { if (!dialog.current && !multiple) e.currentTarget.select(); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Backspace' && multiple && !e.currentTarget.value) { removeLast(); return; }
+            if (dialog.current) { if (e.key === 'Tab') dialog.current.close(); return; }
+            if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); openDialog(); return; }
+            if (!multiple && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) e.currentTarget.value = '';
+          }}
+        />
+      )}
+      {!multiple && selected[0]?.subtitle && <span className="b24-combobox__code">{selected[0].subtitle}</span>}
+      {!multiple && selected[0] && isRaw(selected[0].value) && <span className="b24-combobox__raw" title={t('Значения нет в справочнике — сохранится как введено')}>{t('не из списка')}</span>}
     </div>
   );
 }

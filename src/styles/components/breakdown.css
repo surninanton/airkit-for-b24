@@ -42,6 +42,7 @@
 .b24-breakdown__actions { display: flex; align-items: center; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; }
 .b24-breakdown__actions > * { margin-block: 0; align-self: center; }
 .b24-breakdown__actions > select, .b24-breakdown__actions > .b24-select { width: auto; min-width: 0; max-width: 100%; flex: 0 1 auto; }
+.b24-breakdown__actions > .b24-combobox { width: auto; min-width: 120px; max-width: 100%; flex: 0 1 auto; }
 .b24-breakdown__sum.b24-breakdown__section-sum { flex: 0 0 auto; font-weight: var(--b24-font-weight-semibold); }
 .b24-breakdown__hint { padding: 0 16px 8px 16px; margin-top: -2px; font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); }
 .b24-breakdown__body { padding: 0 16px 8px; border-top: 1px solid var(--b24-divider); }

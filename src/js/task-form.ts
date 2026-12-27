@@ -2,7 +2,7 @@ import { icon } from '../icons';
 import { h, html } from './dom';
 import { t } from './i18n';
 import { modal } from './modal';
-import { createCombobox, type ComboItem, type CreateComboboxHandle } from './combobox';
+import { createCombobox, selectField, type ComboItem, type CreateComboboxHandle } from './combobox';
 import { createSortable, type SortableHandle } from './sortable';
 import { datepicker } from './calendar';
 import { timepicker, parseTime, formatTime } from './timepicker';
@@ -288,7 +288,7 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields', onCh
         code.addEventListener('input', () => { s.code = code.value.trim(); onChange?.(); });
         paintExtra();
         content.append(h('div', { class: 'b24-task-form__stepwrap' }, h('div', { class: 'b24-task-form__step is-field' },
-          h('span', { class: 'b24-task-form__kind', title: t('Поле ввода') }, html(icon('edit', { size: 16 }))), inp, sel, code,
+          h('span', { class: 'b24-task-form__kind', title: t('Поле ввода') }, html(icon('edit', { size: 16 }))), inp, selectField(sel), code,
           h('span', { class: 'b24-task-form__flags' }, toggle(t('Обязательное поле'), !!s.required, (v) => { s.required = v; }, 'warning')), rm), extra));
       }
     },
@@ -563,7 +563,7 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
     apprField.value = fields.find((s) => s.key === cur || (!!cur && s.code === cur))?.key ?? '';
   };
   const apprBox = h('div', { class: 'b24-task-form__approval' },
-    h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('Поле')), apprField),
+    h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('Поле')), selectField(apprField)),
     h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('больше')), apprGt),
     h('div', { class: 'b24-task-form__inline b24-task-form__inline--grow' }, h('span', {}, t('согласуют')), apprGroupsHost));
   const syncAppr = () => { apprBox.hidden = !apprOn.input.checked; if (!apprBox.hidden) refreshApproval(); };
@@ -606,15 +606,17 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
   monthDay.value = String(rep0.type === 'monthly' ? rep0.day : 1);
   const posSel = h('select', { class: 'b24-select', 'aria-label': t('Смена должности') }, h('option', { value: '' }, t('Любая смена')), ...(options.positions ?? []).map((p) => h('option', { value: p.id }, p.name))) as HTMLSelectElement;
   posSel.value = (rep0.type === 'shiftStart' || rep0.type === 'shiftEnd') && rep0.positionId ? rep0.positionId : '';
+  const monthDayField = selectField(monthDay);
+  const posField = selectField(posSel);
   const repExtra = h('div', { class: 'b24-task-form__repeat-extra' });
   const syncRep = () => {
     const r = repSel.value;
     if (r === 'weekly' && days.size > 1) { const first = Math.min(...days); days.clear(); days.add(first); }
     if (r === 'weekly' || r === 'weekdays') paintDays();
     const parts: HTMLElement[] = [];
-    if (r === 'shiftStart' || r === 'shiftEnd') { if (options.positions?.length) parts.push(h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('Смена')), posSel)); }
+    if (r === 'shiftStart' || r === 'shiftEnd') { if (options.positions?.length) parts.push(h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('Смена')), posField)); }
     else if (r === 'weekdays' || r === 'weekly') parts.push(dayBox, h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('в')), repTime));
-    else if (r === 'monthly') parts.push(h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('числа')), monthDay), h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('в')), repTime));
+    else if (r === 'monthly') parts.push(h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('числа')), monthDayField), h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('в')), repTime));
     else if (r === 'daily') parts.push(h('label', { class: 'b24-task-form__inline' }, h('span', {}, t('в')), repTime));
     repExtra.replaceChildren(...parts);
     repExtra.hidden = !parts.length;
@@ -628,8 +630,8 @@ export function templateEditor(options: TemplateEditorOptions = {}): Promise<Tas
     field(t('Описание'), f.descIn),
     field(t('Кому'), f.who.element),
     h('div', { class: 'b24-task-form__row' },
-      field(t('Срок'), h('div', { class: 'b24-task-form__dt' }, dlSel, dlHours, dlTime)),
-      field(t('Повтор'), h('div', { class: 'b24-task-form__repeat' }, repSel, repExtra))),
+      field(t('Срок'), h('div', { class: 'b24-task-form__dt' }, selectField(dlSel), dlHours, dlTime)),
+      field(t('Повтор'), h('div', { class: 'b24-task-form__repeat' }, selectField(repSel), repExtra))),
     h('div', { class: 'b24-task-form__switches' }, f.urgent.el, f.photo.el, f.review.el, publish.el),
     ...(options.showPay ? [field(t('Оплата, ₽'), f.payIn)] : []),
     field(t('Пункты и поля ввода'), f.list.element, { hint: t('Перетащите, чтобы поменять порядок. Поля заполняет исполнитель: текст, число, сумма, фото, список вариантов или срок действия.') }),

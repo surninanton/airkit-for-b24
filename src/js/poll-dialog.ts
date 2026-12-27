@@ -3,6 +3,10 @@ import { h, html } from './dom';
 import { t } from './i18n';
 import { modal } from './modal';
 import { pad2 } from './format';
+import { selectField } from './combobox';
+import { datepicker } from './calendar';
+import { timepicker, parseTime, formatTime } from './timepicker';
+import { formatDate, parseDate, startOfDay } from './date';
 
 /**
  * Окно создания опроса для чата: вопрос, 2–10 вариантов (Enter — новый вариант), «несколько ответов», «анонимный», срок.
@@ -31,8 +35,6 @@ export interface PollDialogOptions {
 }
 
 type TermKey = 'none' | 'manual' | '1h' | '3h' | 'eod' | '1d' | '3d' | '1w';
-const pad = pad2;
-const localInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 function termSeconds(key: TermKey, now: Date): number | null {
   const H = 3600;
@@ -61,9 +63,20 @@ export function pollDialog(options: PollDialogOptions = {}): Promise<PollDialogR
   const term = h('select', { class: 'b24-select', 'aria-label': t('Срок') }) as HTMLSelectElement;
   const terms: Array<[TermKey, string]> = [['none', t('Без срока')], ['manual', t('Вручную')], ['1h', t('Час')], ['3h', t('3 часа')], ['eod', t('До конца дня')], ['1d', t('Сутки')], ['3d', t('3 дня')], ['1w', t('Неделя')]];
   for (const [k, l] of terms) term.append(h('option', { value: k }, l));
-  const manual = h('input', { type: 'datetime-local', class: 'b24-input', 'aria-label': t('Завершить в') }) as HTMLInputElement;
-  manual.value = localInput(new Date(Date.now() + 3600_000));
+  // «Вручную»: дата и время кита вместо системного datetime-local
+  const start = new Date(Date.now() + 3600_000);
+  const manualDate = h('input', { type: 'text', class: 'b24-input', inputmode: 'numeric', 'aria-label': t('Завершить: дата'), value: formatDate(start) }) as HTMLInputElement;
+  const manualTime = h('input', { type: 'text', class: 'b24-input b24-poll-dialog__time', inputmode: 'numeric', 'aria-label': t('Завершить: время'), value: formatTime(start.getHours() * 60 + start.getMinutes()) }) as HTMLInputElement;
+  const manual = h('div', { class: 'b24-poll-dialog__when' }, manualDate, manualTime);
   manual.hidden = true;
+  const manualPickers = [datepicker(manualDate, { min: startOfDay(new Date()) }), timepicker(manualTime, { step: 5, strict: false })];
+  /** выбранный момент «Вручную» или null, если дата/время не разобраны */
+  const manualAt = (): Date | null => {
+    const d = parseDate(manualDate.value);
+    const m = parseTime(manualTime.value);
+    if (!d || m == null) return null;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60, 0);
+  };
   const error = h('div', { class: 'b24-poll-dialog__error', role: 'alert', hidden: '' });
 
   const rows = (): HTMLInputElement[] => Array.from(optsBox.querySelectorAll<HTMLInputElement>('.b24-poll-dialog__option input'));
@@ -103,7 +116,7 @@ export function pollDialog(options: PollDialogOptions = {}): Promise<PollDialogR
   const initial = (options.options ?? []).slice(0, max);
   for (let i = 0; i < Math.max(min, initial.length); i++) addOption(initial[i] ?? '');
   addBtn.addEventListener('click', () => addOption('', true));
-  term.addEventListener('change', () => { manual.hidden = term.value !== 'manual'; if (!manual.hidden) manual.focus(); });
+  term.addEventListener('change', () => { manual.hidden = term.value !== 'manual'; if (!manual.hidden) manualDate.focus(); });
 
   const field = (label: string, ...children: Array<HTMLElement>) => h('div', { class: 'b24-field' }, h('label', { class: 'b24-field__label' }, label), ...children);
   const check = (input: HTMLInputElement, label: string) => h('label', { class: 'b24-check' }, input, h('span', {}, label));
@@ -111,7 +124,7 @@ export function pollDialog(options: PollDialogOptions = {}): Promise<PollDialogR
     field(t('Вопрос'), q),
     field(t('Варианты ответа'), optsBox, addBtn),
     h('div', { class: 'b24-poll-dialog__flags' }, check(multi, t('Несколько ответов')), check(anon, t('Анонимный опрос'))),
-    field(t('Завершить'), term, manual),
+    field(t('Завершить'), selectField(term), manual),
     error);
 
   return new Promise<PollDialogResult | null>((resolve) => {
@@ -132,8 +145,8 @@ export function pollDialog(options: PollDialogOptions = {}): Promise<PollDialogR
             const now = new Date();
             let secs = termSeconds(term.value as TermKey, now);
             if (term.value === 'manual') {
-              const at = manual.value ? new Date(manual.value) : null;
-              if (!at || isNaN(at.getTime()) || at.getTime() <= now.getTime()) return fail(t('Срок должен быть в будущем'), manual);
+              const at = manualAt();
+              if (!at || isNaN(at.getTime()) || at.getTime() <= now.getTime()) return fail(t('Срок должен быть в будущем'), manualDate);
               secs = Math.round((at.getTime() - now.getTime()) / 1000);
             }
             void ctx.close({ question, options: vals, multi: multi.checked, anon: anon.checked, closesIn: secs, closesAt: secs == null ? null : new Date(now.getTime() + secs * 1000) } satisfies PollDialogResult);

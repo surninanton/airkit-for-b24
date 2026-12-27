@@ -34,7 +34,7 @@ test('React <Filter>: «Добавить поле» чекбоксами, nullab
     await items.filter({ hasText: 'Комментарий' }).locator('input').check();
     await page.keyboard.press('Escape');
   }
-  await comment.locator('.b24-filter-popup__mode').selectOption('empty');
+  await comment.locator('select.b24-filter-popup__mode').selectOption('empty');
   await expect(comment.locator('input.b24-input')).toHaveCount(0);
   await popup.getByRole('button', { name: /Найти/ }).click();
   const chip = page.locator('.b24-page-header .b24-filter__chip', { hasText: 'Комментарий: не заполнено' });

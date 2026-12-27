@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { open } from './helpers';
+import { open, nativeSelect } from './helpers';
 
 test.describe('опрос в ленте чата', () => {
   test.beforeEach(({}, info) => { test.skip(info.project.name === 'mobile', 'на телефоне переписка открывается из списка'); });
@@ -56,7 +56,7 @@ test.describe('опрос в ленте чата', () => {
     for (let i = 0; i < 7; i++) await dlg.locator('.b24-poll-dialog__remove').last().click();
     await dlg.getByText('Несколько ответов').click();
     await dlg.getByText('Анонимный опрос').click();
-    await dlg.getByLabel('Срок').selectOption('3h');
+    await nativeSelect(dlg, 'Срок').selectOption('3h');
     await dlg.getByRole('button', { name: 'Создать' }).click();
     await expect(dlg).toHaveCount(0);
     const r = await page.evaluate(() => (window as any).__res);

@@ -3,6 +3,7 @@ import { datepicker, type DatePickerHandle } from './calendar';
 import { PERIOD_OPTIONS, type PeriodType, type PeriodValue } from './date';
 import { bringToFront, h, html, onOutside, placeNear, pushLayer } from './dom';
 import { modal } from './modal';
+import { selectField } from './combobox';
 import { openMenuUnder } from './context-menu';
 import type { IconName } from '../icons';
 import {
@@ -396,7 +397,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
         const ms = h('select', { class: 'b24-select b24-select--sm b24-filter-popup__mode', 'aria-label': `${f.label}: ${t('Значение')}` },
           h('option', { value: '' }, t('Значение')), h('option', { value: 'empty', selected: mode?.mode === 'empty' }, t('Не заполнено')), h('option', { value: 'filled', selected: mode?.mode === 'filled' }, t('Заполнено')));
         ms.addEventListener('change', () => { setDraft(f.id, ms.value ? { mode: ms.value as FilterMode['mode'] } : undefined); renderFields(); });
-        labelRow.append(ms);
+        labelRow.append(selectField(ms));
       }
       if (mode && !inSelect) { if (removable) labelRow.append(removeBtn()); fieldsEl.append(wrap); continue; }
       switch (f.type) {
@@ -413,7 +414,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           if (f.nullable) el.append(h('option', { value: '__empty', selected: mode?.mode === 'empty' }, t('Не заполнено')), h('option', { value: '__filled', selected: mode?.mode === 'filled' }, t('Заполнено')));
           for (const o of opts) el.append(h('option', { value: o.value, selected: o.value === v }, optionText(o)));
           el.addEventListener('change', () => setDraft(f.id, el.value === '__empty' ? { mode: 'empty' } : el.value === '__filled' ? { mode: 'filled' } : el.value));
-          body.append(el);
+          body.append(selectField(el));
           break;
         }
         case 'multiselect': {
@@ -444,7 +445,7 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           const p = (v as PeriodValue) ?? { type: 'any' };
           const sel = h('select', { id, class: 'b24-select' });
           for (const o of PERIOD_OPTIONS) sel.append(h('option', { value: o.value, selected: o.value === p.type }, o.label));
-          const row = h('div', { class: 'b24-filter-popup__field-row' }, sel);
+          const row = h('div', { class: 'b24-filter-popup__field-row' }, selectField(sel));
           const addPicker = (key: 'from' | 'to', label: string) => {
             const inp = h('input', { class: 'b24-input', value: p[key] ?? '', 'aria-label': `${f.label}: ${label}` });
             const group = h('div', { class: 'b24-input-group b24-datepicker' }, inp, h('span', { class: 'b24-input-group__icon', 'data-b24-datepicker-toggle': true }, html(icon('calendar'))));

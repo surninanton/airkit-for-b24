@@ -166,6 +166,8 @@ body.b24-col-resizing, body.b24-col-resizing * { cursor: col-resize !important; 
 .b24-grid-panel__pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-left: auto; }
 .b24-grid-panel__size { display: inline-flex; align-items: center; gap: 8px; font-size: var(--b24-font-size-sm); color: var(--b24-text-subtle); white-space: nowrap; }
 .b24-grid-panel__size .b24-select { width: auto; min-width: 72px; }
+.b24-grid-panel__size .b24-combobox { width: auto; min-width: 84px; }
+.b24-cell-editor--select .b24-combobox { min-height: 28px; padding-top: 1px; padding-bottom: 1px; }
 .b24-pagination__gap { padding: 0 4px; color: var(--b24-text-subtle); }
 .b24-grid-panel.is-floating { position: absolute; bottom: auto; border-radius: var(--b24-radius-lg); box-shadow: var(--b24-shadow-popup); }
 .b24-in-frame .b24-grid-panel:not(.is-floating) { position: static; }

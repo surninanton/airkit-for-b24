@@ -6,6 +6,8 @@ import { t } from './i18n';
 export interface ComboboxOptions {
   /** поиск в списке; по умолчанию — если вариантов больше 7 */
   searchable?: boolean;
+  /** подсказка при вводе: поле само текстовое, набранное фильтрует список (data-typeahead; data-typeahead="false" — поиск внутри списка). По умолчанию — когда есть поиск */
+  typeahead?: boolean;
   placeholder?: string;
   size?: 'sm' | 'md';
   /** свободный ввод значения не из списка (data-creatable) — добавляется новым <option> */
@@ -17,32 +19,66 @@ export interface ComboboxOptions {
 export interface ComboboxHandle {
   element: HTMLElement;
   refresh(): void;
+  open(): void;
   destroy(): void;
+}
+
+/** Текстовое поле внутри комбобокса для подсказки при вводе */
+function typeaheadInput(attrs: { id?: string; ariaLabel?: string; placeholder: string }): HTMLInputElement {
+  return h('input', {
+    type: 'text', class: 'b24-combobox__input', role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-autocomplete': 'list',
+    autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', id: attrs.id, 'aria-label': attrs.ariaLabel, placeholder: attrs.placeholder,
+  }) as HTMLInputElement;
+}
+
+/** Контейнер-триггер: с подсказкой при вводе роль combobox у поля ввода, без неё — у самого контейнера */
+function paintTriggerRole(trigger: HTMLElement, typeahead: boolean, disabled: boolean, ariaLabel?: string) {
+  trigger.classList.toggle('b24-combobox--typeahead', typeahead);
+  if (typeahead) {
+    for (const a of ['role', 'tabindex', 'aria-haspopup', 'aria-label']) trigger.removeAttribute(a);
+    return;
+  }
+  trigger.setAttribute('role', 'combobox');
+  trigger.tabIndex = disabled ? -1 : 0;
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  if (!trigger.hasAttribute('aria-expanded')) trigger.setAttribute('aria-expanded', 'false');
+  if (ariaLabel) trigger.setAttribute('aria-label', ariaLabel); else trigger.removeAttribute('aria-label');
+}
+
+/** Пишем в input, не трогая его, если он в фокусе и список открыт (пользователь печатает) */
+function syncInput(input: HTMLInputElement, open: boolean, value: string, placeholder: string) {
+  input.placeholder = placeholder;
+  if (!open) input.value = value;
 }
 
 /**
  * Превращает нативный <select> (single/multiple) в поле с поиском и тегами.
  * Сам <select> остаётся в форме и хранит значение — удобно для PHP.
+ * Длинный список (больше 7 вариантов) — подсказка при вводе: поле текстовое, список фильтруется по набранному.
  */
 export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOptions = {}): ComboboxHandle {
   const multiple = select.multiple;
   const placeholderOpt = Array.from(select.options).find((o) => o.value === '');
   const placeholder = options.placeholder ?? select.dataset.placeholder ?? placeholderOpt?.text ?? t('Не выбрано');
+  const sm = options.size === 'sm' || select.classList.contains('b24-select--sm');
+  const ariaLabel = select.getAttribute('aria-label') ?? undefined;
+  const creatable = options.creatable ?? select.dataset.creatable !== undefined;
   const trigger = h('div', {
-    class: `b24-combobox${options.size === 'sm' || select.classList.contains('b24-select--sm') ? ' b24-combobox--sm' : ''}`,
-    role: 'combobox',
-    tabindex: select.disabled ? '-1' : '0',
-    'aria-haspopup': 'listbox',
+    class: `b24-combobox${sm ? ' b24-combobox--sm' : ''}`,
     'aria-expanded': 'false',
     'aria-disabled': select.disabled ? 'true' : undefined,
     'aria-invalid': select.getAttribute('aria-invalid') ?? undefined,
   });
+  const input = typeaheadInput({ id: select.id ? `${select.id}-input` : undefined, ariaLabel, placeholder });
   const label = select.id ? document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(select.id)}"]`) : null;
   if (label) {
     label.id ||= `${select.id}-label`;
     trigger.setAttribute('aria-labelledby', label.id);
-    label.addEventListener('click', (e) => { e.preventDefault(); trigger.focus(); });
+    input.setAttribute('aria-labelledby', label.id);
+    label.addEventListener('click', (e) => { e.preventDefault(); (typeahead() ? input : trigger).focus(); });
   }
+  // уже обёрнутый select init() второй раз не трогает
+  select.dataset.b24Ready = '1';
   // не hidden: скрытый required-select блокирует отправку формы без подсказки («not focusable»)
   select.classList.add('b24-combobox__native');
   select.tabIndex = -1;
@@ -67,14 +103,24 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
     return out;
   };
   const selectedItems = () => items().filter((i) => Array.from(select.selectedOptions).some((o) => o.value === i.id && o.value !== ''));
+  const searchable = () => options.searchable ?? (select.dataset.search !== undefined ? select.dataset.search !== 'false' : creatable || items().length > 7);
+  const typeahead = () => options.typeahead ?? (select.dataset.typeahead !== undefined ? select.dataset.typeahead !== 'false' : searchable());
 
   const render = () => {
-    trigger.textContent = '';
+    const ta = typeahead();
+    const disabled = select.disabled;
+    trigger.hidden = select.hidden;
+    trigger.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+    const invalid = select.getAttribute('aria-invalid');
+    if (invalid) trigger.setAttribute('aria-invalid', invalid); else trigger.removeAttribute('aria-invalid');
+    paintTriggerRole(trigger, ta, disabled, ariaLabel);
+    input.disabled = disabled;
     const sel = selectedItems();
+    const nodes: Node[] = [];
     if (!sel.length) {
-      trigger.append(h('span', { class: 'b24-combobox__placeholder' }, placeholder));
+      if (!ta) nodes.push(h('span', { class: 'b24-combobox__placeholder' }, placeholder));
     } else if (!multiple) {
-      trigger.append(h('span', { class: 'b24-combobox__value' }, sel[0].title));
+      if (!ta) nodes.push(h('span', { class: 'b24-combobox__value' }, sel[0].title));
     } else {
       for (const item of sel) {
         const remove = h('button', { type: 'button', class: 'b24-tag__remove', 'aria-label': t('Убрать {name}', { name: item.title }), tabindex: '-1' }, html(icon('close')));
@@ -84,9 +130,16 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
           if (opt) opt.selected = false;
           emit();
         });
-        trigger.append(h('span', { class: 'b24-tag' }, h('span', { class: 'b24-tag__text' }, item.title), remove));
+        nodes.push(h('span', { class: 'b24-tag' }, h('span', { class: 'b24-tag__text' }, item.title), remove));
       }
     }
+    if (!ta) { trigger.replaceChildren(...nodes); return; }
+    for (const c of Array.from(trigger.childNodes)) if (c !== input) c.remove();
+    if (!input.parentElement) trigger.append(input);
+    input.before(...nodes);
+    const open = !!dialog;
+    if (multiple) syncInput(input, open, '', sel.length ? '' : placeholder);
+    else syncInput(input, open, sel[0]?.title ?? '', open && sel[0] ? sel[0].title : placeholder);
   };
 
   const emit = () => {
@@ -94,19 +147,32 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
     select.dispatchEvent(new Event('input', { bubbles: true }));
     select.dispatchEvent(new Event('change', { bubbles: true }));
   };
+  const removeLast = () => {
+    const last = selectedItems().pop();
+    const opt = last && Array.from(select.options).find((o) => o.value === last.id);
+    if (opt) { opt.selected = false; emit(); }
+  };
 
-  const open = () => {
+  const open = (typing = false) => {
     if (dialog || select.disabled) return;
     const list = items();
-    const creatable = options.creatable ?? select.dataset.creatable !== undefined;
+    const ta = typeahead();
     trigger.classList.add('is-open');
     trigger.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-expanded', 'true');
+    if (ta && !typing) {
+      // открыли кликом: поле пустое, прежнее значение — подсказкой, список полный
+      const cur = !multiple ? selectedItems()[0]?.title : undefined;
+      input.value = '';
+      if (cur) input.placeholder = cur;
+    }
     dialog = openEntityDialog(trigger, {
       items: list,
       multiple,
       selected: selectedItems(),
       // свободный ввод без поля поиска невозможен — со свободным вводом поиск всегда есть
-      searchable: options.searchable ?? (select.dataset.search !== undefined ? select.dataset.search !== 'false' : creatable || list.length > 7),
+      searchable: searchable(),
+      searchInput: ta ? input : undefined,
       avatars: list.some((i) => i.avatar),
       compact: true,
       creatable,
@@ -130,38 +196,72 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
         dialog = null;
         trigger.classList.remove('is-open');
         trigger.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-expanded', 'false');
+        render();
       },
     });
   };
 
-  trigger.addEventListener('click', () => (dialog ? dialog.close() : open()));
-  trigger.addEventListener('keydown', (e) => {
-    if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); open(); }
-    if (e.key === 'Backspace' && multiple) {
-      const last = selectedItems().pop();
-      const opt = last && Array.from(select.options).find((o) => o.value === last.id);
-      if (opt) { opt.selected = false; emit(); }
-    }
+  trigger.addEventListener('click', (e) => {
+    if (!typeahead()) { dialog ? dialog.close() : open(); return; }
+    if (dialog && e.target === trigger) dialog.close();
+    else if (!dialog) open();
+    input.focus();
   });
+  trigger.addEventListener('keydown', (e) => {
+    if (e.target !== trigger) return;
+    if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); open(); }
+    if (e.key === 'Backspace' && multiple) removeLast();
+  });
+  input.addEventListener('input', () => { if (!dialog) open(true); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && multiple && !input.value) { removeLast(); return; }
+    if (dialog) { if (e.key === 'Tab') dialog.close(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); open(); return; }
+    // в закрытом одиночном поле стоит подпись выбранного: первый символ её заменяет
+    if (!multiple && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) input.value = '';
+  });
+  input.addEventListener('focus', () => { if (!dialog && !multiple) input.select(); });
+
   const onExternalChange = () => render();
   select.addEventListener('change', onExternalChange);
   const mo = new MutationObserver(render);
-  mo.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  mo.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-invalid'] });
+  // select.value = '…' из кода: перерисовать поле (атрибуты при этом не меняются, MutationObserver не поможет)
+  for (const prop of ['value', 'selectedIndex'] as const) {
+    const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+    if (d?.set && d.get) Object.defineProperty(select, prop, { configurable: true, get() { return d.get!.call(this); }, set(v: unknown) { d.set!.call(this, v); render(); } });
+  }
 
   render();
   return {
     element: trigger,
     refresh: render,
+    open: () => open(),
     destroy() {
       dialog?.close();
       mo.disconnect();
       select.removeEventListener('change', onExternalChange);
+      for (const prop of ['value', 'selectedIndex'] as const) delete (select as unknown as Record<string, unknown>)[prop];
       trigger.remove();
       select.classList.remove('b24-combobox__native');
+      delete select.dataset.b24Ready;
       select.removeAttribute('tabindex');
       select.removeAttribute('aria-hidden');
     },
   };
+}
+
+/**
+ * <select>, собранный в JS (h('select', …)), в поле кита: возвращает обёртку для вставки в DOM.
+ * Сам select остаётся внутри — хранит значение, шлёт change, работает select.value и select.disabled.
+ */
+export function selectField(select: HTMLSelectElement, options: ComboboxOptions = {}): HTMLElement {
+  const wrap = h('span', { class: 'b24-select-field' }, select);
+  const cb = enhanceSelect(select, options);
+  // классы раскладки (ширина, место в строке) с select переезжают на поле кита
+  cb.element.classList.add(...Array.from(select.classList).filter((c) => !c.startsWith('b24-select') && c !== 'b24-combobox__native'));
+  return wrap;
 }
 
 /* ── Combobox без <select> ─────────────────────────────────
@@ -197,6 +297,8 @@ export interface CreateComboboxOptions {
   placeholder?: string;
   /** поиск; по умолчанию — если вариантов больше 7 */
   searchable?: boolean;
+  /** подсказка при вводе: поле само текстовое, набранное фильтрует список; по умолчанию — когда есть поиск */
+  typeahead?: boolean;
   /** свободный ввод значения не из списка */
   creatable?: boolean;
   createLabel?: (query: string) => string;
@@ -217,6 +319,8 @@ export interface CreateComboboxOptions {
   /** ширина списка, px; по умолчанию — по полю, не уже 260 */
   dialogWidth?: number;
   onChange?: (value: string | string[] | null, items: ComboItem[]) => void;
+  /** список закрыт (после выбора или без него) */
+  onClose?: () => void;
 }
 
 export interface CreateComboboxHandle {
@@ -227,6 +331,8 @@ export interface CreateComboboxHandle {
   setDisabled(disabled: boolean): void;
   setInvalid(invalid: boolean): void;
   open(): void;
+  /** фокус в поле (при подсказке при вводе — в текстовое поле) */
+  focus(): void;
   destroy(): void;
 }
 
@@ -237,11 +343,10 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
   const known = new Map<string, ComboItem>();
   let values: string[] = toList(o.value);
   let dialog: EntityDialogHandle | null = null;
-  const trigger = h('div', {
-    class: `b24-combobox${o.size === 'sm' ? ' b24-combobox--sm' : ''}`,
-    role: 'combobox', tabindex: o.disabled ? '-1' : '0', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
-    id: o.id, 'aria-label': o.ariaLabel,
-  });
+  const placeholder = o.placeholder ?? t('Не выбрано');
+  const trigger = h('div', { class: `b24-combobox${o.size === 'sm' ? ' b24-combobox--sm' : ''}`, 'aria-expanded': 'false' });
+  const input = typeaheadInput({ id: o.id ? `${o.id}-input` : undefined, ariaLabel: o.ariaLabel, placeholder });
+  if (o.id) trigger.id = o.id;
   const fieldName = (o.name ?? '').replace(/\[\]$/, '');
   const asList = !!fieldName && !!o.multiple && o.nameFormat !== 'csv';
   const hidden = fieldName && !asList ? h('input', { type: 'hidden', name: fieldName }) as HTMLInputElement : null;
@@ -255,16 +360,24 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
   const toDialog = (i: ComboItem): DialogItem => ({ id: i.value, title: i.label, subtitle: i.subtitle ?? i.meta, group: i.group ?? o.groupBy?.(i), avatar: i.avatar, disabled: i.disabled, data: i });
   const selectedDialog = (): DialogItem[] => values.map((v) => (byValue(v) ? toDialog(byValue(v)!) : { id: v, title: v }));
   const out = () => (o.multiple ? [...values] : values[0] ?? null);
+  const searchable = () => o.searchable ?? (!!o.load || o.creatable || items.length > 7);
+  const typeahead = () => o.typeahead ?? searchable();
 
   const render = () => {
-    trigger.textContent = '';
+    const ta = typeahead();
     trigger.setAttribute('aria-disabled', o.disabled ? 'true' : 'false');
-    trigger.tabIndex = o.disabled ? -1 : 0;
     if (o.invalid) trigger.setAttribute('aria-invalid', 'true'); else trigger.removeAttribute('aria-invalid');
+    paintTriggerRole(trigger, ta, !!o.disabled, o.ariaLabel);
+    input.disabled = !!o.disabled;
     if (hidden) hidden.value = values.join(',');
     if (hiddenList) hiddenList.replaceChildren(...values.map((v) => h('input', { type: 'hidden', name: `${fieldName}[]`, value: v })));
-    if (!values.length) { trigger.append(h('span', { class: 'b24-combobox__placeholder' }, o.placeholder ?? t('Не выбрано'))); return; }
-    if (!o.multiple && o.display === 'chip') {
+    const nodes: Node[] = [];
+    const tail: Node[] = [];
+    // подпись в текстовом поле при подсказке: одиночное значение текстом, иначе пусто
+    let text = '';
+    if (!values.length) {
+      if (!ta) nodes.push(h('span', { class: 'b24-combobox__placeholder' }, placeholder));
+    } else if (!o.multiple && o.display === 'chip') {
       const v = values[0];
       const item = byValue(v);
       const chip = h('span', { class: 'b24-chip b24-combobox__chip' });
@@ -276,26 +389,32 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
         chip.append(a);
       } else chip.append(h('span', {}, item?.label ?? v));
       const x = h('button', { type: 'button', class: 'b24-chip__remove', 'aria-label': t('Убрать {name}', { name: item?.label ?? v }), tabindex: '-1' }, html(icon('close')));
-      x.addEventListener('click', (e) => { e.stopPropagation(); setValues([]); trigger.focus(); });
+      x.addEventListener('click', (e) => { e.stopPropagation(); setValues([]); (ta ? input : trigger).focus(); });
       chip.append(x);
-      trigger.append(chip);
-      return;
-    }
-    if (!o.multiple) {
+      nodes.push(chip);
+    } else if (!o.multiple) {
       const v = values[0];
       const raw = !byValue(v) && !o.load;
-      const val = h('span', { class: `b24-combobox__value${raw ? ' is-raw' : ''}` }, label(v));
-      trigger.append(val);
+      text = label(v);
+      if (!ta) nodes.push(h('span', { class: `b24-combobox__value${raw ? ' is-raw' : ''}` }, text));
       const sub = byValue(v)?.subtitle;
-      if (sub) trigger.append(h('span', { class: 'b24-combobox__code' }, sub));
-      if (raw) trigger.append(h('span', { class: 'b24-combobox__raw', title: t('Значения нет в справочнике — сохранится как введено') }, t('не из списка')));
-      return;
+      if (sub) tail.push(h('span', { class: 'b24-combobox__code' }, sub));
+      if (raw) tail.push(h('span', { class: 'b24-combobox__raw', title: t('Значения нет в справочнике — сохранится как введено') }, t('не из списка')));
+    } else {
+      for (const v of values) {
+        const remove = h('button', { type: 'button', class: 'b24-tag__remove', 'aria-label': t('Убрать {name}', { name: label(v) }), tabindex: '-1' }, html(icon('close')));
+        remove.addEventListener('click', (e) => { e.stopPropagation(); setValues(values.filter((x) => x !== v)); });
+        nodes.push(h('span', { class: `b24-tag${byValue(v) ? '' : ' is-raw'}` }, h('span', { class: 'b24-tag__text' }, label(v)), remove));
+      }
     }
-    for (const v of values) {
-      const remove = h('button', { type: 'button', class: 'b24-tag__remove', 'aria-label': t('Убрать {name}', { name: label(v) }), tabindex: '-1' }, html(icon('close')));
-      remove.addEventListener('click', (e) => { e.stopPropagation(); setValues(values.filter((x) => x !== v)); });
-      trigger.append(h('span', { class: `b24-tag${byValue(v) ? '' : ' is-raw'}` }, h('span', { class: 'b24-tag__text' }, label(v)), remove));
-    }
+    if (!ta) { trigger.replaceChildren(...nodes, ...tail); return; }
+    for (const c of Array.from(trigger.childNodes)) if (c !== input) c.remove();
+    if (!input.parentElement) trigger.append(input);
+    input.before(...nodes);
+    input.after(...tail);
+    const open = !!dialog;
+    const chipShown = nodes.length > 0;
+    syncInput(input, open, text, chipShown ? '' : open && text ? text : placeholder);
   };
   /** значение изменили со стороны поля (крестик чипа, Backspace): открытый список должен это увидеть, иначе при следующем выборе он вернёт убранный пункт */
   const setValues = (next: string[]) => { values = next; dialog?.setSelected(selectedDialog()); emit(); };
@@ -305,10 +424,17 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     trigger.dispatchEvent(new CustomEvent('b24:combobox-change', { bubbles: true, detail: { value: out() } }));
   };
 
-  const open = () => {
+  const open = (typing = false) => {
     if (dialog || o.disabled) return;
+    const ta = typeahead();
     trigger.classList.add('is-open');
     trigger.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-expanded', 'true');
+    if (ta && !typing) {
+      const cur = !o.multiple && o.display !== 'chip' && values[0] ? label(values[0]) : '';
+      input.value = '';
+      if (cur) input.placeholder = cur;
+    }
     const load = o.load ? async (q: string, _tab: string | null, signal: AbortSignal) => {
       const [found, byId] = await Promise.all([
         o.load!(q, signal),
@@ -323,7 +449,8 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
       load,
       multiple: o.multiple,
       selected: selectedDialog(),
-      searchable: o.searchable ?? (!!o.load || o.creatable || items.length > 7),
+      searchable: searchable(),
+      searchInput: ta ? input : undefined,
       creatable: o.creatable,
       createLabel: o.createLabel,
       counter: o.counter ?? items.length > 20,
@@ -336,16 +463,37 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
         values = sel.map((i) => String(i.id));
         emit();
       },
-      onClose() { dialog = null; trigger.classList.remove('is-open'); trigger.setAttribute('aria-expanded', 'false'); },
+      onClose() {
+        dialog = null;
+        trigger.classList.remove('is-open');
+        trigger.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-expanded', 'false');
+        render();
+        o.onClose?.();
+      },
     });
   };
-  const onClick = () => (dialog ? dialog.close() : open());
+  const onClick = (e: MouseEvent) => {
+    if (!typeahead()) { dialog ? dialog.close() : open(); return; }
+    if (dialog && e.target === trigger) dialog.close();
+    else if (!dialog) open();
+    input.focus();
+  };
   const onKey = (e: KeyboardEvent) => {
+    if (e.target !== trigger) return;
     if (['Enter', ' ', 'ArrowDown'].includes(e.key)) { e.preventDefault(); open(); }
     if (e.key === 'Backspace' && o.multiple && values.length) setValues(values.slice(0, -1));
   };
   trigger.addEventListener('click', onClick);
   trigger.addEventListener('keydown', onKey);
+  input.addEventListener('input', () => { if (!dialog) open(true); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && !input.value && values.length && (o.multiple || o.display === 'chip')) { setValues(values.slice(0, -1)); return; }
+    if (dialog) { if (e.key === 'Tab') dialog.close(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); open(); return; }
+    if (!o.multiple && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) input.value = '';
+  });
+  input.addEventListener('focus', () => { if (!dialog && !o.multiple) input.select(); });
   render();
 
   return {
@@ -355,7 +503,8 @@ export function createCombobox(host: HTMLElement, options: CreateComboboxOptions
     setItems(next) { items = next; render(); },
     setDisabled(d) { o.disabled = d; if (d) dialog?.close(); render(); },
     setInvalid(i) { o.invalid = i; render(); },
-    open,
+    open: () => open(),
+    focus() { (typeahead() ? input : trigger).focus(); },
     destroy() { dialog?.close(); trigger.remove(); hidden?.remove(); hiddenList?.remove(); },
   };
 }

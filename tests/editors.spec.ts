@@ -24,10 +24,10 @@ test.describe('выпадающий список', () => {
     await expect(dialog.locator('.b24-dialog__item:not(.b24-dialog__item--create)')).toHaveCount(1);
     await expect(dialog.locator('.b24-dialog__item-subtitle mark')).toHaveText('STAGE');
     await expect(dialog.locator('.b24-dialog__counter')).toHaveText('1 из 27');
-    await dialog.locator('.b24-dialog__search input').fill('UF_CRM_NEW');
+    await page.locator('#combo .b24-combobox input').fill('UF_CRM_NEW');
     await expect(dialog.locator('.b24-dialog__item--create')).toContainText('Использовать «UF_CRM_NEW»');
     await page.keyboard.press('Enter');
-    await expect(page.locator('#combo .b24-combobox__value')).toHaveText('UF_CRM_NEW');
+    await expect(page.locator('#combo .b24-combobox input')).toHaveValue('UF_CRM_NEW');
     await expect(page.locator('#combo .b24-combobox__raw')).toBeVisible();
   });
 
@@ -185,10 +185,10 @@ test.describe('асинхронный поиск', () => {
     await expect(host.locator('.b24-combobox__chip')).toContainText('#1207');
     await expect(host.locator('.b24-combobox__chip-link')).toHaveAttribute('href', /tasks\/task\/view\/1207\//);
     await host.locator('.b24-chip__remove').click();
-    await expect(host.locator('.b24-combobox__placeholder')).toHaveText('Найти задачу');
+    await expect(host.locator('.b24-combobox input')).toHaveAttribute('placeholder', 'Найти задачу');
 
     await host.locator('.b24-combobox').click();
-    await page.locator('.b24-dialog__search input').fill('1302');
+    await host.locator('.b24-combobox input').fill('1302');
     await expect(page.locator('.b24-dialog__item').first()).toContainText('Обновить шаблон счёта');
     await page.keyboard.press('Enter');
     await expect(host.locator('.b24-combobox__chip')).toContainText('#1302');

@@ -679,6 +679,9 @@ button.b24-poll__result:hover { background: color-mix(in srgb, var(--b24-text-su
 .b24-poll-dialog__options { display: flex; flex-direction: column; gap: 6px; }
 .b24-poll-dialog__option { display: flex; align-items: center; gap: 4px; }
 .b24-poll-dialog__option > input { flex: 1 1 auto; min-width: 0; }
+.b24-poll-dialog__when { display: flex; gap: 8px; margin-top: 6px; }
+.b24-poll-dialog__when > .b24-input { flex: 1 1 auto; min-width: 0; }
+.b24-poll-dialog__when > .b24-poll-dialog__time { flex: 0 0 92px; }
 .b24-poll-dialog__add { align-self: flex-start; }
 .b24-poll-dialog__flags { display: flex; flex-wrap: wrap; gap: var(--b24-space-md); }
 .b24-poll-dialog .b24-field > .b24-select + .b24-input { margin-top: 6px; }
