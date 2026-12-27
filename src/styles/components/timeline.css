@@ -146,8 +146,19 @@
   box-shadow: var(--b24-shadow-2xs);
   overflow: hidden;
 }
-.b24-composer .b24-tabs { padding: 0 14px; gap: 16px; }
+/* правый отступ строки — распоркой ::after, а не padding: прилипшая вкладка-меню стоит вплотную к краю прокрутки,
+   и из-под неё не выглядывают концы уехавших вкладок */
+.b24-composer .b24-tabs { padding: 0 0 0 14px; gap: 16px; }
+.b24-composer .b24-tabs::after { content: ''; flex: 0 0 14px; }
 .b24-composer .b24-tabs__item { height: 38px; font-size: var(--b24-font-size-sm); }
+/* вкладка-меню «Шаблоны ▾» прилипает к правому краю: видна, даже когда остальные вкладки ушли в прокрутку; линия под ней своя */
+.b24-composer .b24-tabs__item[data-b24-composer-menu] { position: sticky; right: 0; flex: 0 0 auto; margin-left: auto; padding-left: 10px; background: var(--b24-bg-surface); box-shadow: inset 0 -1px 0 var(--b24-divider), -14px 0 10px -6px var(--b24-bg-surface); }
+/* телефон: длинные названия вкладок-шаблонов обрезаются многоточием, короткие остаются целиком */
+@media (max-width: 768px) {
+  .b24-composer .b24-tabs { gap: 12px; }
+  .b24-composer .b24-tabs__item { display: block; flex: 0 0 auto; max-width: 16ch; line-height: 38px; overflow: hidden; text-overflow: ellipsis; }
+  .b24-composer .b24-tabs__item[data-b24-composer-menu] { max-width: none; }
+}
 .b24-composer__body { padding: 10px 14px 12px; }
 .b24-composer__input {
   width: 100%;
