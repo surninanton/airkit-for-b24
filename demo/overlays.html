@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Окна и меню — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+  <style>
+    .demo-code { font-family: var(--b24-font-family-mono); font-size: 12px; background: var(--b24-bg-surface-2); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--b24-text-secondary); margin: 12px 0 0; }
+    .demo-json { margin: 0; max-height: 260px; overflow: auto; padding: 10px 12px; font: 12px/1.5 var(--b24-font-family-mono); white-space: pre; color: var(--b24-text-secondary); background: var(--b24-bg-surface-2); border-radius: 8px; }
+  </style>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1200px">
+    <div id="header"></div>
+    <!-- Overlays -->
+    <section class="b24-card demo-section">
+      <div class="b24-card__header"><h2 class="b24-card__title">Окна и уведомления</h2></div>
+      <div class="b24-card__body">
+        <div class="b24-row">
+          <button class="b24-btn b24-btn--primary" id="open-panel">Открыть слайдер</button>
+          <button class="b24-btn b24-btn--secondary" id="open-modal">Модальное окно</button>
+          <button class="b24-btn b24-btn--secondary" id="open-confirm">Подтверждение</button>
+          <button class="b24-btn b24-btn--tinted" id="toast-ok">Toast: успех</button>
+          <button class="b24-btn b24-btn--tinted-danger" id="toast-err">Toast: ошибка</button>
+          <button class="b24-btn b24-btn--plain" id="toast-undo">Toast с действием</button>
+        </div>
+        <div class="b24-row" style="margin-top:10px;align-items:center" id="result-row">
+          <button class="b24-btn b24-btn--success" id="result-ok">Результат: оплата успешна</button>
+          <button class="b24-btn b24-btn--danger" id="result-err">Результат: ошибка</button>
+          <button class="b24-btn b24-btn--secondary" id="result-warn">Результат: предупреждение</button>
+          <button class="b24-btn b24-btn--glass" id="result-glass" style="background:#1f3a6e">Стекло</button>
+          <span id="result-static" style="display:inline-flex;gap:10px;margin-left:auto"></span>
+        </div>
+        <pre class="demo-code">const ok = await B24UI.confirm('Удалить сделку?', { danger: true, okText: 'Удалить' });
+B24UI.toast('Сделка сохранена', { type: 'success' });
+B24UI.openSidePanel({ title: 'Сделка #42', content: node, air: true });</pre>
+      </div>
+    </section>
+
+    <section class="b24-card" id="sec-toasts">
+      <div class="b24-card__header"><h2 class="b24-card__title">Тосты подряд и подсказка</h2><span class="b24-card__subtitle">&nbsp;одинаковые тосты схлопываются, лишние — в очередь; popover с кнопками</span></div>
+      <div class="b24-card__body">
+        <div class="b24-row">
+          <button class="b24-btn b24-btn--secondary b24-btn--sm" id="toast-same">Тост 3 раза подряд</button>
+          <button class="b24-btn b24-btn--secondary b24-btn--sm" id="toast-many">Шесть разных тостов</button>
+          <button class="b24-btn b24-btn--secondary b24-btn--sm" id="popover-btn">Подсказка с кнопками</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="b24-card" id="ctx-section">
+      <div class="b24-card__header"><h2 class="b24-card__title">Контекстное меню, палитра, таблетка, шапка оболочки</h2><span class="b24-card__subtitle">&nbsp;contextMenu · createColors · createSegmented · b24-shell__search</span></div>
+      <div class="b24-card__body" style="display:flex; flex-direction:column; gap:16px">
+        <div id="ctx-area" tabindex="0" style="padding:20px; border:1px dashed var(--b24-border-field); border-radius:8px; text-align:center; user-select:none; -webkit-user-select:none">Правая кнопка или долгое нажатие (≈600 мс) — контекстное меню</div>
+        <div class="b24-text-sm" id="ctx-out">—</div>
+        <div id="palette"></div>
+        <div id="brands"></div>
+        <div id="fake-shell" style="background: var(--b24-air-bg-color, #1f4ea8); border-radius:10px; padding:0">
+          <div class="b24-shell__header" style="position:relative; min-height:56px; border-radius:10px">
+            <h1 class="b24-shell__title" id="fake-title">Приложение для доставки пиццы и роллов — очень длинный заголовок страницы</h1>
+            <div class="b24-shell__search b24-shell__search--collapsible" id="fake-search">
+              <div class="b24-shell__search-field"><input class="b24-input b24-input--glass" placeholder="Поиск по заказам" aria-label="Поиск по заказам"></div>
+            </div>
+          </div>
+        </div>
+        <div id="fake-shell2" style="background: var(--b24-air-bg-color, #1f4ea8); border-radius:10px">
+          <div class="b24-shell__header" style="position:relative; min-height:56px; border-radius:10px">
+            <h1 class="b24-shell__title b24-shell__title--lg" id="fake-title2">Заказы</h1>
+            <div class="b24-shell__search b24-shell__search--collapsible-mobile" id="fake-search2">
+              <div class="b24-shell__search-field"><div id="fake-filter" data-no-auto></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  
+  
+  B24UI.createPageHeader(document.getElementById('header'), { title: 'Окна и меню', extra: [themeTabs] });
+  document.getElementById('theme-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    B24UI.setTheme(b.dataset.theme);
+    document.querySelectorAll('#theme-tabs .b24-tabs__item').forEach((x) => x.classList.toggle('is-active', x === b));
+  });
+  // Слайдер
+  document.getElementById('open-panel').addEventListener('click', () => {
+    const content = B24UI.html(`
+      <div class="b24-stack" style="--b24-gap:16px">
+        <div class="b24-stages">
+          <button class="b24-stages__item is-done" style="--stage-color:#2fc6f6">Новая</button>
+          <button class="b24-stages__item is-current" style="--stage-color:#2fc6f6">В работе</button>
+          <button class="b24-stages__item">Счёт</button>
+          <button class="b24-stages__item">Завершить</button>
+        </div>
+        <div class="b24-grid" style="--b24-grid-min:280px">
+          <div class="b24-card"><div class="b24-card__body">
+            <h4 class="b24-section-title">О сделке</h4>
+            <div class="b24-props">
+              <div class="b24-prop"><span class="b24-prop__label">Сумма</span><span class="b24-prop__value">150 000 ₽</span></div>
+              <div class="b24-prop"><span class="b24-prop__label">Клиент</span><span class="b24-prop__value"><a class="b24-link" href="#">ООО «Ромашка»</a></span></div>
+              <div class="b24-prop"><span class="b24-prop__label">Дата закрытия</span><span class="b24-prop__value">30.09.2026</span></div>
+            </div>
+          </div></div>
+          <div class="b24-card"><div class="b24-card__body">
+            <h4 class="b24-section-title">Таймлайн</h4>
+            <div class="b24-alert b24-alert--copilot"><div class="b24-alert__content">CoPilot подготовил резюме звонка.</div></div>
+          </div></div>
+        </div>
+        <button class="b24-btn b24-btn--secondary" id="nested">Открыть вложенный слайдер</button>
+      </div>`);
+    const footer = B24UI.html('<button class="b24-btn b24-btn--success">Сохранить</button><button class="b24-btn b24-btn--link" data-close>Отменить</button>');
+    const panel = B24UI.openSidePanel({ title: 'Поставка оборудования', content, footer, air: true });
+    panel.element.querySelector('[data-close]').addEventListener('click', () => panel.close());
+    panel.element.querySelector('#nested').addEventListener('click', () => B24UI.openSidePanel({ title: 'Контакт', content: 'Вложенная панель', width: 700 }));
+  });
+
+  document.getElementById('open-modal').addEventListener('click', () => {
+    B24UI.modal({
+      title: 'Настройки интеграции',
+      content: B24UI.html('<div class="b24-form"><div class="b24-field"><label class="b24-field__label">Webhook URL</label><input class="b24-input" value="https://example.bitrix24.ru/rest/1/xxx/" /></div><label class="b24-switch"><input type="checkbox" checked><span>Активна</span></label></div>'),
+      buttons: [
+        { text: 'Сохранить', variant: 'success', onClick: () => new Promise((r) => setTimeout(r, 800)) },
+        { text: 'Отмена', variant: 'link' },
+      ],
+    }).result.then(() => B24UI.toast('Окно закрыто'));
+  });
+  // результат операции: showResult + статичные иконки resultIconHtml
+  document.getElementById('result-ok').addEventListener('click', () => B24UI.showResult({ type: 'success', title: 'Оплата успешна', subtitle: '2 490 ₽ · Заказ №9061' }).then((r) => B24UI.toast(`Закрыто: ${r}`)));
+  document.getElementById('result-err').addEventListener('click', () => B24UI.showResult({ type: 'error', title: 'Оплата не прошла', subtitle: 'Банк отклонил карту', autoClose: 0, actions: [{ text: 'Повторить', variant: 'primary', onClick: () => new Promise((r) => setTimeout(r, 600)) }, { text: 'Отмена', variant: 'link' }] }));
+  document.getElementById('result-warn').addEventListener('click', () => B24UI.showResult({ type: 'warning', title: 'Чек не напечатан', subtitle: 'Оплата прошла, принтер не отвечает', autoClose: 5000 }));
+  document.getElementById('result-glass').addEventListener('click', () => B24UI.showResult({ type: 'success', title: 'Оплата успешна', subtitle: '2 490 ₽ · наличными', glass: true }));
+  document.getElementById('result-static').innerHTML = ['success', 'error', 'warning'].map((t) => B24UI.resultIconHtml(t, { size: 28, animate: false })).join('');
+  document.getElementById('open-confirm').addEventListener('click', async () => {
+    const ok = await B24UI.confirm('Сделка будет удалена без возможности восстановления.', { title: 'Удалить сделку?', okText: 'Удалить', danger: true });
+    B24UI.toast(ok ? 'Сделка удалена' : 'Отменено', { type: ok ? 'danger' : 'default' });
+  });
+  document.getElementById('toast-ok').addEventListener('click', () => B24UI.toast('Изменения сохранены', { type: 'success' }));
+  document.getElementById('toast-err').addEventListener('click', () => B24UI.toast('Не удалось связаться с порталом', { type: 'danger' }));
+  document.getElementById('toast-undo').addEventListener('click', () => B24UI.toast('Сделка перемещена в корзину', { action: { label: 'Отменить', onClick: () => B24UI.toast('Восстановлено', { type: 'success' }) } }));
+
+  document.getElementById('toast-same').addEventListener('click', () => { for (let i = 0; i < 3; i++) B24UI.toast('Синхронизация запущена'); });
+  document.getElementById('toast-many').addEventListener('click', () => { for (let i = 1; i <= 6; i++) B24UI.toast(`Обработана пачка ${i}`, { type: 'success' }); });
+  document.getElementById('popover-btn').addEventListener('click', (e) => {
+    B24UI.popover(e.currentTarget, { title: 'Новое: пробный запуск', text: 'Проверьте сопоставление на трёх строках, ничего не записывая в CRM.', actions: [{ label: 'Попробовать' }, { label: 'Позже', variant: 'plain' }] });
+  });
+
+  // общие пресеты: note — подпись, locked — без переименования и удаления, presetActions — «⋯» в настройке (⚙)
+  B24UI.createFilter(document.getElementById('fake-filter'), {
+    fields: [{ id: 'status', label: 'Статус', type: 'select', options: [{ value: 'new', label: 'Новый' }, { value: 'done', label: 'Готов' }] }], placeholder: 'Фильтр и поиск', glass: true,
+    presets: [
+      { id: 'all-new', name: 'Новые заказы', note: 'для всех', locked: true, values: { status: 'new' } },
+      { id: 'couriers', name: 'Готовы к выдаче', note: 'Курьеры, Операторы', locked: true, values: { status: 'done' } },
+      { id: 'mine', name: 'Мой фильтр', values: { status: 'done' } },
+    ],
+    presetActions: (p) => (p.locked ? [{ id: 'who', label: 'Для кого…', icon: 'users' }, { id: 'personal', label: 'Сделать личным' }] : [{ id: 'share', label: 'Поделиться', icon: 'users' }]),
+    onPresetAction: (id, p) => B24UI.toast(`${id}: ${p.name}`),
+  });
+
+  // контекстное меню
+  const ctxOut = document.getElementById('ctx-out');
+  B24UI.contextMenu(document.getElementById('ctx-area'), [
+    { title: 'Заказ № 4821' },
+    { label: 'Открыть', icon: 'eye', hint: 'Enter', onClick: () => { ctxOut.textContent = 'Открыть'; } },
+    { label: 'Копировать номер', icon: 'copy', onClick: () => { ctxOut.textContent = 'Копировать'; } },
+    { separator: true },
+    { label: 'Отменить заказ', icon: 'trash', danger: true, onClick: () => { ctxOut.textContent = 'Отменить'; } },
+    { label: 'Недоступно', disabled: true },
+    { separator: true },
+    { content: (close) => { const box = document.createElement('div'); B24UI.createColors(box, { colors: [{ value: '#2fc6f6', name: 'Голубой' }, { value: '#faa72c', name: 'Оранжевый' }, { value: '#ff5752', name: 'Красный' }, { value: '#1bce7b', name: 'Зелёный' }], custom: false, onChange: (c) => { ctxOut.textContent = `Цвет: ${c}`; close(); } }); return box; } },
+  ]);
+  B24UI.createColors(document.getElementById('palette'), { colors: ['#2fc6f6', '#0075ff', '#1bce7b', '#faa72c', '#ffd400', '#ffffff', '#ff5752', '#828b95'], value: '#ffd400', onChange: (c) => { ctxOut.textContent = `Цвет: ${c}`; } });
+  B24UI.createSegmented(document.getElementById('brands'), {
+    items: [{ value: 'tg', label: 'Telegram', icon: 'chat', color: '#2aabee' }, { value: 'vk', label: 'VK', icon: 'chat', color: '#0077ff' }, { value: 'max', label: 'MAX', icon: 'chat', color: '#7b4dff' }, { value: 'yellow', label: 'Сайт', icon: 'home', color: '#ffd400' }, { value: 'logo', label: 'Лого', src: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="9" fill="#e2793a"/></svg>'), color: '#e2793a' }],
+    value: 'tg', onChange: (v) => { ctxOut.textContent = `Канал: ${v}`; },
+  });
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>

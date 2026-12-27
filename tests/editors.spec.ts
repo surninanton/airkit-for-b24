@@ -6,8 +6,8 @@ const mapperValue = (page: Page, id = 'mapper') =>
     ?? JSON.parse(document.getElementById('mapper-json')!.textContent!).contact, id);
 const dealValue = async (page: Page) => JSON.parse((await page.locator('#mapper-json').textContent())!).deal;
 
-test('editors.html: без ошибок и горизонтальной прокрутки', async ({ page }) => {
-  const { errors } = await open(page, '/editors.html');
+test('lists.html: без ошибок и горизонтальной прокрутки', async ({ page }) => {
+  const { errors } = await open(page, '/lists.html');
   await page.waitForLoadState('networkidle');
   await noHorizontalScroll(page);
   expect(errors()).toEqual([]);
@@ -15,7 +15,7 @@ test('editors.html: без ошибок и горизонтальной прок
 
 test.describe('выпадающий список', () => {
   test('группы, поиск по коду, счётчик и своё значение', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     await page.locator('#combo .b24-combobox').click();
     const dialog = page.locator('.b24-dialog');
     await expect(dialog.locator('.b24-dialog__group')).toHaveText(['Системные', 'Пользовательские']);
@@ -32,7 +32,7 @@ test.describe('выпадающий список', () => {
   });
 
   test('select с data-creatable: своё значение уходит с формой', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     await page.locator('#chat + .b24-combobox').click();
     await page.keyboard.type('chat999');
     await page.keyboard.press('Enter');
@@ -43,7 +43,7 @@ test.describe('выпадающий список', () => {
 
 test.describe('повторяющиеся строки', () => {
   test('серверная форма: добавление, удаление и перенумерация имён', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     const form = page.locator('#phones-form');
     const add = form.locator('[data-b24-repeater-add]');
     await add.click();
@@ -60,7 +60,7 @@ test.describe('повторяющиеся строки', () => {
   });
 
   test('ключ → значение: пары, пустое состояние, JSON', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     const kv = page.locator('#kv');
     await kv.locator('.b24-repeater__add').click();
     await expect(kv.locator('.b24-kv__row')).toHaveCount(2);
@@ -76,7 +76,7 @@ test.describe('повторяющиеся строки', () => {
 
 test.describe('сопоставление полей', () => {
   test('строки из значения, шаблон и вставка колонки', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     const rows = page.locator('#mapper .b24-mapper__row');
     await expect(rows).toHaveCount(5);
     await expect(rows.nth(0).locator('.b24-mapper__template')).toHaveValue('Договор {{Номер договора}} — {{Фамилия}}');
@@ -95,7 +95,7 @@ test.describe('сопоставление полей', () => {
   });
 
   test('словарь значений: справочник, «нет в словаре» и смена типа без потери', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     const row = page.locator('#mapper .b24-mapper__row').nth(2);
     const btn = row.locator('.b24-mapper__transform');
     await expect(btn).toHaveClass(/is-configured/);
@@ -121,7 +121,7 @@ test.describe('сопоставление полей', () => {
   });
 
   test('поле без справочника — свободный ввод значений', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     const row = page.locator('#mapper .b24-mapper__row').nth(4);
     await row.locator('.b24-mapper__transform').click();
     await row.getByRole('radio', { name: 'Словарь значений' }).click();
@@ -140,7 +140,7 @@ test.describe('сопоставление полей', () => {
   });
 
   test('ошибки сервера по пути и дочерний экземпляр со своим списком полей', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/forms.html');
     await page.click('#show-errors');
     const rows = page.locator('#mapper .b24-repeater__row');
     await expect(rows.nth(1)).toHaveClass(/is-invalid/);
@@ -160,7 +160,7 @@ test.describe('сопоставление полей', () => {
 
 test.describe('таблица отчёта', () => {
   test('раскрытие строки, тон, «было → станет»', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     const btn = page.locator('[aria-controls="rep-1"]');
     const details = page.locator('#rep-1');
     await expect(details).toBeHidden();
@@ -180,7 +180,7 @@ test.describe('таблица отчёта', () => {
 
 test.describe('асинхронный поиск', () => {
   test('чип после выбора, поиск по номеру, крестик очищает', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     const host = page.locator('#combo-task');
     await expect(host.locator('.b24-combobox__chip')).toContainText('#1207');
     await expect(host.locator('.b24-combobox__chip-link')).toHaveAttribute('href', /tasks\/task\/view\/1207\//);
@@ -198,7 +198,7 @@ test.describe('асинхронный поиск', () => {
 
 test.describe('журнал', () => {
   test('страницы по курсору, фильтр уровней, контекст и стектрейс', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     const logs = page.locator('#logs');
     const entries = logs.locator('.b24-logs__entry');
     await expect(entries).toHaveCount(8);
@@ -223,7 +223,7 @@ test.describe('журнал', () => {
   });
 
   test('блок кода: тон строк', async ({ page }) => {
-    await open(page, '/editors.html');
+    await open(page, '/lists.html');
     await expect(page.locator('#code .b24-code__line.is-error')).toContainText('STAGE_ID');
     await expect(page.locator('#code [data-b24-copy]')).toHaveCount(1);
   });

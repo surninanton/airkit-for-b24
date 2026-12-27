@@ -8,11 +8,14 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { if (!sessionStorage.getItem('b24-test')) { localStorage.clear(); sessionStorage.setItem('b24-test', '1'); } });
   await open(page, '/index.html');
 });
+// после пересборки витрины таблица и канбан — на lists.html, даты — на forms.html, окна — на overlays.html
+const on = (path: string) => test.beforeEach(async ({ page }) => { await open(page, path); });
 
 const grid = (page: Page) => page.locator('table[data-b24-grid]');
 const ids = (page: Page) => grid(page).locator('tbody tr[data-id]:not([data-parent])').evaluateAll((rows) => rows.map((r) => (r as HTMLElement).dataset.id));
 
 test.describe('грид', () => {
+  on('/lists.html');
   test('сортировка по столбцу', async ({ page }) => {
     const sum = grid(page).locator('th[data-key="sum"]');
     await sum.click();
@@ -65,6 +68,7 @@ test.describe('грид', () => {
 });
 
 test.describe('подвал грида', () => {
+  on('/lists.html');
   test('без отметки — действия по фильтру и «Всего», с отметкой — групповые', async ({ page }) => {
     const bar = page.locator('.b24-grid-panel');
     await expect(bar).toBeVisible();
@@ -131,6 +135,7 @@ test.describe('подвал грида', () => {
 });
 
 test('getGrid и replaceRows для автоинициализированного грида', async ({ page }) => {
+  await open(page, '/lists.html');
   const res = await page.evaluate(async () => {
     const g = (window as unknown as { B24UI: { getGrid(sel: string): any } }).B24UI.getGrid('table[data-b24-grid]'); // eslint-disable-line @typescript-eslint/no-explicit-any
     await g.replaceRows('<tr data-id="900"><td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox"></label></td><td>Новая порция</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>', { hasMore: false, total: 1 });
@@ -166,6 +171,7 @@ test.describe('фильтр', () => {
 });
 
 test.describe('даты и время', () => {
+  on('/forms.html');
   test('календарь: выбор дня и Esc', async ({ page }) => {
     await page.locator('#dp-1').click();
     const cal = page.locator('.b24-calendar:visible');
@@ -234,6 +240,7 @@ test.describe('даты и время', () => {
 });
 
 test.describe('канбан', () => {
+  on('/lists.html');
   test('перетаскивание карточки в другую стадию', async ({ page }) => {
     const card = page.locator('#demo-kanban .b24-kanban-card[data-id="2"]');
     const target = page.locator('#demo-kanban .b24-kanban__column[data-column="work"] .b24-kanban__items');
@@ -250,6 +257,7 @@ test.describe('канбан', () => {
 });
 
 test.describe('окна', () => {
+  on('/overlays.html');
   test('модальное окно: фокус внутри, Esc закрывает, фокус возвращается', async ({ page }) => {
     const btn = page.locator('#open-modal');
     await btn.click();
@@ -285,7 +293,7 @@ test.describe('окна', () => {
 
 test.describe('во фрейме портала', () => {
   test('тост показывается у места клика, а не внизу всего контента', async ({ page }) => {
-    await page.evaluate(() => { document.body.innerHTML = '<iframe src="/index.html" style="width:1200px;height:800px;border:0"></iframe>'; });
+    await page.evaluate(() => { document.body.innerHTML = '<iframe src="/overlays.html" style="width:1200px;height:800px;border:0"></iframe>'; });
     const frame = page.frameLocator('iframe');
     await expect(frame.locator('#toast-ok')).toBeVisible({ timeout: 10000 });
     // autoFitFrame ставит этот класс, когда приложение открыто в портале (там есть BX24)

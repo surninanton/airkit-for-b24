@@ -152,7 +152,7 @@ test('грид: раскрываемые строки — дочерние tr[da
 });
 
 test('грид: демо — tfoot «Итого» под своим столбцом, дочерние строки сделки и сортировка держит их за родителем', async ({ page }) => {
-  const { errors } = await open(page, '/index.html');
+  const { errors } = await open(page, '/lists.html');
   const t = page.locator('table[data-b24-grid="demo-deals"]');
   await t.scrollIntoViewIfNeeded();
   const r = await t.evaluate((table) => {

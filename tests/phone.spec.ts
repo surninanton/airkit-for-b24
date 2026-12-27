@@ -766,7 +766,7 @@ test('карточка звонка выше тостов top-right: sticky-то
 });
 
 test('toast: умолчания позиции — setToastDefaults и B24UI_CONFIG.toast, опция вызова важнее', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/index.html');
   await page.evaluate(() => {
     const B = (window as any).B24UI;
     B.setToastDefaults({ position: 'top-right' });

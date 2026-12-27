@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { open, isMobile } from './helpers';
 
 test('редактор условий: строки из value, операторы по типу, «между» через полночь, смена поля сбрасывает оператор и значение, validate подсвечивает пустое, ×, unique, readonly, name', async ({ page }) => {
-  const { errors } = await open(page, '/controls.html');
+  const { errors } = await open(page, '/lists.html');
   const root = page.locator('#cond .b24-cond');
   const rows = root.locator('.b24-cond__row');
   const dialog = () => page.locator('.b24-dialog').last();

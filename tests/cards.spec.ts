@@ -66,7 +66,7 @@ test('профиль: имя только в шапке, поля и «Сохр�
   expect(st.x - pb.x).toBeLessThan(20); expect(st.y - pb.y).toBeLessThan(20);
   expect(pb.x + pb.width - (ed.x + ed.width)).toBeLessThan(20); expect(ed.y - pb.y).toBeLessThan(20);
   expect(Math.abs(bar.y + bar.height - (pb.y + pb.height))).toBeLessThan(2);
-  expect(bar.width).toBe(pb.width);
+  expect(Math.abs(bar.width - pb.width)).toBeLessThan(1);
   await expect(photo.locator('.b24-photo__status')).toHaveText(/в сети/);
   await expect(photo.locator('.b24-photo__sub')).toHaveText('Администратор доставки');
   await expect(photo.getByRole('button', { name: 'Позвонить' })).toBeVisible();

@@ -101,7 +101,7 @@ test('dragGesture: сортируемый список — перетаскив�
 
 test('dragGesture: столбец грида переносится мышью, клик после переноса не сортирует', async ({ page }) => {
   test.skip(((page.viewportSize()?.width ?? 1280) < 960), 'на телефоне заголовки грида в один экран не помещаются');
-  const { errors } = await open(page, '/index.html');
+  const { errors } = await open(page, '/lists.html');
   const table = page.locator('table[data-b24-grid="demo-deals"]');
   await table.scrollIntoViewIfNeeded();
   const keys = () => table.locator('thead th[data-key]').evaluateAll((ths) => ths.filter((t) => (t as HTMLElement).offsetParent !== null).map((t) => (t as HTMLElement).dataset.key));

@@ -4,7 +4,7 @@ import { open } from './helpers';
 type Api = typeof import('../src/js/index');
 
 test('канбан: длинная колонка прокручивает список, шапка и карточки не сжимаются', async ({ page }) => {
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   const res = await page.evaluate(() => {
     const B24UI = (window as unknown as { B24UI: Api }).B24UI;
     const host = document.createElement('div');
@@ -61,7 +61,7 @@ test('канбан: длинная колонка прокручивает сп�
 });
 
 test('канбан: DnD не навешивается дважды (data-b24-kanban + ручной вызов)', async ({ page }) => {
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   const board = page.locator('#demo-kanban');
   await board.scrollIntoViewIfNeeded();
   const moves = await page.evaluate(() => {
@@ -82,7 +82,7 @@ test('канбан: DnD не навешивается дважды (data-b24-kan
 });
 
 test('канбан: быстрое добавление — форма в узкой колонке, Enter сохраняет, Esc закрывает', async ({ page }) => {
-  const { errors } = await open(page, '/index.html');
+  const { errors } = await open(page, '/lists.html');
   const board = page.locator('#demo-kanban');
   await page.evaluate(() => document.getElementById('demo-kanban')!.style.setProperty('--b24-kanban-column-width', '160px'));
   const col = board.locator('[data-column="won"]');
@@ -118,7 +118,7 @@ test('канбан: быстрое добавление — форма в узк
 });
 
 test('выбор стадии: строка с прокруткой, текущая по центру, цвет текста по фону', async ({ page }) => {
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   const picker = page.locator('#demo-stage-picker');
   await picker.scrollIntoViewIfNeeded();
   await page.evaluate(() => { document.getElementById('demo-stage-picker')!.style.maxWidth = '240px'; });
@@ -175,7 +175,7 @@ test('боковая панель: сетка со строкой плашек �
 
 test('канбан: зоны сброса — полоса только во время перетаскивания, бросок вызывает onMove({to, zone}), отказ возвращает карточку', async ({ page }, info) => {
   test.skip(info.project.name === 'mobile', 'мышиный drag');
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   await page.evaluate(() => {
     const w = window as unknown as { B24UI: typeof import('../src/js/index'); moves: unknown[]; accept: boolean };
     w.moves = []; w.accept = true;
@@ -209,7 +209,7 @@ test('канбан: зоны сброса — полоса только во в�
 
 test('канбан: зона сброса — onMove вернул false, карточка на месте', async ({ page }, info) => {
   test.skip(info.project.name === 'mobile', 'мышиный drag');
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   await page.evaluate(() => {
     const w = window as unknown as { B24UI: typeof import('../src/js/index') };
     w.B24UI.enableKanbanDnd(document.getElementById('demo-kanban')!, { dropZones: [{ id: 'F', title: 'Выполнен' }], onMove: () => false });

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { open } from './helpers';
 
 test('результат операции: иконка с анимацией, заголовок и подзаголовок, прогресс автозакрытия, закрытие по таймеру, клику, Esc, Enter и кнопке', async ({ page }) => {
-  const { errors } = await open(page, '/index.html');
+  const { errors } = await open(page, '/overlays.html');
   const dlg = page.locator('.b24-result');
   // успех с анимацией и автозакрытием
   await page.locator('#result-ok').click();
@@ -69,7 +69,7 @@ test('результат операции: иконка с анимацией, �
 
 test('результат операции: prefers-reduced-motion — знак без анимации', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, '/index.html');
+  await open(page, '/overlays.html');
   await page.locator('#result-ok').click();
   const icon = page.locator('.b24-result .b24-result-icon');
   await expect(icon).not.toHaveClass(/is-animated/);

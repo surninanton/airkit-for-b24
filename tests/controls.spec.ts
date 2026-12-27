@@ -1,15 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { open, noHorizontalScroll, isMobile } from './helpers';
 
-test('controls.html: без ошибок и горизонтальной прокрутки', async ({ page }) => {
-  const { errors } = await open(page, '/controls.html');
+test('forms.html: без ошибок и горизонтальной прокрутки', async ({ page }) => {
+  const { errors } = await open(page, '/forms.html');
   await page.waitForLoadState('networkidle');
   await noHorizontalScroll(page);
   expect(errors()).toEqual([]);
 });
 
 test('карточки-радио, группа чекбоксов, сегменты', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/forms.html');
   const card = page.locator('.b24-radio-card').filter({ has: page.locator('.b24-radio-card__title', { hasText: /^Обновлять$/ }) });
   await card.click();
   expect(await card.locator('input').isChecked()).toBe(true);
@@ -28,7 +28,7 @@ test('карточки-радио, группа чекбоксов, сегмен
 });
 
 test('ползунки и выбор цвета', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/forms.html');
   const out = page.locator('#batch + .b24-range-field__value');
   await expect(out).toHaveText('50 строк');
   await page.locator('#batch').fill('200');
@@ -47,7 +47,7 @@ test('ползунки и выбор цвета', async ({ page }) => {
 });
 
 test('секрет, ошибки сервера по полям', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/forms.html');
   const key = page.locator('#mb-key');
   await expect(key).toHaveAttribute('type', 'password');
   await expect(key).toHaveValue('');
@@ -65,7 +65,7 @@ test('секрет, ошибки сервера по полям', async ({ page 
 });
 
 test('дерево: клавиатура и выбор', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/lists.html');
   const tree = page.locator('.b24-tree');
   await expect(tree.locator('[role="treeitem"][aria-selected="true"]')).toHaveCount(1);
   await tree.locator('.b24-tree__node').first().focus();
@@ -82,7 +82,7 @@ test('дерево: клавиатура и выбор', async ({ page }) => {
 });
 
 test('аккордеон: открыт один на уровне', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/index.html');
   const items = page.locator('.b24-card .b24-accordion > details[name="acc"]');
   await items.nth(1).locator('> summary').click();
   await expect(items.nth(1)).toHaveAttribute('open', '');
@@ -90,7 +90,7 @@ test('аккордеон: открыт один на уровне', async ({ pag
 });
 
 test('тосты: одинаковые склеиваются, видимых не больше четырёх', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   await page.click('#toast-same');
   await expect(page.locator('.b24-toast', { hasText: 'Синхронизация запущена' })).toHaveCount(1);
   await expect(page.locator('.b24-toast__count')).toHaveText('×3');
@@ -100,13 +100,14 @@ test('тосты: одинаковые склеиваются, видимых н
 
 test('подсказка с кнопками и обучение', async ({ page }) => {
   test.skip(isMobile(page), 'на десктопе');
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   await page.click('#popover-btn');
   const pop = page.locator('.b24-popover');
   await expect(pop).toContainText('Новое: пробный запуск');
   await pop.getByRole('button', { name: 'Позже' }).click();
   await expect(pop).toHaveCount(0);
 
+  await open(page, '/forms.html'); // обучение — на странице форм
   await page.click('#tour-btn');
   await expect(page.locator('.b24-spotlight')).toBeVisible();
   await expect(page.locator('.b24-popover__step')).toHaveText('1 из 3');
@@ -119,13 +120,13 @@ test('подсказка с кнопками и обучение', async ({ page
 });
 
 test('мелочи: множественное число и ссылки CRM', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/index.html');
   await expect(page.locator('#plural-out')).toHaveText('1 запись · 2 записи · 5 записей · 11 записей · 21 запись · 1 234 записи');
   await expect(page.locator('#crm-out')).toHaveText('/crm/deal/details/15/  /crm/contact/details/7/  /crm/type/128/details/42/  https://example.bitrix24.ru/crm/type/31/details/5/');
 });
 
 test('toast: onClick по тексту и иконке, sticky не вытесняется, Esc не закрывает, иконка у действия', async ({ page }) => {
-  const { errors } = await open(page, '/controls.html');
+  const { errors } = await open(page, '/index.html');
   await page.evaluate(() => {
     const B = (window as any).B24UI;
     (window as any).__log = [];

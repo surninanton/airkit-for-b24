@@ -16,7 +16,7 @@ test.describe('липкая шапка таблиц', () => {
     page.evaluate(() => Math.round(document.querySelector('.b24-shell__header')!.getBoundingClientRect().bottom));
 
   test('грид из демо: шапка встаёт под шапку оболочки, закреплённый столбец и панель не ломаются', async ({ page }) => {
-    const { errors } = await open(page, '/index.html');
+    const { errors } = await open(page, '/lists.html');
     await addShellHeader(page);
     const wrap = page.locator('table[data-b24-grid="demo-deals"]').locator('xpath=..');
     const table = page.locator('table[data-b24-grid="demo-deals"]');
@@ -76,7 +76,7 @@ test.describe('липкая шапка таблиц', () => {
   });
 
   test('initGrid({ stickyHead: false }) не включает липкую шапку; повторный initGrid не дублирует', async ({ page }) => {
-    const { errors } = await open(page, '/index.html');
+    const { errors } = await open(page, '/lists.html');
     await addShellHeader(page);
     const r = await page.evaluate(() => {
       const table = document.querySelector<HTMLTableElement>('table[data-b24-grid="demo-deals"]')!;

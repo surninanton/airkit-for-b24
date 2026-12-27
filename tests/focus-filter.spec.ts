@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { open } from './helpers';
 
 test('поля ввода: при фокусе нет системной обводки, фокус виден рамкой и кольцом', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/forms.html');
   const input = page.locator('input.b24-input').first();
   await input.scrollIntoViewIfNeeded();
   await input.focus();

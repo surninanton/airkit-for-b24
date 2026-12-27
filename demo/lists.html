@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Выбор и списки — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+  <style>
+    .demo-code { font-family: var(--b24-font-family-mono); font-size: 12px; background: var(--b24-bg-surface-2); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--b24-text-secondary); margin: 12px 0 0; }
+    .demo-json { margin: 0; max-height: 260px; overflow: auto; padding: 10px 12px; font: 12px/1.5 var(--b24-font-family-mono); white-space: pre; color: var(--b24-text-secondary); background: var(--b24-bg-surface-2); border-radius: 8px; }
+  </style>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1200px">
+    <div id="header"></div>
+    <!-- Table -->
+    <section class="b24-demo-section">
+      <div class="b24-table-wrap">
+        <table class="b24-table" data-b24-sortable data-b24-grid="demo-deals" data-row-open>
+          <thead>
+            <tr>
+              <th class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" data-b24-check-all aria-label="Выбрать все" /></label></th>
+              <th data-key="title" aria-sort="none" data-pinned>Сделка</th>
+              <th data-key="stage" aria-sort="none">Стадия</th>
+              <th data-key="sum" aria-sort="none" class="b24-table__num" data-edit="number">Сумма</th>
+              <th data-key="owner">Ответственный</th>
+              <th data-key="created" aria-sort="descending" data-width="150">Создана</th>
+              <th data-key="note" data-edit="text">Заметка</th>
+              <th data-key="close" data-edit="date">Закрытие</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-id="101">
+              <td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" aria-label="Выбрать" /></label></td>
+              <td><a href="#">Поставка оборудования</a><div class="b24-table__muted">Первичная</div></td>
+              <td><span class="b24-stage-mini" style="--stage-color:#39a8ef"><span class="b24-stage-mini__bar"><i class="is-done"></i><i class="is-done"></i><i></i><i></i><i></i></span><span class="b24-stage-mini__label">Подготовка документов</span></span></td>
+              <td class="b24-table__num" data-sort-value="150000" data-value="150000">150 000 ₽</td>
+              <td><span class="b24-user"><span class="b24-avatar b24-avatar--sm" style="--b24-avatar-bg:#1bce7b">ДЛ</span><a class="b24-user__name" href="#">Дмитрий Лесников</a></span></td>
+              <td data-sort-value="3">2 минуты назад</td>
+              <td data-value="Уточнить комплектацию">Уточнить комплектацию</td>
+              <td>30.10.2026</td>
+            </tr>
+            <tr data-id="101-1" data-parent="101" data-actions="">
+              <td class="b24-table__cell-check"></td>
+              <td>Счёт № 12 выставлен<div class="b24-table__muted">Срок оплаты — 5 дней</div></td>
+              <td></td>
+              <td class="b24-table__num" data-sort-value="150000">150 000 ₽</td>
+              <td>Дмитрий Лесников</td>
+              <td data-sort-value="3">2 минуты назад</td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr data-id="101-2" data-parent="101" data-actions="">
+              <td class="b24-table__cell-check"></td>
+              <td>Коммерческое предложение отправлено</td>
+              <td></td>
+              <td class="b24-table__num" data-sort-value="0"></td>
+              <td>Дмитрий Лесников</td>
+              <td data-sort-value="4">вчера</td>
+              <td></td>
+              <td></td>
+            </tr>
+            <tr data-id="102" data-action-labels='{"edit":"Перезвонить"}' data-action-icons='{"edit":"phone"}'>
+              <td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" aria-label="Выбрать" /></label></td>
+              <td><a href="#">Входящий звонок</a> <span class="b24-badge b24-badge--danger b24-badge--sm">Пропущен</span><div class="b24-table__muted">Повторное обращение</div></td>
+              <td><span class="b24-stage-mini" style="--stage-color:#ff5752"><span class="b24-stage-mini__bar"><i class="is-done"></i><i></i><i></i><i></i><i></i></span><span class="b24-stage-mini__label">Новая заявка</span></span></td>
+              <td class="b24-table__num" data-sort-value="0" data-value="0">0 ₽</td>
+              <td><span class="b24-user"><span class="b24-avatar b24-avatar--sm" style="--b24-avatar-bg:#f85e9e">ЕР</span><a class="b24-user__name" href="#">Елена Ракитина</a></span></td>
+              <td data-sort-value="2">1 минуту назад</td>
+              <td data-value=""></td>
+              <td>15.11.2026</td>
+            </tr>
+            <tr data-id="103" data-actions="open,copy">
+              <td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" aria-label="Выбрать" /></label></td>
+              <td><a href="#">Годовая лицензия</a><div class="b24-table__muted">Продление</div></td>
+              <td><span class="b24-stage-mini" style="--stage-color:#1bce7b"><span class="b24-stage-mini__bar"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i></span><span class="b24-stage-mini__label">Сделка успешна</span></span></td>
+              <td class="b24-table__num" data-sort-value="1290000" data-value="1290000">1 290 000 ₽</td>
+              <td><span class="b24-user"><span class="b24-avatar b24-avatar--sm" style="--b24-avatar-bg:#853af5">ВБ</span><a class="b24-user__name" href="#">Вероника Белозёрова</a></span></td>
+              <td data-sort-value="1">вчера</td>
+              <td data-value="Продление на 2 года">Продление на 2 года</td>
+              <td></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td class="b24-table__cell-check"></td>
+              <td>Итого</td>
+              <td></td>
+              <td class="b24-table__num">1 440 000 ₽</td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+        <script type="application/json">
+        { "rowActions": [
+            { "id": "open", "label": "Открыть", "icon": "eye" },
+            { "id": "edit", "label": "Редактировать", "icon": "edit" },
+            { "id": "copy", "label": "Копировать", "icon": "copy" },
+            { "id": "delete", "label": "Удалить", "icon": "trash", "danger": true } ],
+          "groupActions": [
+            { "id": "stage", "label": "Сменить стадию", "variant": "secondary" },
+            { "id": "export", "label": "Выгрузить", "variant": "secondary", "icon": "download" },
+            { "id": "delete", "label": "Удалить", "variant": "tinted-danger", "icon": "trash", "confirm": "Удалить отмеченные сделки ({n})?" },
+            { "id": "export-filter", "label": "Выгрузить всё по фильтру ({total})", "variant": "secondary", "icon": "download", "when": "none" },
+            { "id": "delete-filter", "label": "Удалить по фильтру ({total})", "variant": "tinted-danger", "icon": "trash", "when": "none", "confirm": "Удалить все сделки по фильтру ({total})?" } ],
+          "total": 137,
+          "pagination": { "page": 1, "pageSize": 20, "mode": "both" } }
+        </script>
+      </div>
+    </section>
+
+    <!-- Kanban -->
+    <section class="b24-stack">
+      <h2 class="b24-h3" style="color:#fff">Канбан <span class="b24-text-sm" style="opacity:.7;font-weight:400">— перетаскивайте карточки; Alt+стрелки с клавиатуры</span></h2>
+      <div class="b24-kanban" data-b24-kanban id="demo-kanban" style="height:460px">
+        <section class="b24-kanban__column" data-column="new" data-color="#2fc6f6">
+          <header class="b24-kanban__header"><span class="b24-kanban__title">Новая заявка</span><span class="b24-kanban__count">2</span></header>
+          <div class="b24-kanban__total"><span>150 000 ₽</span></div>
+          <button class="b24-kanban__add b24-kanban__add--round" aria-label="Быстрое добавление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="b24-kanban__items">
+            <div class="b24-kanban-card" data-id="1" tabindex="0">
+              <a class="b24-kanban-card__title" href="#">Поставка оборудования</a>
+              <span class="b24-kanban-card__price">150 000 ₽</span>
+              <span class="b24-kanban-card__field"><span class="b24-kanban-card__label">Клиент</span><span class="b24-kanban-card__value"><a class="b24-link" href="#">ООО «Ромашка»</a></span></span>
+              <span class="b24-kanban-card__footer"><span>+ Дело</span><span>5 минут</span></span>
+            </div>
+            <div class="b24-kanban-card" data-id="2" tabindex="0" style="--card-accent:#ff5752">
+              <span class="b24-kanban-card__title">Входящий звонок</span>
+              <span class="b24-kanban-card__price">0 ₽</span>
+              <span><span class="b24-badge b24-badge--danger b24-badge--sm">Пропущен</span></span>
+              <span class="b24-kanban-card__footer"><span>+ Дело</span><span>вчера</span></span>
+            </div>
+          </div>
+        </section>
+        <section class="b24-kanban__column" data-column="work" data-color="#faa72c">
+          <header class="b24-kanban__header"><span class="b24-kanban__title">В работе</span><span class="b24-kanban__count">1</span></header>
+          <div class="b24-kanban__total"><span>1 290 000 ₽</span></div>
+          <button class="b24-kanban__add b24-kanban__add--round" aria-label="Быстрое добавление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="b24-kanban__items">
+            <div class="b24-kanban-card" data-id="3" tabindex="0">
+              <span class="b24-kanban-card__title">Годовая лицензия</span>
+              <span class="b24-kanban-card__price">1 290 000 ₽</span>
+              <span class="b24-kanban-card__field"><span class="b24-kanban-card__label">Ответственный</span><span class="b24-kanban-card__value">Вероника Белозёрова</span></span>
+              <span class="b24-kanban-card__footer"><span>+ Дело</span><span>12 сен</span></span>
+            </div>
+          </div>
+        </section>
+        <section class="b24-kanban__column" data-column="won" data-color="#1bce7b">
+          <header class="b24-kanban__header"><span class="b24-kanban__title">Сделка успешна</span><span class="b24-kanban__count">0</span></header>
+          <div class="b24-kanban__total"><span>0 ₽</span></div>
+          <button class="b24-kanban__add b24-kanban__add--round" aria-label="Быстрое добавление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="b24-kanban__items"></div>
+        </section>
+        <section class="b24-kanban__column" data-column="lost" data-color="#ff5752">
+          <header class="b24-kanban__header"><span class="b24-kanban__title">Провалена</span><span class="b24-kanban__count">0</span></header>
+          <div class="b24-kanban__total"><span>0 ₽</span></div>
+          <button class="b24-kanban__add b24-kanban__add--round" aria-label="Быстрое добавление"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+          <div class="b24-kanban__items"></div>
+        </section>
+      </div>
+      <p class="b24-text-sm" style="color:#fff;opacity:.8;margin:0">«+» под шапкой — быстрое добавление: Enter — сохранить и ввести ещё, Esc — закрыть.</p>
+      <div class="b24-card">
+        <div class="b24-card__header"><h3 class="b24-card__title">Выбор стадии</h3><span class="b24-card__subtitle">&nbsp;B24UI.stagePicker — одна строка с прокруткой, текущая стадия по центру</span></div>
+        <div class="b24-card__body b24-rows">
+          <div id="demo-stage-picker" style="max-width:420px"></div>
+          <span class="b24-text-sm b24-text-secondary" id="demo-stage-value"></span>
+        </div>
+      </div>
+      <pre class="demo-code">B24UI.enableKanbanQuickAdd(board, {
+  fields: [{ name: 'title', placeholder: 'Название', required: true }, { name: 'sum', placeholder: 'Сумма', type: 'number' }],
+  onSave: async (values, columnId) =&gt; { await api.add(values, columnId); },   // false или исключение — форма остаётся
+});
+B24UI.stagePicker(el, { stages: [{ id: 'new', title: 'Новая', color: '#2fc6f6' }, …], value: 'work', onChange: (id) =&gt; save(id) });</pre>
+    </section>
+
+    <!-- Selectors & uploader: всё внутри обычной <form> -->
+    <section class="b24-card">
+      <div class="b24-card__header"><h2 class="b24-card__title">Выбор и файлы</h2><span class="b24-card__subtitle">&nbsp;обычная &lt;form&gt; — значения уходят в PHP как есть</span></div>
+      <div class="b24-card__body">
+        <form class="b24-form" id="demo-form" onsubmit="return false">
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <label class="b24-field__label" for="cb-source">Источник (select с поиском)</label>
+              <select class="b24-select" id="cb-source" name="SOURCE_ID" data-b24-combobox>
+                <option value="">Не выбрано</option>
+                <option value="CALL">Звонок</option>
+                <option value="WEB" data-subtitle="Форма на лендинге">Сайт</option>
+                <option value="EMAIL">E-mail</option>
+                <optgroup label="Реклама"><option value="YANDEX">Яндекс.Директ</option><option value="VK">VK Реклама</option></optgroup>
+                <optgroup label="Мессенджеры"><option value="TG">Telegram</option><option value="WA">WhatsApp</option><option value="MAX">MAX</option></optgroup>
+              </select>
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="cb-tags">Теги (multiple)</label>
+              <select class="b24-select" id="cb-tags" name="TAGS[]" multiple data-b24-combobox data-placeholder="Добавьте теги">
+                <option value="vip" selected>VIP</option><option value="repeat">Повторная</option><option value="yandex" selected>Яндекс</option><option value="partner">Партнёр</option>
+              </select>
+            </div>
+          </div>
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <span class="b24-field__label">Ответственный</span>
+              <div data-b24-entity-selector>
+                <script type="application/json">
+                { "name": "ASSIGNED_BY_ID", "selected": [{ "id": 1, "entityId": "user", "title": "Дмитрий Лесников", "subtitle": "Руководитель отдела продаж" }],
+                  "items": [
+                    { "id": 1, "entityId": "user", "title": "Дмитрий Лесников", "subtitle": "Руководитель отдела продаж" },
+                    { "id": 2, "entityId": "user", "title": "Елена Ракитина", "subtitle": "Менеджер" },
+                    { "id": 3, "entityId": "user", "title": "Вероника Белозёрова", "subtitle": "Старший менеджер" },
+                    { "id": 4, "entityId": "user", "title": "Олег Тихомиров", "subtitle": "Менеджер" }
+                  ] }
+                </script>
+              </div>
+            </div>
+            <div class="b24-field">
+              <span class="b24-field__label">Наблюдатели (сотрудники и отделы)</span>
+              <div data-b24-entity-selector>
+                <script type="application/json">
+                { "name": "OBSERVERS", "multiple": true, "valueFormat": "key",
+                  "tabs": [{ "id": "users", "title": "Сотрудники", "icon": "users" }, { "id": "departments", "title": "Отделы", "icon": "department" }],
+                  "items": [
+                    { "id": 2, "entityId": "user", "title": "Елена Ракитина", "subtitle": "Менеджер", "tab": "users" },
+                    { "id": 3, "entityId": "user", "title": "Вероника Белозёрова", "subtitle": "Старший менеджер", "tab": "users" },
+                    { "id": 5, "entityId": "user", "title": "Вера Полянская", "subtitle": "Маркетолог", "tab": "users" },
+                    { "id": 10, "entityId": "department", "title": "Отдел продаж", "subtitle": "7 сотрудников", "tab": "departments" },
+                    { "id": 11, "entityId": "department", "title": "Маркетинг", "subtitle": "3 сотрудника", "tab": "departments" }
+                  ] }
+                </script>
+              </div>
+            </div>
+          </div>
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <span class="b24-field__label">Документы (уходят с формой)</span>
+              <div data-b24-uploader data-name="DOCS" data-accept=".pdf,.doc,.docx,.xlsx,image/*" data-max-size="10"></div>
+            </div>
+            <div class="b24-field">
+              <span class="b24-field__label">Фото (плитки, одно)</span>
+              <div data-b24-uploader data-name="PHOTO" data-accept="image/*" data-single data-view="grid"></div>
+            </div>
+          </div>
+          <div class="b24-form-actions"><button class="b24-btn b24-btn--success" type="submit" id="demo-form-submit">Отправить</button></div>
+          <pre class="demo-code" id="form-output">Нажмите «Отправить» — здесь будет FormData, как её получит PHP ($_POST / $_FILES)</pre>
+        </form>
+      </div>
+    </section>
+
+    <section class="b24-grid" style="--b24-grid-min: min(420px, 100%); align-items: start">
+      <div class="b24-card">
+        <div class="b24-card__header"><div><h2 class="b24-card__title">Выпадающий список</h2><div class="b24-card__subtitle">Группы по префиксу UF_, поиск по коду, «N из M», своё значение</div></div></div>
+        <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+          <div class="b24-field"><label class="b24-field__label">Поле сделки (createCombobox)</label><div id="combo"></div><div class="b24-field__hint">Попробуйте найти «UF_» или «stage»</div></div>
+          <div class="b24-field"><label class="b24-field__label">Справочник не загрузился — сохранено «сырое» значение</label><div id="combo-raw"></div></div>
+          <div class="b24-field"><label class="b24-field__label">Задача Битрикс24 (поиск на сервере, чип после выбора)</label><div id="combo-task"></div><div class="b24-field__hint">Введите часть названия или номер задачи, например 1207</div></div>
+          <div class="b24-field"><label class="b24-field__label" for="chat">ID чата для уведомлений (select + data-creatable)</label>
+            <select class="b24-select" id="chat" name="chat" data-b24-combobox data-creatable data-counter>
+              <option value="">Выберите чат</option>
+              <option value="chat101" data-subtitle="chat101">Продажи — общий</option>
+              <option value="chat204" data-subtitle="chat204">Интеграции</option>
+              <option value="chat377" data-subtitle="chat377">Руководители</option>
+            </select></div>
+        </div>
+      </div>
+      <div class="b24-card" id="sec-tree">
+        <div class="b24-card__header"><h2 class="b24-card__title">Дерево</h2><span class="b24-card__subtitle" id="tree-out"></span></div>
+        <div class="b24-card__body"><div id="tree"></div></div>
+      </div>
+    </section>
+
+    <section class="b24-card" id="cond-section">
+      <div class="b24-card__header"><h2 class="b24-card__title">Редактор условий</h2><span class="b24-card__subtitle">&nbsp;createConditionBuilder — строки «условие · оператор · значение», все через И</span></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: 12px">
+        <div id="cond"></div>
+        <div class="b24-row"><button type="button" class="b24-btn b24-btn--secondary b24-btn--sm" id="cond-validate">Проверить</button><span class="b24-text-sm" id="cond-out" style="overflow-wrap:anywhere">—</span></div>
+      </div>
+    </section>
+
+    <section class="b24-card">
+      <div class="b24-card__header"><div><h2 class="b24-card__title">Отчёт о пробной синхронизации</h2><div class="b24-card__subtitle">Тон строки, раскрытие деталей, «было → станет», чипы-ссылки, выбор прямо в ячейке</div></div></div>
+      <div class="b24-table-wrap">
+        <table class="b24-table" id="report">
+          <thead><tr><th class="b24-table__cell-expand" aria-label="Подробности"></th><th>Строка Metabase</th><th>Сделка</th><th>Изменения</th><th>Статус</th></tr></thead>
+          <tbody>
+            <tr class="is-success">
+              <td class="b24-table__cell-expand"><button class="b24-table__expander" type="button" aria-expanded="false" aria-controls="rep-1" aria-label="Показать подробности"></button></td>
+              <td>Договор 2026-114</td>
+              <td><a class="b24-chip" href="#"><span class="b24-chip__id">#4812</span><span>Договор 2026-114 — Соколова</span></a></td>
+              <td id="diff-1"></td>
+              <td><span class="b24-badge b24-badge--success">Совпадает</span></td>
+            </tr>
+            <tr class="b24-table__details" id="rep-1" hidden><td colspan="5"><ul class="b24-diff-list" id="diff-1-all"></ul></td></tr>
+            <tr class="is-warning">
+              <td class="b24-table__cell-expand"><button class="b24-table__expander" type="button" aria-expanded="false" aria-controls="rep-2" aria-label="Показать подробности"></button></td>
+              <td>Договор 2026-117</td>
+              <td><div class="b24-chips"><a class="b24-chip" href="#"><span class="b24-chip__id">#4815</span><span>Петренко</span></a><a class="b24-chip" href="#"><span class="b24-chip__id">#4902</span><span>Петренко (дубль)</span></a></div></td>
+              <td>
+                <div class="b24-cell-choice" role="group" aria-label="Какую сделку оставить">
+                  <span class="b24-cell-choice__title">Найдено две сделки — какую обновлять?</span>
+                  <label class="b24-check"><input type="radio" name="keep-2" value="4815" checked><span>#4815, создана 12.09</span></label>
+                  <label class="b24-check"><input type="radio" name="keep-2" value="4902"><span>#4902, создана 30.09</span></label>
+                  <div class="b24-cell-choice__actions"><button class="b24-btn b24-btn--primary b24-btn--xs" type="button">Применить</button></div>
+                </div>
+              </td>
+              <td><span class="b24-badge b24-badge--warning">Дубль</span></td>
+            </tr>
+            <tr class="b24-table__details" id="rep-2" hidden><td colspan="5">Поиск по полю UF_CRM_CONTRACT_NO нашёл две сделки. Выбор запомнится для следующих запусков.</td></tr>
+            <tr class="is-danger">
+              <td class="b24-table__cell-expand"><button class="b24-table__expander" type="button" aria-expanded="false" aria-controls="rep-3" aria-label="Показать подробности"></button></td>
+              <td>Договор 2026-120</td>
+              <td><span class="b24-table__muted">не создана</span></td>
+              <td id="diff-3"></td>
+              <td><span class="b24-badge b24-badge--danger">Ошибка</span></td>
+            </tr>
+            <tr class="b24-table__details" id="rep-3" hidden><td colspan="5">Стадии «signed_late» нет в словаре значений, а действие для отсутствующих — «Остановить с ошибкой».</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="b24-card">
+      <div class="b24-card__header"><div><h2 class="b24-card__title">Журнал синхронизации</h2><div class="b24-card__subtitle">Фильтр уровней, раскрытие контекста и стектрейса, копирование, «Загрузить ещё»</div></div></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+        <div id="logs"></div>
+        <div id="code"></div>
+      </div>
+    </section>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  
+  
+  B24UI.createPageHeader(document.getElementById('header'), { title: 'Выбор и списки', extra: [themeTabs] });
+  document.getElementById('theme-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    B24UI.setTheme(b.dataset.theme);
+    document.querySelectorAll('#theme-tabs .b24-tabs__item').forEach((x) => x.classList.toggle('is-active', x === b));
+  });
+  // Канбан: пересчёт счётчиков, отмена переноса в «Провалена» через confirm
+  const board = document.getElementById('demo-kanban');
+  const recount = () => board.querySelectorAll('.b24-kanban__column').forEach((col) => {
+    col.querySelector('.b24-kanban__count').textContent = col.querySelectorAll('.b24-kanban-card').length;
+  });
+  board.addEventListener('b24:kanban-move', recount);
+  // Быстрое добавление: «+» под шапкой колонки
+  let nextId = 100;
+  B24UI.enableKanbanQuickAdd(board, {
+    fields: [{ name: 'title', placeholder: 'Название', required: true }, { name: 'sum', placeholder: 'Сумма, ₽', type: 'number' }],
+    onSave: (v, columnId) => new Promise((resolve) => setTimeout(() => {
+      const card = B24UI.h('div', { class: 'b24-kanban-card', 'data-id': String(nextId++), tabindex: '0' },
+        B24UI.h('span', { class: 'b24-kanban-card__title' }, v.title),
+        v.sum ? B24UI.h('span', { class: 'b24-kanban-card__price' }, Number(v.sum).toLocaleString('ru-RU') + ' ₽') : null);
+      board.querySelector(`[data-column="${columnId}"] .b24-kanban__items`).prepend(card);
+      recount();
+      resolve();
+    }, 300)),
+  });
+  // Выбор стадии
+  const stageOut = document.getElementById('demo-stage-value');
+  B24UI.stagePicker(document.getElementById('demo-stage-picker'), {
+    stages: [
+      { id: 'new', title: 'Новая заявка', color: '#2fc6f6' }, { id: 'call', title: 'Звонок', color: '#9dcf00' },
+      { id: 'meet', title: 'Собеседование', color: '#ffe86b' }, { id: 'work', title: 'В работе', color: '#faa72c' },
+      { id: 'offer', title: 'Оффер', color: '#c3a9ff' }, { id: 'won', title: 'Принят', color: '#1bce7b' },
+      { id: 'reserve', title: 'Резерв', color: '#00bdb5' }, { id: 'lost', title: 'Отказ', color: '#ff5752' },
+    ],
+    value: 'work',
+    onChange: (id) => { stageOut.textContent = 'Стадия: ' + id; },
+  });
+
+  // Форма → что получит PHP
+  document.getElementById('demo-form').addEventListener('submit', () => {
+    const fd = new FormData(document.getElementById('demo-form'));
+    const lines = [];
+    for (const [k, v] of fd.entries()) lines.push(`${k} = ${v instanceof File ? `[файл ${v.name}, ${v.size} байт]` : v}`);
+    document.getElementById('form-output').textContent = lines.join('\n') || '(пусто)';
+  });
+
+  // Грид: действия строки и групповые
+  document.addEventListener('b24:row-action', (e) => B24UI.toast(`Строка #${e.detail.id}: ${e.detail.action}`));
+  // клик по строке грида — открыть запись (data-row-open; с tr[data-href] переход по ссылке)
+  document.addEventListener('b24:row-open', (e) => B24UI.toast(`Открыть сделку #${e.detail.id}${e.detail.newTab ? ' в новой вкладке' : ''}`));
+  document.addEventListener('b24:group-action', (e) => B24UI.toast(`${e.detail.action}: ${e.detail.ids.join(', ')}`, { type: e.detail.action === 'delete' ? 'danger' : 'default' }));
+
+
+  // Грид: сохранение ячейки «на сервере»
+  document.getElementById('demo-kanban') && document.addEventListener('b24:cell-edit', (e) => {
+    const { key, value, resolve, reject } = e.detail;
+    e.preventDefault();
+    setTimeout(() => {
+      if (key === 'sum') {
+        const n = Number(String(value).replace(/\s/g, '').replace(',', '.'));
+        if (n > 10000000) return reject('Сервер: сумма больше 10 000 000 ₽ требует согласования');
+        resolve(n.toLocaleString('ru-RU') + ' ₽');
+      } else resolve();
+      B24UI.toast('Сохранено', { type: 'success' });
+    }, 400);
+  });
+
+  // подвал грида: страницы и «Показать ещё» — в демо строки сочиняются на лету
+  document.addEventListener('b24:page-change', (e) => B24UI.toast(`Страница ${e.detail.page}: сервер отдал бы следующие ${e.detail.pageSize} строк`));
+  document.addEventListener('b24:page-size-change', (e) => B24UI.toast(`На странице: ${e.detail.pageSize}`));
+  let extraId = 200;
+  document.addEventListener('b24:load-more', (e) => {
+    const rows = Array.from({ length: 3 }, () => { const id = extraId++; return `<tr data-id="${id}">
+      <td class="b24-table__cell-check"><label class="b24-check"><input type="checkbox" aria-label="Выбрать" /></label></td>
+      <td><a href="#">Сделка #${id}</a><div class="b24-table__muted">Догружена</div></td><td>—</td>
+      <td class="b24-table__num" data-sort-value="${id * 1000}" data-value="${id * 1000}">${(id * 1000).toLocaleString('ru-RU')} ₽</td>
+      <td>—</td><td data-sort-value="0">только что</td><td data-value=""></td><td></td></tr>`; }).join('');
+    e.detail.respond(new Promise((r) => setTimeout(() => r({ rows, hasMore: extraId < 209 }), 300)));
+  });
+
+  const out = document.getElementById('tree-out');
+  B24UI.createTree(document.getElementById('tree'), {
+    select: 'multiple', ariaLabel: 'Структура компании', expanded: ['hq'], selected: ['sales'],
+    items: [
+      { id: 'hq', label: 'Кедр Софт', icon: 'company', count: 24, children: [
+        { id: 'sales', label: 'Отдел продаж', icon: 'department', count: 9, children: [{ id: 'sales-ekb', label: 'Екатеринбург', count: 6 }, { id: 'sales-msk', label: 'Москва', count: 3 }] },
+        { id: 'dev', label: 'Разработка', icon: 'department', count: 11 },
+        { id: 'support', label: 'Поддержка', icon: 'department', count: 4 },
+      ] },
+    ],
+    onSelect: (ids) => { out.textContent = `Выбрано: ${ids.join(', ')}`; },
+  });
+
+  // редактор условий: каталог полей с группами, значение, проверка
+  window.__cond = B24UI.createConditionBuilder(document.getElementById('cond'), {
+    fields: [
+      { id: 'shift_end', label: 'Конец смены', type: 'time', group: 'Смена' },
+      { id: 'shift_hours', label: 'Длительность смены, ч', type: 'number', min: 0, step: 0.5, group: 'Смена' },
+      { id: 'shift_kind', label: 'Курьерская смена', type: 'select', group: 'Смена', options: [{ value: 'main', label: 'Основа' }, { value: 'boost', label: 'Усиление' }] },
+      { id: 'attend', label: 'Отметка выхода', type: 'multiselect', group: 'Сотрудник', options: [{ value: 'ontime', label: 'Вовремя' }, { value: 'late', label: 'Опоздал' }, { value: 'absent', label: 'Не вышел' }] },
+      { id: 'birthday', label: 'День рождения', type: 'event', group: 'Сотрудник' },
+      { id: 'weekday', label: 'День недели', type: 'multiselect', group: 'Календарь', options: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((l, i) => ({ value: String(i + 1), label: l })) },
+      { id: 'holiday', label: 'Праздник', type: 'boolean', group: 'Календарь' },
+      { id: 'revenue', label: 'Выручка суток, ₽', type: 'money', group: 'Точка' },
+      { id: 'comment', label: 'Комментарий смены', type: 'text', group: 'Смена' },
+    ],
+    value: [{ field: 'shift_end', op: 'gte', value: '21:00' }, { field: 'weekday', op: 'in', value: ['6', '7'] }],
+    onChange: (v) => { document.getElementById('cond-out').textContent = JSON.stringify(v); },
+  });
+  document.getElementById('cond-validate').addEventListener('click', () => {
+    const r = window.__cond.validate();
+    document.getElementById('cond-out').textContent = r.ok ? 'Ок: ' + JSON.stringify(window.__cond.getValue()) : 'Ошибки: ' + r.errors.map((e) => `${e.index + 1}: ${e.message}`).join('; ');
+  });
+
+  const dealFields = [
+    ['TITLE', 'Название'], ['STAGE_ID', 'Стадия'], ['OPPORTUNITY', 'Сумма'], ['CURRENCY_ID', 'Валюта'], ['ASSIGNED_BY_ID', 'Ответственный'],
+    ['SOURCE_ID', 'Источник'], ['COMMENTS', 'Комментарий'], ['BEGINDATE', 'Дата начала'], ['CLOSEDATE', 'Дата завершения'],
+    ['UF_CRM_CITY', 'Город'], ['UF_CRM_CONTRACT_NO', 'Номер договора'], ['UF_CRM_SUM_WORDS', 'Сумма прописью'], ['UF_CRM_CLIENT_GEN', 'Клиент (родительный падеж)'],
+    ...Array.from({ length: 14 }, (_, i) => [`UF_CRM_FIELD_${i + 1}`, `Доп. поле ${i + 1}`]),
+  ].map(([value, label]) => ({ value, label, subtitle: value }));
+
+  B24UI.createCombobox(document.getElementById('combo'), {
+    items: dealFields, value: 'STAGE_ID', counter: true, creatable: true,
+    groupBy: (i) => (i.value.startsWith('UF_') ? 'Пользовательские' : 'Системные'),
+  });
+  B24UI.createCombobox(document.getElementById('combo-raw'), { items: [], value: 'UF_CRM_1712345678', creatable: true, placeholder: 'Поле' });
+
+  document.getElementById('diff-1').innerHTML = B24UI.diffHtml(1250000, 1250000, { field: 'Сумма' });
+  document.getElementById('diff-1-all').innerHTML = [
+    B24UI.diffHtml(1250000, 1250000, { field: 'Сумма' }), B24UI.diffHtml('В работе', 'Сделка успешна', { field: 'Стадия' }), B24UI.diffHtml('', 'Екатеринбург', { field: 'Город' }),
+  ].map((x) => `<li>${x}</li>`).join('');
+  document.getElementById('diff-3').innerHTML = B24UI.diffHtml('Новая', 'signed_late', { field: 'Стадия' });
+
+  const tasks = [[1201, 'Выгрузить отчёт для бухгалтерии'], [1207, 'Проверить синхронизацию договоров'], [1213, 'Настроить воронку «Тендеры»'], [1220, 'Созвон с поддержкой Metabase'], [1302, 'Обновить шаблон счёта']]
+    .map(([id, title]) => ({ value: String(id), label: title, meta: `#${id}`, href: `/company/personal/user/1/tasks/task/view/${id}/` }));
+  const delay = (v, signal) => new Promise((res, rej) => { const t = setTimeout(() => res(v), 300); signal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('abort')); }); });
+  B24UI.createCombobox(document.getElementById('combo-task'), {
+    display: 'chip', placeholder: 'Найти задачу',
+    items: [tasks[1]], value: '1207',
+    load: (q, signal) => delay(tasks.filter((t) => t.label.toLowerCase().includes(q.toLowerCase())).slice(0, 20), signal),
+    loadById: (id, signal) => delay(tasks.find((t) => t.value === id) ?? null, signal),
+  });
+
+  const delayLog = (v, signal) => new Promise((res, rej) => { const t = setTimeout(() => res(v), 300); signal.addEventListener('abort', () => { clearTimeout(t); rej(new Error('abort')); }); });
+  // журнал: 23 записи, страницы по 8, курсор — номер записи
+  const allLogs = Array.from({ length: 23 }, (_, i) => {
+    const level = ['info', 'info', 'debug', 'warning', 'error'][i % 5];
+    const at = new Date(Date.UTC(2026, 9, 2, 7, 30 - i, 5));
+    return {
+      id: i + 1, time: at.toISOString(), level,
+      message: level === 'error' ? `Не удалось обновить сделку #${4800 + i}: стадия не найдена` : level === 'warning' ? `Пачка ${i}: 2 строки пропущены (нет значения в словаре)` : level === 'debug' ? `crm.deal.list: 50 записей за 312 мс` : `Пачка ${i} обработана: создано 3, обновлено 12`,
+      context: level === 'debug' ? undefined : { batch: i, rows: 50, mapping: { STAGE_ID: 'signed_late' }, ok: level === 'info', duration_ms: 1840 + i * 7 },
+      trace: level === 'error' ? `App\\Exceptions\\SyncException: Stage not found\n#0 app/Services/DealWriter.php(118): App\\Services\\StageResolver->resolve('signed_late')\n#1 app/Jobs/SyncBatch.php(64): App\\Services\\DealWriter->write(Array)\n#2 vendor/laravel/framework/src/Illuminate/Bus/Dispatcher.php(128): App\\Jobs\\SyncBatch->handle()` : undefined,
+    };
+  });
+  B24UI.createLogViewer(document.getElementById('logs'), {
+    height: 340,
+    load: ({ cursor, levels, signal }) => delayLog((() => {
+      const rows = allLogs.filter((l) => levels.includes(l.level));
+      const from = cursor ?? 0;
+      return { items: rows.slice(from, from + 8), next: from + 8 < rows.length ? from + 8 : null };
+    })(), signal),
+  });
+  document.getElementById('code').innerHTML = B24UI.codeHtml([
+    'Поле            Metabase        Bitrix24',
+    { text: 'TITLE           Договор 114     Договор 114', tone: 'success' },
+    { text: 'OPPORTUNITY     1 250 000       1 200 000', tone: 'warning' },
+    { text: 'STAGE_ID        signed_late     —', tone: 'error' },
+  ]);
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>

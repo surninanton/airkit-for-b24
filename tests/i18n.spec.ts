@@ -13,31 +13,34 @@ const english = async (page: Page, path: string) => {
 test.beforeEach(({ page }) => { test.skip(isMobile(page), 'язык не зависит от ширины'); });
 
 test('редакторы: повторитель, сопоставление, журнал по-английски', async ({ page }) => {
-  await english(page, '/editors.html');
+  await english(page, '/forms.html');
   await expect(page.locator('#kv .b24-repeater__remove').first()).toHaveAttribute('aria-label', 'Delete row');
   const rule = page.locator('#mapper .b24-mapper__rule select').first();
   await expect(rule.locator('option').first()).toHaveText('Always overwrite');
   await page.locator('#mapper .b24-mapper__transform').nth(2).click();
   await expect(page.locator('#mapper').getByRole('radio', { name: 'Value mapping' })).toBeVisible();
+  await english(page, '/lists.html');
   await expect(page.locator('#logs .b24-logs__more')).toHaveText('Load more');
   await expect(page.locator('#logs .b24-logs__count')).toHaveText(/^Shown: 8$/);
 });
 
 test('компоненты приложения: календарь, окно, фильтр', async ({ page }) => {
-  await english(page, '/index.html');
+  await english(page, '/forms.html');
   await page.locator('#dp-1').click();
   await expect(page.locator('.b24-calendar:visible .b24-calendar__weekday').first()).toHaveText(/^Mo$/);
   await expect(page.locator('.b24-calendar:visible .b24-calendar__title')).toContainText(/September|October|November|December|January|February|March|April|May|June|July|August/);
   await page.keyboard.press('Escape');
+  await english(page, '/overlays.html');
   await page.click('#open-confirm');
   await expect(page.locator('.b24-modal:visible').getByRole('button', { name: 'Cancel' })).toBeVisible();
   await page.keyboard.press('Escape');
+  await english(page, '/index.html');
   await page.locator('#demo-filter .b24-filter__icon[aria-haspopup]').click();
   await expect(page.locator('.b24-filter-popup').getByRole('button', { name: 'Search' })).toBeVisible();
 });
 
 test('setLocale и свой словарь', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/index.html');
   const out = await page.evaluate(async (path) => {
     const m = await import(path);
     const before = m.t('Сохранить');

@@ -3,7 +3,7 @@ import { open } from './helpers';
 
 test.describe('открытие записи кликом по строке грида', () => {
   test('клик по строке — b24:row-open; ссылки, чекбокс и редактируемые ячейки не открывают', async ({ page }) => {
-    const { errors } = await open(page, '/index.html');
+    const { errors } = await open(page, '/lists.html');
     await page.evaluate(() => {
       (window as unknown as { opened: string[] }).opened = [];
       document.addEventListener('b24:row-open', (e) => (window as unknown as { opened: string[] }).opened.push((e as CustomEvent).detail.id));
@@ -47,7 +47,7 @@ test.describe('открытие записи кликом по строке гр
 
 test.describe('оценка звёздами', () => {
   test('клик, наведение, клавиатура, скрытое поле, сброс; только показ', async ({ page }) => {
-    const { errors } = await open(page, '/controls.html');
+    const { errors } = await open(page, '/forms.html');
     const rating = page.locator('#demo-rating .b24-rating');
     const input = page.locator('#demo-rating input[name="rating"]');
     await expect(rating).toHaveAttribute('role', 'slider');
@@ -82,7 +82,7 @@ test.describe('оценка звёздами', () => {
 
 test.describe('автоинициализация содержимого окон', () => {
   test('modal() и openSidePanel() оживляют data-b24-* из <template>; autoInit: false — нет; без двойной инициализации', async ({ page }) => {
-    const { errors } = await open(page, '/controls.html');
+    const { errors } = await open(page, '/forms.html');
     const res = await page.evaluate(async () => {
       const B24UI = (window as unknown as { B24UI: typeof import('../src/js/index') }).B24UI;
       const tpl = document.createElement('template');

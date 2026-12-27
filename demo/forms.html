@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ru" data-b24-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Формы и ввод — B24 UI</title>
+  <script type="module">import '../src/styles/index.css';</script>
+  <style>
+    .demo-code { font-family: var(--b24-font-family-mono); font-size: 12px; background: var(--b24-bg-surface-2); border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; color: var(--b24-text-secondary); margin: 12px 0 0; }
+    .demo-json { margin: 0; max-height: 260px; overflow: auto; padding: 10px 12px; font: 12px/1.5 var(--b24-font-family-mono); white-space: pre; color: var(--b24-text-secondary); background: var(--b24-bg-surface-2); border-radius: 8px; }
+  </style>
+</head>
+<body class="b24-root">
+<div class="b24-app b24-app--air">
+  <div class="b24-page" style="--b24-page-max: 1200px">
+    <div id="header"></div>
+    <!-- Forms -->
+    <section class="b24-card demo-section">
+      <div class="b24-card__header"><h2 class="b24-card__title">Формы</h2></div>
+      <div class="b24-card__body">
+        <form class="b24-form" onsubmit="return false">
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <label class="b24-field__label b24-field__label--required" for="f-name">Название сделки</label>
+              <input class="b24-input" id="f-name" placeholder="Например, Поставка оборудования" />
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="f-sum">Сумма</label>
+              <div class="b24-input-group">
+                <input class="b24-input" id="f-sum" inputmode="decimal" value="150 000" />
+                <span class="b24-input-group__addon">₽</span>
+              </div>
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="f-funnel">Воронка</label>
+              <select class="b24-select" id="f-funnel">
+                <option>Общая</option><option>Оптовые продажи</option><option>Розница</option>
+              </select>
+            </div>
+          </div>
+          <div class="b24-form-row">
+            <div class="b24-field b24-field--error">
+              <label class="b24-field__label" for="f-mail">E-mail</label>
+              <input class="b24-input" id="f-mail" value="info@" aria-invalid="true" />
+              <div class="b24-field__error">Введите корректный адрес</div>
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="f-dis">Ответственный</label>
+              <input class="b24-input" id="f-dis" value="Дмитрий Лесников" disabled />
+              <div class="b24-field__hint">Назначается роботом</div>
+            </div>
+            <div class="b24-field">
+              <span class="b24-field__label">Теги</span>
+              <div class="b24-row" style="min-height:34px">
+                <span class="b24-tag"><span class="b24-tag__text">Яндекс</span><button class="b24-tag__remove" data-b24-dismiss aria-label="Удалить"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></span>
+                <span class="b24-tag"><span class="b24-tag__text">Повторная</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="b24-field">
+            <label class="b24-field__label" for="f-comment">Комментарий</label>
+            <textarea class="b24-textarea" id="f-comment" placeholder="Напишите комментарий…"></textarea>
+          </div>
+          <div class="b24-row" style="--b24-gap:20px">
+            <label class="b24-check"><input type="checkbox" checked /><span>Повторная сделка</span></label>
+            <label class="b24-check"><input type="checkbox" /><span>Доступна всем<span class="b24-check__desc">Видят все сотрудники</span></span></label>
+            <label class="b24-check"><input type="radio" name="r" checked /><span>Физлицо</span></label>
+            <label class="b24-check"><input type="radio" name="r" /><span>Юрлицо</span></label>
+            <label class="b24-switch"><input type="checkbox" checked /><span>Уведомлять</span></label>
+            <label class="b24-switch b24-switch--success"><input type="checkbox" /><span>Автозапуск</span></label>
+          </div>
+          <div class="b24-form-actions">
+            <button class="b24-btn b24-btn--success">Сохранить</button>
+            <button class="b24-btn b24-btn--link" type="reset">Отменить</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- DatePicker -->
+    <section class="b24-card">
+      <div class="b24-card__header"><h2 class="b24-card__title">Выбор даты</h2></div>
+      <div class="b24-card__body">
+        <div class="b24-form-row">
+          <div class="b24-field">
+            <label class="b24-field__label" for="dp-1">Дата</label>
+            <div class="b24-input-group b24-datepicker">
+              <input class="b24-input" id="dp-1" name="date" data-b24-datepicker value="24.09.2026" />
+              <span class="b24-input-group__icon" data-b24-datepicker-toggle><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span>
+            </div>
+          </div>
+          <div class="b24-field">
+            <label class="b24-field__label" for="dp-2">Дата и время</label>
+            <input class="b24-input" id="dp-2" data-b24-datepicker data-time />
+          </div>
+          <div class="b24-field">
+            <label class="b24-field__label" for="dp-3">Период (одно поле)</label>
+            <input class="b24-input" id="dp-3" data-b24-datepicker="range" />
+          </div>
+          <div class="b24-field">
+            <label class="b24-field__label" for="dp-4">С … по (два поля, не раньше сегодня)</label>
+            <div class="b24-filter-popup__field-row">
+              <input class="b24-input" id="dp-4" data-b24-datepicker data-b24-to="#dp-5" data-min="today" />
+              <span class="b24-filter-popup__sep">—</span>
+              <input class="b24-input" id="dp-5" aria-label="по" />
+            </div>
+          </div>
+        </div>
+        <pre class="demo-code">&lt;input class="b24-input" name="date" data-b24-datepicker&gt;
+&lt;input class="b24-input" data-b24-datepicker="range"&gt;
+&lt;input class="b24-input" data-b24-datepicker data-time data-min="01.09.2026"&gt;</pre>
+      </div>
+    </section>
+
+    <!-- Расписание: timepicker + multi -->
+    <section class="b24-card">
+      <div class="b24-card__header"><h2 class="b24-card__title">Расписание</h2><span class="b24-card__subtitle">&nbsp;timepicker и multi — значения уходят обычными полями формы</span></div>
+      <div class="b24-card__body">
+        <form class="b24-form" id="schedule-form" onsubmit="return false">
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <label class="b24-field__label" for="sch-from">Действует с — по</label>
+              <div class="b24-filter-popup__field-row">
+                <input class="b24-input" id="sch-from" name="DATE_FROM" data-b24-datepicker data-b24-to="#sch-to" value="01.10.2026" />
+                <span class="b24-filter-popup__sep">—</span>
+                <input class="b24-input" id="sch-to" name="DATE_TO" aria-label="по" value="31.12.2026" />
+              </div>
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="sch-repeat">Повторять</label>
+              <select class="b24-select" id="sch-repeat" name="REPEAT">
+                <option value="daily">Каждый день</option><option value="weekdays" selected>По будням</option><option value="weekly">По дням недели</option>
+              </select>
+            </div>
+          </div>
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <span class="b24-field__label">Время запуска (до 6 в сутки)</span>
+              <div data-b24-multi data-type="time" data-name="TIMES" data-max="6" data-step="15" data-values="14:30, 09:00"></div>
+              <span class="b24-field__hint">«+ Добавить» → выберите время или введите «930», «9:30», «09.30». Backspace в пустом поле удаляет последнее</span>
+            </div>
+            <div class="b24-field">
+              <span class="b24-field__label">Дни недели</span>
+              <div data-b24-multi data-type="select" data-name="DAYS">
+                <option value="1" selected>Пн</option><option value="2">Вт</option><option value="3" selected>Ср</option><option value="4">Чт</option><option value="5">Пт</option><option value="6">Сб</option><option value="7">Вс</option>
+              </div>
+            </div>
+          </div>
+          <div class="b24-form-row">
+            <div class="b24-field">
+              <label class="b24-field__label" for="tp-1">Одно время (шаг 15)</label>
+              <input class="b24-input" id="tp-1" name="TIME" data-b24-timepicker value="10:00" />
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="tp-2">Рабочие часы 08:00–20:00, шаг 5</label>
+              <input class="b24-input" id="tp-2" name="TIME_WORK" data-b24-timepicker data-step="5" data-min="08:00" data-max="20:00" />
+            </div>
+            <div class="b24-field">
+              <label class="b24-field__label" for="tp-3">Любые минуты (data-strict="false")</label>
+              <input class="b24-input" id="tp-3" name="TIME_FREE" data-b24-timepicker data-strict="false" />
+            </div>
+          </div>
+          <div class="b24-form-actions"><button class="b24-btn b24-btn--success" type="submit" id="schedule-submit">Сохранить правило</button></div>
+          <pre class="demo-code" id="schedule-output">Нажмите «Сохранить правило» — здесь будет то, что получит сервер</pre>
+        </form>
+      </div>
+    </section>
+
+    <section class="b24-card" id="sec-cards">
+      <div class="b24-card__header"><h2 class="b24-card__title">Карточки-радио</h2></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+        <div class="b24-radio-cards" role="radiogroup" aria-label="Тип синхронизации">
+          <label class="b24-radio-card"><input type="radio" name="kind" value="create" checked><span class="b24-radio-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="b24-radio-card__title">Создавать</span><span class="b24-radio-card__desc">Новая сделка на каждую строку</span></label>
+          <label class="b24-radio-card" style="--b24-radio-card-color: #1bce7b"><input type="radio" name="kind" value="update"><span class="b24-radio-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 12a7 7 0 0 1 12-5l2 2M19 12a7 7 0 0 1-12 5l-2-2M19 4v5h-5M5 20v-5h5"/></svg></span><span class="b24-radio-card__title">Обновлять</span><span class="b24-radio-card__desc">Ищет сделку по ключу и меняет поля</span></label>
+          <label class="b24-radio-card" style="--b24-radio-card-color: #a77bde"><input type="radio" name="kind" value="upsert"><span class="b24-radio-card__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg></span><span class="b24-radio-card__title">Создавать или обновлять</span><span class="b24-radio-card__desc">Нет сделки — создаст, есть — обновит</span></label>
+        </div>
+        <div class="b24-radio-cards" style="--b24-radio-card-min: 160px" role="radiogroup" aria-label="Движок документов">
+          <label class="b24-radio-card"><input type="radio" name="engine" value="b24" checked><span class="b24-radio-card__title">Шаблоны Битрикс24</span><span class="b24-radio-card__desc">documentgenerator</span></label>
+          <label class="b24-radio-card"><input type="radio" name="engine" value="docx"><span class="b24-radio-card__title">DOCX</span><span class="b24-radio-card__desc">Свой шаблон Word</span></label>
+          <label class="b24-radio-card"><input type="radio" name="engine" value="pdf" disabled><span class="b24-radio-card__title">PDF</span><span class="b24-radio-card__desc">Скоро</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="b24-grid" style="--b24-grid-min: min(400px, 100%); align-items: start">
+      <div class="b24-card" id="sec-pipes">
+        <div class="b24-card__header"><h2 class="b24-card__title">Группа чекбоксов</h2></div>
+        <div class="b24-card__body">
+          <div class="b24-check-group" data-b24-check-group role="group" aria-label="Воронки">
+            <div class="b24-check-group__head"><span class="b24-check-group__count"></span><button type="button" class="b24-check-group__link" data-b24-check-group-all>все</button><button type="button" class="b24-check-group__link" data-b24-check-group-none>очистить</button></div>
+            <div class="b24-check-group__list" style="--b24-check-group-h: 160px">
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="0" checked><span>Общая<span class="b24-check-group__id">#0</span></span></label>
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="1" checked><span>Повторные продажи<span class="b24-check-group__id">#1</span></span></label>
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="3"><span>Обучение<span class="b24-check-group__id">#3</span></span></label>
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="5"><span>Партнёры<span class="b24-check-group__id">#5</span></span></label>
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="7"><span>Тендеры<span class="b24-check-group__id">#7</span></span></label>
+              <label class="b24-check"><input type="checkbox" name="cat[]" value="9" disabled><span>Архив<span class="b24-check-group__id">#9</span></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="b24-card">
+        <div class="b24-card__header"><h2 class="b24-card__title">Переключатели и ползунки</h2></div>
+        <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+          <div class="b24-segmented" role="radiogroup" aria-label="Период">
+            <label><input type="radio" name="period" value="day"><span>День</span></label>
+            <label><input type="radio" name="period" value="week" checked><span>Неделя</span></label>
+            <label><input type="radio" name="period" value="month"><span>Месяц</span></label>
+          </div>
+          <div class="b24-field"><label class="b24-field__label" for="batch">Размер пачки</label>
+            <div class="b24-range-field"><input type="range" class="b24-range" id="batch" min="10" max="500" step="10" value="50" data-b24-range data-suffix=" строк"><span class="b24-range-field__value"></span></div></div>
+          <div class="b24-field"><span class="b24-field__label">Рабочие часы</span>
+            <div class="b24-range-field"><div class="b24-range-pair" data-b24-range data-suffix=":00" style="flex: 1">
+              <input type="range" class="b24-range" min="0" max="24" value="9" aria-label="С">
+              <input type="range" class="b24-range" min="0" max="24" value="18" aria-label="До">
+            </div><span class="b24-range-field__value"></span></div></div>
+          <div class="b24-field"><span class="b24-field__label">Цвет стадии</span>
+            <div class="b24-colors" data-b24-colors role="radiogroup" aria-label="Цвет стадии">
+              <label class="b24-colors__swatch" style="--c:#2fc6f6"><input type="radio" name="color" value="#2fc6f6" checked aria-label="Голубой"></label>
+              <label class="b24-colors__swatch" style="--c:#0075ff"><input type="radio" name="color" value="#0075ff" aria-label="Синий"></label>
+              <label class="b24-colors__swatch" style="--c:#1bce7b"><input type="radio" name="color" value="#1bce7b" aria-label="Зелёный"></label>
+              <label class="b24-colors__swatch" style="--c:#faa72c"><input type="radio" name="color" value="#faa72c" aria-label="Оранжевый"></label>
+              <label class="b24-colors__swatch" style="--c:#ff5752"><input type="radio" name="color" value="#ff5752" aria-label="Красный"></label>
+              <label class="b24-colors__swatch" style="--c:#a77bde"><input type="radio" name="color" value="#a77bde" aria-label="Фиолетовый"></label>
+              <label class="b24-colors__custom" title="Свой цвет"><input type="color" value="#e66f9b"></label>
+            </div></div>
+          <div class="b24-field"><span class="b24-field__label" id="rating-label">Оценка ответа поддержки</span>
+            <div class="b24-row" style="--b24-gap: var(--b24-space-md)">
+              <div id="demo-rating" data-b24-rating data-name="rating" data-value="0" data-max="5" data-label="Оценка ответа поддержки"></div>
+              <span class="b24-text-sm b24-text-secondary" id="rating-out">Не оценено</span>
+            </div></div>
+          <div class="b24-field"><span class="b24-field__label">Только показ</span>
+            <div class="b24-row"><div data-b24-rating data-value="4" data-readonly data-size="sm"></div><span class="b24-text-sm b24-text-secondary">4 из 5</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="b24-grid" style="--b24-grid-min: min(400px, 100%); align-items: start">
+      <form class="b24-card" id="api-form" action="#" novalidate>
+        <div class="b24-card__header"><div><h2 class="b24-card__title">Секреты и ошибки сервера</h2><div class="b24-card__subtitle">applyServerErrors раскладывает ответ 422 по полям</div></div></div>
+        <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+          <div class="b24-field"><label class="b24-field__label" for="mb-key">Ключ API Metabase</label>
+            <div class="b24-secret" data-b24-secret data-saved><input class="b24-input" id="mb-key" name="metabase[api_key]"></div><div class="b24-field__hint"></div></div>
+          <div class="b24-field"><label class="b24-field__label" for="hook">Вебхук Битрикс24</label>
+            <div class="b24-secret" data-b24-secret><input class="b24-input" id="hook" name="bitrix[webhook]" value="https://example.bitrix24.ru/rest/1/abc123/"></div></div>
+          <div class="b24-field"><label class="b24-field__label" for="chat-id">Чат для уведомлений</label><input class="b24-input" id="chat-id" name="notify[chat_id]" value="chat0"></div>
+          <div class="b24-row"><button class="b24-btn b24-btn--primary" type="submit">Сохранить</button><span class="b24-text-sm" id="missed"></span></div>
+        </div>
+      </form>
+      <form class="b24-card" action="#" id="phones-form">
+        <div class="b24-card__header"><div><h2 class="b24-card__title">Повторяющиеся строки в серверной форме</h2><div class="b24-card__subtitle">&lt;template&gt; + data-b24-repeater, имена rows[0][…] перенумеровываются</div></div></div>
+        <div class="b24-card__body">
+          <div class="b24-repeater" data-b24-repeater data-max="5">
+            <div class="b24-repeater__list">
+              <div class="b24-repeater__row">
+                <div class="b24-repeater__fields">
+                  <select class="b24-select b24-select--sm" name="phones[0][type]" aria-label="Тип"><option value="WORK" selected>Рабочий</option><option value="MOBILE">Мобильный</option></select>
+                  <input class="b24-input b24-input--sm" name="phones[0][value]" value="+7 900 000-00-01" aria-label="Телефон">
+                </div>
+                <button class="b24-repeater__remove" type="button" data-b24-repeater-remove aria-label="Удалить телефон"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+              </div>
+            </div>
+            <div class="b24-repeater__empty" hidden>Телефонов нет</div>
+            <template>
+              <div class="b24-repeater__row">
+                <div class="b24-repeater__fields">
+                  <select class="b24-select b24-select--sm" name="phones[__i__][type]" aria-label="Тип"><option value="WORK">Рабочий</option><option value="MOBILE" selected>Мобильный</option></select>
+                  <input class="b24-input b24-input--sm" name="phones[__i__][value]" placeholder="+7" aria-label="Телефон">
+                </div>
+                <button class="b24-repeater__remove" type="button" data-b24-repeater-remove aria-label="Удалить телефон"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+              </div>
+            </template>
+            <button class="b24-repeater__add" type="button" data-b24-repeater-add><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Добавить телефон</span></button>
+          </div>
+          <pre class="demo-json" id="phones-json" style="margin-top: 12px"></pre>
+        </div>
+      </form>
+    </section>
+
+    <section class="b24-card">
+      <div class="b24-card__header"><div><h2 class="b24-card__title">Ключ → значение</h2><div class="b24-card__subtitle">Условия запуска: колонка Metabase → поле родительской сделки</div></div></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+        <div id="kv"></div>
+        <pre class="demo-json" id="kv-json"></pre>
+      </div>
+    </section>
+
+    <section class="b24-card">
+      <div class="b24-card__header"><div><h2 class="b24-card__title">Сопоставление полей</h2><div class="b24-card__subtitle">Колонки Metabase → поля сделки. Кнопка { } — шаблон из нескольких колонок, ⚙ — преобразование значения</div></div>
+        <div class="b24-card__actions"><button class="b24-btn b24-btn--secondary b24-btn--sm" id="show-errors">Ошибки с сервера</button></div></div>
+      <div class="b24-card__body b24-stack" style="--b24-gap: var(--b24-space-md)">
+        <div id="mapper"></div>
+        <h3 class="b24-section-title">Дочерняя сущность — контакт</h3>
+        <div id="mapper-child"></div>
+        <details><summary class="b24-text-sm">Значение (JSON)</summary><pre class="demo-json" id="mapper-json"></pre></details>
+      </div>
+    </section>
+
+    <!-- Карточка с полями и лента -->
+    <!-- Entity editor + timeline -->
+    <section class="b24-grid" style="--b24-grid-min:360px;align-items:start">
+      <div data-b24-editor id="demo-editor">
+        <script type="application/json">
+        {
+          "fields": [
+            { "id": "TITLE", "label": "Название", "type": "text", "required": true },
+            { "id": "OPPORTUNITY", "label": "Сумма", "type": "money", "currency": "₽" },
+            { "id": "CLOSEDATE", "label": "Дата закрытия", "type": "date", "hint": "Планируемая дата завершения" },
+            { "id": "SOURCE_ID", "label": "Источник", "type": "select", "options": [{ "value": "CALL", "label": "Звонок" }, { "value": "WEB", "label": "Сайт" }, { "value": "EMAIL", "label": "E-mail" }] },
+            { "id": "ASSIGNED", "label": "Ответственный", "type": "user", "required": true, "dialog": { "items": [
+              { "id": 1, "entityId": "user", "title": "Дмитрий Лесников", "subtitle": "Руководитель отдела продаж" },
+              { "id": 2, "entityId": "user", "title": "Елена Ракитина", "subtitle": "Менеджер" } ] } },
+            { "id": "PHONE", "label": "Телефон", "type": "phone" },
+            { "id": "EMAIL", "label": "E-mail", "type": "email" },
+            { "id": "COMMENTS", "label": "Комментарий", "type": "textarea" }
+          ],
+          "sections": [
+            { "id": "main", "title": "О сделке", "fields": ["TITLE", "OPPORTUNITY", "CLOSEDATE", "SOURCE_ID", "ASSIGNED"] },
+            { "id": "client", "title": "Клиент", "fields": ["PHONE", "EMAIL", "COMMENTS"] }
+          ],
+          "values": {
+            "TITLE": "Поставка оборудования", "OPPORTUNITY": "150000", "CLOSEDATE": "30.09.2026", "SOURCE_ID": "CALL",
+            "ASSIGNED": { "id": 1, "entityId": "user", "title": "Дмитрий Лесников", "subtitle": "Руководитель отдела продаж" },
+            "PHONE": "+7 900 123-45-67", "EMAIL": "", "COMMENTS": ""
+          }
+        }
+        </script>
+      </div>
+
+      <div class="b24-stack" style="--b24-gap:12px">
+        <div class="b24-composer" data-b24-composer id="demo-composer">
+          <div class="b24-tabs" role="tablist">
+            <button class="b24-tabs__item is-active" aria-selected="true" data-b24-composer-tab="comment" data-placeholder="Оставьте комментарий">Комментарий</button>
+            <button class="b24-tabs__item" data-b24-composer-tab="activity" data-placeholder="Что нужно сделать">Дело</button>
+            <button class="b24-tabs__item" data-b24-composer-tab="sms" data-placeholder="Текст SMS клиенту">SMS</button>
+          </div>
+          <div class="b24-composer__body">
+            <textarea class="b24-composer__input" rows="1" placeholder="Оставьте комментарий" aria-label="Сообщение"></textarea>
+            <div class="b24-composer__footer">
+              <button class="b24-btn b24-btn--primary b24-btn--sm" data-b24-composer-submit>Отправить</button>
+              <button class="b24-btn b24-btn--link b24-btn--sm" data-b24-composer-cancel>Отменить</button>
+              <span class="b24-composer__hint">Ctrl+Enter — отправить</span>
+            </div>
+          </div>
+        </div>
+        <div class="b24-timeline" id="demo-timeline">
+          <div class="b24-timeline__divider b24-timeline__divider--success"><span>Что нужно сделать</span></div>
+          <article class="b24-timeline__item b24-timeline__item--activity b24-timeline__item--overdue">
+            <span class="b24-timeline__icon b24-timeline__icon--danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/></svg></span>
+            <div class="b24-timeline__card">
+              <header class="b24-timeline__header">
+                <button class="b24-timeline__complete" role="checkbox" aria-checked="false" aria-label="Выполнить" onclick="this.closest('.b24-timeline__item').classList.toggle('b24-timeline__item--done');this.setAttribute('aria-checked', this.getAttribute('aria-checked')!=='true')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/></svg></button>
+                <span class="b24-timeline__title">Перезвонить клиенту</span><span class="b24-timeline__time">вчера, 12:00</span>
+              </header>
+              <div class="b24-timeline__meta">Срок: <span class="b24-badge b24-badge--danger b24-badge--sm">вчера, 18:00</span></div>
+            </div>
+          </article>
+          <div class="b24-timeline__divider"><span>Сегодня</span></div>
+          <article class="b24-timeline__item">
+            <span class="b24-timeline__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8.5 9.5h7M8.5 13h4.5"/></svg></span>
+            <div class="b24-timeline__card">
+              <header class="b24-timeline__header"><span class="b24-timeline__title">Отправлено SMS-сообщение</span><span class="b24-timeline__time">07:58</span></header>
+              <div class="b24-timeline__body"><div class="b24-timeline__quote">Спасибо за регистрацию! Для быстрой связи: t.me/example</div><div class="b24-timeline__meta">Клиент <a href="#">Степан Громов</a></div></div>
+            </div>
+          </article>
+          <article class="b24-timeline__item">
+            <span class="b24-timeline__icon b24-timeline__icon--outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+            <div class="b24-timeline__card">
+              <header class="b24-timeline__header"><span class="b24-timeline__title">Стадия изменена</span><span class="b24-timeline__time">07:56</span></header>
+              <span class="b24-timeline__change"><span class="b24-badge">Неразобранные</span>→<span class="b24-badge b24-badge--primary">Новая заявка</span></span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="b24-credit-footer" id="demo-credit"></footer>
+</div>
+<script type="module">
+  import * as B24UI from '../src/js/global.ts';
+  document.getElementById('demo-credit').innerHTML = B24UI.creditHtml();
+  // переключатель темы — в «extra» шапки раздела (справа только служебное)
+  const themeTabs = document.createElement('div');
+  themeTabs.className = 'b24-tabs b24-tabs--pills b24-tabs--glass';
+  themeTabs.id = 'theme-tabs';
+  themeTabs.innerHTML = '<button type="button" class="b24-tabs__item is-active" data-theme="light">Светлая</button><button type="button" class="b24-tabs__item" data-theme="dark">Тёмная</button>';
+  const tourBtn = document.createElement('button');
+  tourBtn.type = 'button'; tourBtn.className = 'b24-btn b24-btn--glass b24-btn--sm'; tourBtn.id = 'tour-btn'; tourBtn.textContent = 'Обучение';
+  B24UI.createPageHeader(document.getElementById('header'), { title: 'Формы и ввод', extra: [tourBtn, themeTabs] });
+  document.getElementById('theme-tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-theme]'); if (!b) return;
+    B24UI.setTheme(b.dataset.theme);
+    document.querySelectorAll('#theme-tabs .b24-tabs__item').forEach((x) => x.classList.toggle('is-active', x === b));
+  });
+  document.getElementById('demo-rating').addEventListener('b24:rating-change', (e) => { document.getElementById('rating-out').textContent = e.detail.value ? `Оценка: ${e.detail.value}` : 'Не оценено'; });
+
+  // Карточка: сохранение «на сервер»
+  document.getElementById('demo-editor').addEventListener('b24:editor-save', (e) => {
+    e.preventDefault();
+    setTimeout(() => { e.detail.resolve(); B24UI.toast('Карточка сохранена: ' + (e.detail.changed.join(', ') || 'без изменений'), { type: 'success' }); }, 500);
+  });
+  // Композер → новая запись в таймлайне
+  document.getElementById('demo-composer').addEventListener('b24:composer-submit', (e) => {
+    const { text, tab } = e.detail;
+    const titles = { comment: 'Комментарий', activity: 'Новое дело', sms: 'Отправлено SMS-сообщение' };
+    const item = B24UI.h('article', { class: 'b24-timeline__item' },
+      B24UI.h('span', { class: 'b24-timeline__icon b24-timeline__icon--gray' }, B24UI.html(B24UI.icon(tab === 'sms' ? 'sms' : 'comment'))),
+      B24UI.h('div', { class: 'b24-timeline__card' },
+        B24UI.h('header', { class: 'b24-timeline__header' }, B24UI.h('span', { class: 'b24-timeline__title' }, titles[tab] ?? 'Запись'), B24UI.h('span', { class: 'b24-timeline__time' }, B24UI.formatTimelineTime(new Date()))),
+        B24UI.h('div', { class: 'b24-timeline__body' }, text)));
+    const today = [...document.querySelectorAll('#demo-timeline .b24-timeline__divider')].find((d) => d.textContent === 'Сегодня');
+    today.after(item);
+  });
+
+  // Расписание → что получит сервер
+  document.getElementById('schedule-form').addEventListener('submit', () => {
+    const fd = new FormData(document.getElementById('schedule-form'));
+    document.getElementById('schedule-output').textContent = [...fd.entries()].map(([k, v]) => `${k} = ${v}`).join('\n');
+  });
+
+  const form = document.getElementById('api-form');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    // ответ Laravel 422
+    const missed = B24UI.applyServerErrors(form, { message: 'Ошибка проверки', errors: {
+      'metabase.api_key': ['Ключ не подошёл: Metabase ответил 401'],
+      'notify.chat_id': ['Чат chat0 не найден'],
+      'schedule.cron': ['Неверное расписание'],
+    } });
+    document.getElementById('missed').textContent = `Без поля: ${Object.keys(missed).join(', ')}`;
+  });
+
+  document.getElementById('tour-btn').addEventListener('click', () => B24UI.startTour([
+    { target: '#sec-cards', title: 'Тип синхронизации', text: 'Выберите, создавать сделки или обновлять найденные.' },
+    { target: '#sec-pipes', title: 'Воронки', text: 'Ограничьте синхронизацию нужными воронками.', placement: 'right' },
+    { target: '#api-form', title: 'Доступы', text: 'Ключи и вебхуки хранятся скрытыми.' },
+  ], { onFinish: (done) => B24UI.toast(done ? 'Обучение пройдено' : 'Обучение закрыто') }));
+
+  const columns = [
+    ['first_name', 'Имя'], ['last_name', 'Фамилия'], ['middle_name', 'Отчество'], ['phone', 'Телефон'], ['email', 'Email'],
+    ['amount', 'Сумма договора'], ['status', 'Статус'], ['manager', 'Менеджер'], ['city', 'Город'], ['contract_no', 'Номер договора'],
+  ].map(([value, label]) => ({ value, label, subtitle: value }));
+  const dealFields = [
+    ['TITLE', 'Название'], ['STAGE_ID', 'Стадия'], ['OPPORTUNITY', 'Сумма'], ['CURRENCY_ID', 'Валюта'], ['ASSIGNED_BY_ID', 'Ответственный'],
+    ['SOURCE_ID', 'Источник'], ['COMMENTS', 'Комментарий'], ['BEGINDATE', 'Дата начала'], ['CLOSEDATE', 'Дата завершения'],
+    ['UF_CRM_CITY', 'Город'], ['UF_CRM_CONTRACT_NO', 'Номер договора'], ['UF_CRM_SUM_WORDS', 'Сумма прописью'], ['UF_CRM_CLIENT_GEN', 'Клиент (родительный падеж)'],
+    ...Array.from({ length: 14 }, (_, i) => [`UF_CRM_FIELD_${i + 1}`, `Доп. поле ${i + 1}`]),
+  ].map(([value, label]) => ({ value, label, subtitle: value }));
+  const contactFields = [['NAME', 'Имя'], ['LAST_NAME', 'Фамилия'], ['SECOND_NAME', 'Отчество'], ['PHONE', 'Телефон'], ['EMAIL', 'E-mail'], ['UF_CRM_PASSPORT', 'Паспорт']]
+    .map(([value, label]) => ({ value, label, subtitle: value }));
+  const stages = [
+    ...[['NEW', 'Новая'], ['PREPARATION', 'Подготовка документов'], ['EXECUTING', 'В работе'], ['WON', 'Сделка успешна'], ['LOSE', 'Сделка провалена']].map(([v, l]) => ({ value: v, label: l, group: 'Продажи', subtitle: v })),
+    ...[['C1:NEW', 'Новая'], ['C1:EXECUTING', 'В работе'], ['C1:WON', 'Продлено']].map(([v, l]) => ({ value: v, label: l, group: 'Повторные продажи', subtitle: v })),
+  ];
+  const sources = [['CALL', 'Звонок'], ['WEB', 'Сайт'], ['EMAIL', 'Почта'], ['PARTNER', 'Партнёр']].map(([value, label]) => ({ value, label }));
+  const wait = (v) => new Promise((r) => setTimeout(() => r(v), 400));
+  const dictionary = (target) => wait(target === 'STAGE_ID' ? stages : target === 'SOURCE_ID' ? sources : null);
+  const sourceValues = (col) => (col === 'status' ? ['new', 'in_progress', 'signed', 'lost'].map((v) => ({ value: v, label: v })) : null);
+
+  const json = document.getElementById('mapper-json');
+  const show = () => { json.textContent = JSON.stringify({ deal: mapper.getValue(), contact: child.getValue() }, null, 2); };
+  const mapper = B24UI.createFieldMapper(document.getElementById('mapper'), {
+    sourceFields: columns, targetFields: dealFields, dictionary, sourceValues, name: 'field_mappings',
+    labels: { source: 'Колонка Metabase' },
+    value: [
+      { mode: 'template', source: '', template: 'Договор {{Номер договора}} — {{Фамилия}}', target: 'TITLE', rule: 'always' },
+      { mode: 'column', source: 'amount', template: '', target: 'OPPORTUNITY', rule: 'if_changed' },
+      { mode: 'column', source: 'status', template: '', target: 'STAGE_ID', rule: 'always', transform: { type: 'value_map', map: { new: 'NEW', signed: 'WON' }, on_missing: 'default', default: 'EXECUTING' } },
+      { mode: 'column', source: 'amount', template: '', target: 'UF_CRM_SUM_WORDS', rule: 'always', transform: { type: 'amount_words', currency: 'рубль', fraction: 'копейка' } },
+      { mode: 'column', source: 'city', template: '', target: 'UF_CRM_REGION_OLD', rule: 'if_empty' },
+    ],
+    onChange: show,
+  });
+  const child = B24UI.createFieldMapper(document.getElementById('mapper-child'), {
+    sourceFields: columns, targetFields: contactFields, transforms: ['inflect'],
+    value: [{ mode: 'column', source: 'first_name', template: '', target: 'NAME', rule: 'if_empty' }, { mode: 'column', source: 'last_name', template: '', target: 'LAST_NAME', rule: 'if_empty' }],
+    labels: { source: 'Колонка Metabase', target: 'Поле контакта', add: 'Добавить поле контакта' },
+    onChange: show,
+  });
+  show();
+  document.getElementById('show-errors').addEventListener('click', () => {
+    // ответ Laravel 422: ключи по пути field_mappings.N.поле — приложение отрезает префикс
+    mapper.setErrors({ '1.target': 'Поле «Сумма» уже сопоставлено в другой строке', '2.transformation': 'Стадии NEW нет в воронке «Повторные продажи»' });
+  });
+
+  const kvJson = document.getElementById('kv-json');
+  const kv = B24UI.createKeyValue(document.getElementById('kv'), {
+    key: { label: 'Колонка Metabase', items: columns, placeholder: 'Колонка' },
+    value: { label: 'Поле сделки', items: dealFields, placeholder: 'Поле', groupBy: (i) => (i.value.startsWith('UF_') ? 'Пользовательские' : 'Системные') },
+    pairs: [{ key: 'contract_no', value: 'UF_CRM_CONTRACT_NO' }],
+    addLabel: 'Добавить условие', emptyText: 'Условий нет — запуск для всех строк',
+    onChange: (p) => { kvJson.textContent = JSON.stringify(p); },
+  });
+  kvJson.textContent = JSON.stringify(kv.getPairs());
+
+  const phonesJson = document.getElementById('phones-json');
+  const showPhones = () => { phonesJson.textContent = [...new FormData(document.getElementById('phones-form'))].map(([k, v]) => `${k} = ${v}`).join('\n'); };
+  document.addEventListener('b24:repeater-change', showPhones);
+  document.getElementById('phones-form').addEventListener('input', showPhones);
+  showPhones();
+</script>
+<script type="module" src="./demo-nav.ts"></script>
+</body>
+</html>

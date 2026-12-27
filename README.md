@@ -157,7 +157,7 @@ el.dispatchEvent(new CustomEvent('b24:vendor-counter', { detail: { count: 5 } })
 
 ```bash
 npm install
-npm run dev      # витрина: demo/index.html (чистый HTML) и demo/react.html (React CRM-пример)
+npm run dev      # витрина: каталоги компонентов demo/index.html (основа), forms.html, lists.html, overlays.html; экраны, модули, сайт — меню слева; demo/react.html — React CRM-пример
 npm run build:demo   # сборка витрины в dist-demo/ (её публикует .github/workflows/pages.yml на airkit.appb24.ru)
 npm run build    # dist/: b24ui.css, b24ui.min.css, tokens.css, b24ui.js (IIFE), js/, react/, icons/ (ESM + d.ts)
 ```
@@ -628,7 +628,7 @@ React: `<LockScreen open={locked} users onSubmit onUnlock={() => setLocked(false
 
 ## Редакторы полей
 
-Сложные поля форм настройки интеграций. Всё поведение доступно из vanilla JS, поэтому обёртки для Vue и других фреймворков получаются тонкими: создать виджет в `onMounted`, передать значение, слушать `onChange`, вызвать `destroy()` при размонтировании. Пример — `demo/editors.html`.
+Сложные поля форм настройки интеграций. Всё поведение доступно из vanilla JS, поэтому обёртки для Vue и других фреймворков получаются тонкими: создать виджет в `onMounted`, передать значение, слушать `onChange`, вызвать `destroy()` при размонтировании. Примеры — `demo/forms.html` (сопоставление полей, ключ → значение, повторитель) и `demo/lists.html` (выпадающий список, журнал, отчёт).
 
 | Функция / класс | Что это |
 |---|---|
@@ -669,7 +669,7 @@ const mapper = B24UI.createFieldMapper(el, {
 
 ## Элементы управления
 
-Пример — `demo/controls.html`.
+Примеры — `demo/forms.html` (карточки-радио, группа чекбоксов, ползунки, секреты и ошибки сервера, оценка) и `demo/lists.html` (дерево), аккордеон — `demo/index.html`.
 
 | Класс / функция | Что это |
 |---|---|
@@ -1039,7 +1039,7 @@ React: `<CounterPanel items onClick active maxVisible />` или `<PageHeader co
 
 ## Контекстное меню, палитра, таблетка, шапка оболочки
 
-Пример — `demo/controls.html`, нижний раздел.
+Пример — `demo/overlays.html`, нижний раздел.
 
 - **Контекстное меню** `contextMenu(target, items, options)` / `openContextMenu(x, y, items)`: правая кнопка, долгое нажатие пальцем (≈600 мс, `longPress`), клавиша меню / Shift+F10. Пункты: `{ label, icon, hint, danger, disabled, onClick }`, `{ separator: true }`, `{ title }` (заголовок группы). Одно меню на много строк — `selector` и функция `items(event, target)`. После долгого нажатия отпускание пальца не закрывает меню (`ignoreOutsideMs`, по умолчанию 400) и не кликает по элементу под ним (`suppressClickMs`, 500). Стрелки, Home/End, Esc, клик мимо и прокрутка закрывают; меню не выходит за экран; в полях ввода остаётся меню браузера (`keepNativeOnInputs: false` — убрать). `openContextMenu(x, y, items, { align: 'end', above, className })` — в любой точке; `openMenuUnder(button, items, { side: 'bottom' | 'top', align: 'start' | 'end', offset })` — у кнопки (так открываются все «Ещё ▾» и «•••» кита). Меню ставит фокус на первый пункт и возвращает его на кнопку после закрытия; `{ radio: true }` у отмечаемого пункта — `menuitemradio`.  Пункт со своим содержимым: `{ content: node | (close) => node }` — палитра, поле, мини-форма; позиция пересчитывается, когда меню выросло. Меню и поповеры лежат выше правой панели мессенджера и окон чата (z-index от 1200).
 - **Палитра из массива** `createColors(el, { colors, value, custom, onChange })`: разметку `.b24-colors` собирает кит. Галочка на светлых цветах (жёлтый, белый) тёмная, на тёмных белая — и у готовой разметки, и в React `<ColorPicker>`. Подписи цветов: `colors: [{ value: '#2fc6f6', name: 'Голубой' }]` — `name` попадает в подсказку и `aria-label` вместо hex.

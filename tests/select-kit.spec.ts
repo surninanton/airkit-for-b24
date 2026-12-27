@@ -5,7 +5,7 @@ import { open, isMobile } from './helpers';
  * select.b24-select подхватывается init() и наблюдателем (и созданные позже), data-b24-native — системный. */
 
 test('длинный select — подсказка при вводе в самом поле: набранное фильтрует список, выбор пишется в select', async ({ page }) => {
-  const { errors } = await open(page, '/index.html');
+  const { errors } = await open(page, '/lists.html');
   const select = page.locator('#cb-source');
   const combo = page.locator('#cb-source + .b24-combobox');
   await expect(combo).toHaveClass(/b24-combobox--typeahead/);
@@ -48,7 +48,7 @@ test('длинный select — подсказка при вводе в само
 });
 
 test('короткий select — список без поиска, значение текстом; multiple — теги и Backspace', async ({ page }) => {
-  await open(page, '/index.html');
+  await open(page, '/lists.html');
   const tags = page.locator('#cb-tags');
   const combo = page.locator('#cb-tags + .b24-combobox');
   await expect(combo).not.toHaveClass(/b24-combobox--typeahead/);
@@ -94,7 +94,7 @@ test('select.b24-select без data-атрибута и созданный по�
 });
 
 test('createCombobox с длинным списком: подсказка при вводе, свободный ввод, Backspace у чипа', async ({ page }) => {
-  await open(page, '/editors.html');
+  await open(page, '/lists.html');
   const combo = page.locator('#combo .b24-combobox');
   await expect(combo).toHaveClass(/b24-combobox--typeahead/);
   const input = combo.locator('input');

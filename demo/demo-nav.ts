@@ -2,8 +2,12 @@
  * На широком экране — колонка слева, на узком и на React-примере (там своё меню портала) — выезжает по кнопке. */
 import { icon, type IconName } from '../src/icons';
 
+/* Четыре группы: каталоги компонентов по типу, образцы экранов, предметные модули, сайт.
+ * Куда класть демо нового компонента — правило в AGENTS.md («Витрина»). */
 const SECTIONS: Array<{ title: string; items: Array<[string, string, IconName]> }> = [
-  { title: 'Приложение', items: [['index.html', 'Компоненты', 'grid'], ['screens.html', 'Экраны приложения', 'chart'], ['editors.html', 'Редакторы полей', 'edit'], ['controls.html', 'Элементы управления', 'settings'], ['scheduler.html', 'Планировщик', 'calendar'], ['chat.html', 'Чаты', 'chat'], ['tasks.html', 'Задачи', 'tasks'], ['receipt.html', 'Конструктор чеков', 'ticket'], ['pickup.html', 'Выдача заказов', 'checkDouble'], ['breakdown.html', 'Детализация расчёта', 'chart'], ['phone.html', 'Софтфон', 'phone'], ['mobile.html', 'Мобильное приложение', 'apps'], ['touch.html', 'Сенсорный экран', 'apps'], ['cards.html', 'Карточки сущностей', 'user'], ['passwords.html', 'Пароли', 'lock'], ['kb.html', 'База знаний', 'file'], ['react.html', 'React-пример', 'apps']] },
+  { title: 'Компоненты', items: [['index.html', 'Основа', 'grid'], ['forms.html', 'Формы и ввод', 'edit'], ['lists.html', 'Выбор и списки', 'settings'], ['overlays.html', 'Окна и меню', 'apps']] },
+  { title: 'Экраны', items: [['screens.html', 'Экраны приложения', 'chart'], ['cards.html', 'Карточки сущностей', 'user'], ['mobile.html', 'Мобильное приложение', 'apps'], ['touch.html', 'Сенсорный экран', 'apps'], ['react.html', 'React-пример', 'apps']] },
+  { title: 'Модули', items: [['chat.html', 'Чаты', 'chat'], ['tasks.html', 'Задачи', 'tasks'], ['scheduler.html', 'Планировщик', 'calendar'], ['phone.html', 'Софтфон', 'phone'], ['receipt.html', 'Конструктор чеков', 'ticket'], ['pickup.html', 'Выдача заказов', 'checkDouble'], ['breakdown.html', 'Детализация расчёта', 'chart'], ['passwords.html', 'Пароли', 'lock'], ['kb.html', 'База знаний', 'file']] },
   { title: 'Сайт', items: [['site.html', 'Сайт приложения', 'home'], ['landing.html', 'Лендинг', 'star'], ['about.html', 'О компании', 'company'], ['blog.html', 'Блог', 'comment'], ['article.html', 'Статья', 'file'], ['docs.html', 'Документы', 'folder']] },
 ];
 

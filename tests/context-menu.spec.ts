@@ -4,7 +4,7 @@ import { open, noHorizontalScroll } from './helpers';
 type Api = typeof import('../src/js/index');
 
 test('контекстное меню: правая кнопка, пункты, danger, разделитель, Esc и клик мимо', async ({ page }) => {
-  const { errors } = await open(page, '/controls.html');
+  const { errors } = await open(page, '/overlays.html');
   const area = page.locator('#ctx-area');
   await area.scrollIntoViewIfNeeded();
   await area.click({ button: 'right' });
@@ -41,7 +41,7 @@ test('контекстное меню: правая кнопка, пункты, 
 });
 
 test('контекстное меню: долгое нажатие пальцем открывает меню, отпускание не закрывает его и не кликает', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   const r = await page.evaluate(async () => {
     const B = (window as unknown as { B24UI: Api }).B24UI;
     const el = document.createElement('div');
@@ -71,7 +71,7 @@ test('контекстное меню: долгое нажатие пальце�
 });
 
 test('палитра из массива: галочка тёмная на светлых цветах, белая на тёмных; таблетка с акцентом', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   await page.locator('#palette').scrollIntoViewIfNeeded();
   const sw = (c: string) => page.locator(`#palette .b24-colors__swatch:has(input[value="${c}"])`);
   await expect(page.locator('#palette .b24-colors__swatch')).toHaveCount(8);
@@ -93,7 +93,7 @@ test('палитра из массива: галочка тёмная на св�
 });
 
 test('шапка оболочки: заголовок в одну строку с многоточием, поиск сворачивается в лупу и раскрывается поверх', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   await page.locator('#fake-shell').scrollIntoViewIfNeeded();
   const title = page.locator('#fake-title');
   const tc = await title.evaluate((el) => { const s = getComputedStyle(el); return { ws: s.whiteSpace, to: s.textOverflow, over: el.scrollWidth > el.clientWidth }; });
@@ -117,7 +117,7 @@ test('шапка оболочки: заголовок в одну строку �
 });
 
 test('поле для тёмного фона и пустая шапка раздела', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   const r = await page.evaluate(() => {
     const host = document.createElement('div');
     host.className = 'b24-root';
@@ -149,7 +149,7 @@ test('звонок: аватар и бренд в строке журнала, �
 });
 
 test('меню: пункт со своим содержимым (палитра с подписями), позиция пересчитывается, выше правой панели', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   const area = page.locator('#ctx-area');
   await area.scrollIntoViewIfNeeded();
   await area.click({ button: 'right' });
@@ -174,7 +174,7 @@ test('меню: пункт со своим содержимым (палитра 
 });
 
 test('таблетка: логотип-картинка вместо значка; заголовок оболочки крупный по модификатору', async ({ page }) => {
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   const logo = page.locator('#brands .b24-segmented > label', { hasText: 'Лого' });
   await expect(logo.locator('img.b24-segmented__img')).toHaveCount(1);
   const wh = await logo.locator('img').evaluate((e) => [e.clientWidth, e.clientHeight]);
@@ -189,7 +189,7 @@ test('таблетка: логотип-картинка вместо значк�
 
 test('поиск в шапке (мобильный режим): лупа не перекрывает поле, нет горизонтальной прокрутки, один Esc закрывает и фильтр, и поле', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await open(page, '/controls.html');
+  await open(page, '/overlays.html');
   await page.locator('#fake-shell2').scrollIntoViewIfNeeded();
   const search = page.locator('#fake-search2');
   await search.locator('.b24-shell__search-toggle').click();
