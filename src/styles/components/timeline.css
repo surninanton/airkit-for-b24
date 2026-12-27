@@ -3,28 +3,45 @@
  */
 .b24-timeline {
   --_rail: 18px;
+  --_gap: 10px;
+  --_rail-c: var(--b24-timeline-rail, rgba(255, 255, 255, 0.35));
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--_gap);
   padding-left: calc(var(--_rail) * 2 + 8px);
 }
-.b24-timeline::before {
+.b24-timeline--light { --_rail-c: var(--b24-divider-accent); }
+
+/* Рельса — отрезками, а не одной линией на всю ленту: у события и композера со значком — вверх и вниз от центра значка
+   до середины зазора, у разделителя-«пилюли» — насквозь. Выше первого значка и ниже последнего рельсы нет,
+   разделители до первого и после последнего значка — без неё. */
+.b24-timeline__item, .b24-timeline__composer { --_node: 23px; }   /* центр значка: top 8px + 15px */
+.b24-timeline__composer { --_node: 19px; }
+.b24-timeline__item::before, .b24-timeline__item::after,
+.b24-timeline__composer::before, .b24-timeline__composer::after,
+.b24-timeline__divider::before {
   content: "";
   position: absolute;
-  top: 8px; bottom: 8px;
-  left: var(--_rail);
+  display: none;
+  left: calc(-1 * (var(--_rail) + 8px) - 1px);
   width: 2px;
-  margin-left: -1px;
-  background: var(--b24-timeline-rail, rgba(255, 255, 255, 0.35));
+  background: var(--_rail-c);
   border-radius: 1px;
 }
-.b24-timeline--light::before { background: var(--b24-divider-accent); }
+.b24-timeline__item::before, .b24-timeline__composer::before { top: calc(-1 * var(--_gap) / 2); height: calc(var(--_gap) / 2 + var(--_node)); }
+.b24-timeline__item::after, .b24-timeline__composer::after { top: var(--_node); bottom: calc(-1 * var(--_gap) / 2); }
+.b24-timeline__divider::before { left: calc(var(--_rail) - 1px); top: calc(-4px - var(--_gap) / 2); bottom: calc(-4px - var(--_gap) / 2); }
+/* вверх — если выше есть значок, вниз — если ниже есть значок; разделитель — только между значками */
+:is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon)) ~ :is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon))::before { display: block; }
+:is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon)):has(~ :is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon)))::after { display: block; }
+:is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon)) ~ .b24-timeline__divider:has(~ :is(.b24-timeline__item, .b24-timeline__composer:has(> .b24-timeline__icon)))::before { display: block; }
 
 .b24-timeline__item { position: relative; }
 .b24-timeline__icon {
   --_c: var(--b24-color-primary);
   position: absolute;
+  z-index: 1;
   top: 8px;
   left: calc(-1 * (var(--_rail) + 8px) - 15px);
   display: grid; place-items: center;
