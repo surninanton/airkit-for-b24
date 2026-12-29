@@ -7,7 +7,7 @@ import { icon, type IconName } from '../src/icons';
 const SECTIONS: Array<{ title: string; items: Array<[string, string, IconName]> }> = [
   { title: 'Компоненты', items: [['index.html', 'Основа', 'grid'], ['forms.html', 'Формы и ввод', 'edit'], ['lists.html', 'Выбор и списки', 'settings'], ['overlays.html', 'Окна и меню', 'apps']] },
   { title: 'Экраны', items: [['screens.html', 'Экраны приложения', 'chart'], ['cards.html', 'Карточки сущностей', 'user'], ['mobile.html', 'Мобильное приложение', 'apps'], ['touch.html', 'Сенсорный экран', 'apps'], ['react.html', 'React-пример', 'apps']] },
-  { title: 'Модули', items: [['chat.html', 'Чаты', 'chat'], ['tasks.html', 'Задачи', 'tasks'], ['scheduler.html', 'Планировщик', 'calendar'], ['phone.html', 'Софтфон', 'phone'], ['receipt.html', 'Конструктор чеков', 'ticket'], ['pickup.html', 'Выдача заказов', 'checkDouble'], ['breakdown.html', 'Детализация расчёта', 'chart'], ['passwords.html', 'Пароли', 'lock'], ['kb.html', 'База знаний', 'file']] },
+  { title: 'Модули', items: [['chat.html', 'Чаты', 'chat'], ['tasks.html', 'Задачи', 'tasks'], ['scheduler.html', 'Планировщик', 'calendar'], ['phone.html', 'Софтфон', 'phone'], ['receipt.html', 'Конструктор чеков', 'ticket'], ['pickup.html', 'Выдача заказов', 'checkDouble'], ['breakdown.html', 'Детализация расчёта', 'chart'], ['passwords.html', 'Пароли', 'lock'], ['kb.html', 'База знаний', 'file'], ['org.html', 'Структура компании', 'company']] },
   { title: 'Сайт', items: [['site.html', 'Сайт приложения', 'home'], ['landing.html', 'Лендинг', 'star'], ['about.html', 'О компании', 'company'], ['blog.html', 'Блог', 'comment'], ['article.html', 'Статья', 'file'], ['docs.html', 'Документы', 'folder']] },
 ];
 

@@ -1093,6 +1093,38 @@ B24UI.createScheduler(el, {
 
 React: `<Scheduler resources events bands onChange …>`.
 
+## Структура компании: схема подразделений
+
+`createOrgChart(el, options)` — схема структуры компании как в «Структуре компании» Битрикс24: сверху блок владельцев («к кому с каким вопросом»), ниже дерево карточек подразделений с соединителями, полотно с панорамированием мышью и масштабом (колёсико, кнопки −/+, клик по проценту — 100%), поиск с подсветкой и прокруткой к узлу, «Свернуть всё / Развернуть всё», кнопка «PNG». На телефоне (< 800px, `mobileBreakpoint`) та же структура — вертикальный аккордеон «подразделение → люди», владельцы сверху карточками. DOM + CSS, без canvas; демо — `demo/org.html`.
+
+```js
+const org = B24UI.createOrgChart(el, {
+  owners: [{ id: 'o1', name: 'Игорь Основателев', role: 'Основатель', zones: 'Маркетинг · Стратегия компании', online: true, onWrite, onCall }],
+  data: [{ id: 'site1', type: 'site', title: 'Адрес 1 · ул. Парковая', counters: [{ label: 'на смене 14', tone: 'on' }, { label: 'на маршруте 4', tone: 'way' }, { label: 'всего 52' }],
+    children: [{ id: 'orders', title: 'Обработка заказов', me: true, head: { name: 'Ксения Операторова', position: 'Руководитель', online: true }, deputy: { name: 'Елена У.' }, people: 40,
+      members: [{ name: 'Елена Управляева', position: 'Старший администратор', online: true }],   // список людей в мобильном аккордеоне (не обязателен)
+      collapsed: false, children: [/* … */] }] }],
+  menu: (node) => [{ label: 'Назначить руководителя', icon: 'user', onClick }, { label: 'Добавить подразделение', icon: 'plus', onClick }, { label: 'Переименовать', icon: 'edit', onClick }, { separator: true }, { label: 'Удалить', icon: 'trash', danger: true, onClick }],
+  onOpen: (node) => openSidePanel(…),          // клик по карточке (и Enter с клавиатуры)
+  onOwner: (owner) => openProfile(owner),      // клик по карточке владельца (кнопки «Написать» / «Позвонить» — свои onWrite / onCall)
+  onMove: async (nodeId, newParentId, node, parent) => { await api.move(nodeId, newParentId); org.setData(await api.tree()); },   // режим правки
+  canDrop: (node, parent) => parent.type !== 'site' || node.type === 'department',
+  onToggle: (node, collapsed) => {},
+  editable: false, ownersTitle: 'Владельцы компании', ownersHint: 'к кому с каким вопросом', toolbar: true, png: true, pngName: 'Структура компании',
+});
+org.setData(tree, owners); org.expandAll(); org.collapseAll(); org.toggle('orders'); org.focus('couriers');
+org.setEditable(true); org.isEditable(); org.search('курьер') /* → число найденных */; org.setZoom(0.8); org.getZoom();
+await org.exportPng() /* Blob | null */; org.destroy();
+```
+
+- **Узел** `{ id, type: 'site' | 'department', title, head?: { id, name, avatar, position, online }, deputy?: { name }, counters?: [{ label, tone: 'default' | 'on' | 'way' | 'off' }], people?, children?, collapsed?, me?, members? }`. `type: 'site'` — пунктирная карточка площадки; `me: true` — подсветка и бейдж «Ваше подразделение». Подвал карточки «N подразделений −/+» сворачивает ветку, под свёрнутой веткой — кнопка «+» (развернуть); у узла без детей — «нет подразделений».
+- **Меню «···»** — `menu(node)` возвращает пункты контекстного меню кита (`{ label, icon, onClick, danger, separator, disabled, children }`); пустой массив — без кнопки. Открывается кнопкой, правой кнопкой мыши и Shift+F10 / клавишей меню.
+- **Режим правки** (`editable` / `setEditable(true)`): у карточек появляется ручка, узел тянется за неё (мышь, перо, палец) под другую карточку; цель подсвечивается зелёным, недопустимая (сам узел, его потомки, текущий родитель, `canDrop → false`) — красным. При отпускании — событие `b24:org-move` (`detail: { nodeId, newParentId, node, parent }`, отменяемое) и `onMove(nodeId, newParentId, node, parent)`. Дерево само не меняется: приложение спрашивает сервер и вызывает `setData`; если `onMove` вернул `true` (или Promise<true>) — перенос применяется локально сразу. Esc во время перетаскивания — отмена.
+- **Клавиатура** (`role="tree"`, карточки — `treeitem` с `aria-expanded`): ↑/↓ — по видимым карточкам, → — развернуть / к первому ребёнку, ← — свернуть / к родителю, Home/End, Enter — `onOpen`, пробел — свернуть/развернуть, Shift+F10 — меню. Полотно панорамируется мышью за пустое место, колёсико — масштаб к точке под курсором (0.4–1.6).
+- **PNG** — копия схемы (без панели и владельцев) рендерится через SVG `foreignObject` со стилями страницы в canvas; внешние картинки аватаров заменяются инициалами, шрифты — системные (внешние `url()` исключаются: они делают canvas «грязным»). В Safari `foreignObject` → canvas нестабилен — тогда `exportPng()` вернёт `null`, кнопка покажет тост; скрыть кнопку: `png: false`.
+- **Мобильный аккордеон** (`.b24-org--mobile`): владельцы в одну колонку, у каждого подразделения — кнопка свернуть/развернуть, руководитель, счётчики, люди из `members`, вложенные подразделения; клик по названию — `onOpen`. Поиск и «Свернуть всё» остаются, масштаб и PNG скрыты.
+- Токены: `--b24-org-node-w` (252px), `--b24-org-line` (цвет соединителей; на подложке Air — полупрозрачный белый), `--b24-org-accent`, `--b24-org-canvas-max` (высота полотна, по умолчанию `100dvh − 220px`).
+
 ## Сайт и лендинги приложений
 
 Для сайта разработчика и страниц приложений (витрина, описания, политики) есть отдельный набор компонентов. Они работают без JavaScript, так что документы видны и роботу кабинета Битрикс24. JS нужен только лайтбоксу галереи и мобильному меню. На Air-подложке текст белый, элементы «стеклянные». Для светлого фона есть модификаторы `--light` / `--dark`. Пример — `demo/site.html`.

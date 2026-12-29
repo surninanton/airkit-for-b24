@@ -108,6 +108,7 @@ export { setAirWallpaper, clearAirWallpaper, scrimFor, type WallpaperOptions, ty
 export { setTheme, getTheme, setAirPreset, type Theme, type AirPreset } from './theme';
 export { escapeHtml, h, html, safeHref, debounce, destroyable, onOutside, placeNear, type Destroyable, type OutsideTarget, type PlaceNearOptions, type Placement } from './dom';
 export { dragGesture, type DragGestureOptions, type DragGestureHandle, type DragStart } from './drag';
+export { createOrgChart, type OrgChartOptions, type OrgChartHandle, type OrgNode, type OrgPerson, type OrgOwner, type OrgCounter, type OrgCounterTone } from './org-chart';
 export * as bx24 from './bx24';
 export { icon, iconNames, type IconName } from '../icons';
 export { createConditionBuilder, type ConditionBuilderOptions, type ConditionBuilderHandle, type ConditionField, type ConditionFieldType, type ConditionOperator, type ConditionOption, type Condition, type ConditionValue, type ConditionError } from './condition-builder';
