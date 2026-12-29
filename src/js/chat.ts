@@ -11,7 +11,7 @@
 import { icon, type IconName, iconNames } from '../icons';
 import { avatarHtml } from './avatar';
 import { autoResize } from './timeline';
-import { bringToFront, h, html } from './dom';
+import { bringToFront, h, html, revealInScroller } from './dom';
 import { renderMarkup, toPlain, MARKERS, mentionMarker } from './chat-markup';
 import { createAudioPlayer } from './audio-player';
 import { createMicMeter } from './phone';
@@ -2641,7 +2641,7 @@ export function createChatComposer(host: HTMLElement, options: ChatComposerOptio
       return b;
     }));
     mList.hidden = !mItems.length;
-    mList.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+    revealInScroller(mList, mList.querySelector('.is-active'));
   };
   const mPick = (i: number) => {
     const it = mItems[i];

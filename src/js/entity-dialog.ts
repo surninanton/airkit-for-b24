@@ -1,6 +1,6 @@
 import { icon, type IconName } from '../icons';
 import { avatarHtml } from './avatar';
-import { bringToFront, escapeHtml, h, html, onOutside, placeNear, pushLayer, type Content } from './dom';
+import { bringToFront, escapeHtml, h, html, onOutside, placeNear, pushLayer, revealInScroller, type Content } from './dom';
 import { t } from './i18n';
 
 export interface DialogItem {
@@ -244,7 +244,7 @@ export function openEntityDialog(anchor: HTMLElement, options: EntityDialogOptio
       list.append(el);
     });
     (searchable || external ? search : list).setAttribute('aria-activedescendant', `${listId}-${active}`);
-    list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+    revealInScroller(list, list.querySelector('.is-active'));
   };
 
   const toggle = (item: DialogItem) => {

@@ -168,6 +168,17 @@ export function anchorOverlayInFrame(overlay: HTMLElement, dialog: HTMLElement):
  * Тосты и тултипы — выше всех (--b24-z-toast / --b24-z-tooltip).
  */
 let zCounter = 1200;   // выше панелей и окон чата (--b24-z-panel 1100) и правой панели мессенджера (1090): край меню не уходит под них
+/** Показать пункт внутри его прокручиваемого контейнера (как scrollIntoView({ block: 'nearest' })), не трогая прокрутку страницы
+ * и внешних контейнеров: список попапа добавляется в конец body и до placeNear лежит внизу документа — scrollIntoView
+ * на длинной странице уводил её в самый низ. */
+export function revealInScroller(scroller: HTMLElement, el: Element | null | undefined): void {
+  if (!el) return;
+  const s = scroller.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.top < s.top) scroller.scrollTop += r.top - s.top;
+  else if (r.bottom > s.bottom) scroller.scrollTop += Math.min(r.bottom - s.bottom, r.top - s.top);
+}
+
 /** Пока открыт экран блокировки (createLockScreen), окна, меню и подтверждения встают над ним: иначе из onOtherUser
  * нельзя показать B24UI.confirm. Слой экрана — --b24-z-lock (ниже тостов), окна над ним — от --b24-z-lock + 1. */
 let zLockCounter = 0;

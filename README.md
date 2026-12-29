@@ -477,7 +477,7 @@ React: `<Countdown period left variant size onCycle>`, `<QrInput onResult paste 
 B24UI.createTagSelector(el, { name: 'ASSIGNED_BY_ID', load: B24UI.bx24UserLoader(), tabs: [{ id: 'users', title: 'Сотрудники' }] });
 ```
 
-`openEntityDialog(anchor, { items | load(query, tab, signal), tabs, multiple, selected, searchable, creatable, counter, groupBy, footer, onChange, onClose })` — сам диалог выбора под элементом `anchor` (поиск, вкладки, мультивыбор, асинхронная загрузка); теги и редактор полей `user` / `users` строятся на нём. Handle: `getSelected()`, `setSelected(items)`, `refresh()`, `close()`. Пункт — `{ id, entityId, title, subtitle, avatar, icon, tab, group, disabled, data }`; `itemKey(item)` — ключ «entityId:id», `isCreatedItem(item)` — пункт свободного ввода (`creatable`). `bx24UserLoader(extraFilter)` — загрузчик сотрудников через REST портала для `load`.
+`openEntityDialog(anchor, { items | load(query, tab, signal), tabs, multiple, selected, searchable, creatable, counter, groupBy, footer, onChange, onClose })` — сам диалог выбора под элементом `anchor` (поиск, вкладки, мультивыбор, асинхронная загрузка); теги и редактор полей `user` / `users` строятся на нём. Handle: `getSelected()`, `setSelected(items)`, `refresh()`, `close()`. Пункт — `{ id, entityId, title, subtitle, avatar, icon, tab, group, disabled, data }`; `itemKey(item)` — ключ «entityId:id», `isCreatedItem(item)` — пункт свободного ввода (`creatable`). `bx24UserLoader(extraFilter)` — загрузчик сотрудников через REST портала для `load`. Диалог ставится в `body` и позиционируется у `anchor`; активный пункт показывается прокруткой только внутри списка, страница при открытии не прокручивается (с 0.155.0).
 
 ### Загрузка файлов
 
