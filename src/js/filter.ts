@@ -418,17 +418,12 @@ export function createFilter(container: HTMLElement, options: FilterOptions): Fi
           break;
         }
         case 'multiselect': {
+          // как в фильтре портала: поле с тегами, список кита с галочками (не россыпь чекбоксов)
           const selected = new Set((v as string[]) ?? []);
-          const row = h('div', { class: 'b24-row', id });
-          for (const o of f.options ?? []) {
-            const cb = h('input', { type: 'checkbox', value: o.value, checked: selected.has(o.value) });
-            cb.addEventListener('change', () => {
-              if (cb.checked) selected.add(o.value); else selected.delete(o.value);
-              setDraft(f.id, [...selected]);
-            });
-            row.append(h('label', { class: 'b24-check' }, cb, h('span', {}, o.label, o.count != null ? h('span', { class: 'b24-filter-popup__count' }, countText(o.count)) : '')));
-          }
-          body.append(row);
+          const el = h('select', { id, class: 'b24-select', multiple: true, 'data-placeholder': t('Не выбрано') }) as HTMLSelectElement;
+          for (const o of f.options ?? []) el.append(h('option', { value: o.value, selected: selected.has(o.value), 'data-subtitle': o.count != null ? countText(o.count) : undefined, 'data-avatar': o.avatar }, o.label));
+          el.addEventListener('change', () => setDraft(f.id, Array.from(el.selectedOptions).map((o) => o.value)));
+          body.append(selectField(el));
           break;
         }
         case 'number': {

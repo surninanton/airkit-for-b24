@@ -8,7 +8,7 @@ import { t } from './i18n';
 export type FilterFieldType = 'text' | 'number' | 'select' | 'multiselect' | 'date' | 'checkbox';
 
 /** count — число рядом с названием: «Нанят 68» */
-export interface FilterOption { value: string; label: string; count?: number }
+export interface FilterOption { value: string; label: string; count?: number; /** аватар в списке multiselect (как у сотрудников в портале) */ avatar?: string }
 
 export interface FilterField {
   id: string;

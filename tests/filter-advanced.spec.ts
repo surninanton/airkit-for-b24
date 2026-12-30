@@ -33,6 +33,38 @@ const setup = async (page: import('@playwright/test').Page, extra = '') => {
 test.describe('фильтр: «Добавить поле», поиск по отсутствию, настройка пресетов', () => {
   test.beforeEach(({ page }) => { test.skip(isMobile(page), 'десктопный попап фильтра'); });
 
+  test('multiselect — поле с тегами и список кита с галочками, как в фильтре портала (не россыпь чекбоксов)', async ({ page }) => {
+    await setup(page, JSON.stringify({ presets: [] }));
+    await page.evaluate(() => (window as any).__filter.setState({ presetId: null, values: { GROUPS: ['adm'] } }));
+    await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();
+    const popup = page.locator('.b24-filter-popup');
+    const field = popup.locator('.b24-filter-popup__field', { hasText: 'Группы' });
+    await expect(field.locator('.b24-check')).toHaveCount(0);
+    const combo = field.locator('.b24-combobox');
+    await expect(combo).toBeVisible();
+    // выбранное — тегом с крестиком
+    await expect(combo.locator('.b24-tag')).toHaveText(['Админ']);
+    // список кита: галочки у выбранных, мультивыбор
+    await combo.click();
+    const dialog = page.locator('.b24-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.b24-dialog__list')).toHaveAttribute('aria-multiselectable', 'true');
+    await expect(dialog.locator('.b24-dialog__item[aria-selected="true"]')).toHaveText(/Админ/);
+    await dialog.locator('.b24-dialog__item', { hasText: 'Оператор' }).click();
+    await expect(combo.locator('.b24-tag .b24-tag__text')).toHaveText(['Оператор', 'Админ']);
+    await expect(popup).toBeVisible();   // клик в списке не закрыл попап фильтра
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(popup).toBeVisible();
+    // крестик у тега убирает значение
+    await combo.locator('.b24-tag', { hasText: 'Админ' }).locator('.b24-tag__remove').click();
+    await expect(combo.locator('.b24-tag')).toHaveText(['Оператор']);
+    await popup.locator('.b24-btn--primary', { hasText: 'Найти' }).click();
+    const applied = await page.evaluate(() => (window as any).__applied.at(-1).s.values);
+    expect(applied).toEqual({ GROUPS: ['op'] });
+    await expect(page.locator('#fa .b24-filter__chip')).toContainText(['Оператор']);
+  });
+
   test('× у поля: справа от контрола, в столбик; скрывает поле одним кликом вместе со значением, onFieldsChange; fieldsRemovable: false — без крестиков', async ({ page }) => {
     await setup(page);
     await page.locator('#fa .b24-filter__icon[aria-haspopup="dialog"]').click();

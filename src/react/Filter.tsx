@@ -8,6 +8,7 @@ import { openMenuUnder } from '../js/context-menu';
 import type { IconName } from '../icons';
 import { Button } from './Button';
 import { Checkbox, Input, Select } from './Form';
+import { Combobox } from './Select';
 import { Icon } from './Icon';
 import { Modal, Popover } from './Overlay';
 import { PeriodPicker } from './DatePicker';
@@ -126,22 +127,15 @@ export function Filter({
         );
         break;
       case 'multiselect': {
-        const sel = new Set((v as string[]) ?? []);
+        // как в фильтре портала: поле с тегами, список кита с галочками
         control = (
-          <div className="b24-row" id={id} style={{ ['--b24-gap' as string]: '14px' }}>
-            {f.options?.map((o) => (
-              <Checkbox
-                key={o.value}
-                label={o.count != null ? <>{o.label}<span className="b24-filter-popup__count">{countText(o.count)}</span></> : o.label}
-                checked={sel.has(o.value)}
-                onChange={(e) => {
-                  const next = new Set(sel);
-                  if (e.target.checked) next.add(o.value); else next.delete(o.value);
-                  setField(f.id, [...next]);
-                }}
-              />
-            ))}
-          </div>
+          <Combobox
+            id={id}
+            multiple
+            value={(v as string[]) ?? []}
+            onChange={(vals) => setField(f.id, vals)}
+            options={(f.options ?? []).map((o) => ({ value: o.value, label: o.label, subtitle: o.count != null ? countText(o.count) : undefined, avatar: o.avatar }))}
+          />
         );
         break;
       }

@@ -108,11 +108,11 @@ test('фильтр: числа у пресетов и вариантов, setCou
   });
   const popup = page.locator('.b24-filter-popup');
   await expect(popup.locator('.b24-filter-popup__preset', { hasText: 'Нанятые' }).locator('.b24-filter-popup__pcount')).toHaveText('68');
-  await expect(popup.locator('.b24-check', { hasText: 'Нанят' }).locator('.b24-filter-popup__count')).toHaveText('68');
+  await expect(popup.locator('select[multiple] option', { hasText: 'Нанят' })).toHaveAttribute('data-subtitle', '68');
   await expect(popup.locator('option', { hasText: 'hh.ru' })).toHaveText(/hh\.ru \(1\s200\)/);
   await page.evaluate(() => (window as unknown as { f: ReturnType<Api['createFilter']> }).f.setCounts({ presets: { hired: 70 }, fields: { stage: { new: 3 } } }));
   await expect(popup.locator('.b24-filter-popup__preset', { hasText: 'Нанятые' }).locator('.b24-filter-popup__pcount')).toHaveText('70');
-  await expect(popup.locator('.b24-check', { hasText: 'Новый' }).locator('.b24-filter-popup__count')).toHaveText('3');
+  await expect(popup.locator('select[multiple] option', { hasText: 'Новый' })).toHaveAttribute('data-subtitle', '3');
 });
 
 test('экран блокировки: confirm из onOtherUser — поверх экрана и получает клавиши', async ({ page }) => {
