@@ -198,6 +198,35 @@ test.describe('схема на широком экране', () => {
     expect(size).toBeGreaterThan(2000);
   });
 
+  test('узкое окно: карточки не сжимаются и не налезают друг на друга — дерево шире полотна и прокручивается', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await open(page, '/org.html');
+    await page.evaluate(() => (window as any).__org.expandAll());
+    await expect(page.locator('.b24-org-node')).toHaveCount(10);
+    const m = await page.evaluate(() => {
+      const nodes = Array.from(document.querySelectorAll<HTMLElement>('.b24-org-node')).map((n) => ({ id: n.dataset.id!, r: n.getBoundingClientRect() }));
+      const overlaps: string[] = [];
+      for (const a of nodes) for (const b of nodes) {
+        if (a.id >= b.id) continue;
+        if (a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) overlaps.push(`${a.id}×${b.id}`);
+      }
+      // карточка целиком внутри своего li (li не сжался)
+      const shrunk = Array.from(document.querySelectorAll<HTMLElement>('.b24-org__item')).filter((li) => {
+        const c = li.querySelector('.b24-org-node')!.getBoundingClientRect(); const l = li.getBoundingClientRect();
+        return c.left < l.left - 1 || c.right > l.right + 1;
+      }).map((li) => li.dataset.id);
+      const canvas = document.querySelector<HTMLElement>('.b24-org__canvas')!;
+      const scene = document.querySelector<HTMLElement>('.b24-org__scene')!;
+      const widths = nodes.map((n) => Math.round(n.r.width));
+      return { overlaps, shrunk, canvasW: canvas.clientWidth, scrollW: canvas.scrollWidth, sceneW: scene.getBoundingClientRect().width, widths };
+    });
+    expect(m.overlaps).toEqual([]);
+    expect(m.shrunk).toEqual([]);
+    expect(new Set(m.widths).size).toBe(1);                  // все карточки одной ширины — ни одна не сжата
+    expect(m.scrollW).toBeGreaterThan(m.canvasW + 200);       // пять карточек в ряд не помещаются в 1000px — полотно прокручивается
+    expect(m.sceneW).toBeGreaterThanOrEqual(m.scrollW - 1);
+  });
+
   test('setData перерисовывает; destroy убирает всё', async ({ page }) => {
     await open(page, '/org.html');
     await page.evaluate(() => (window as any).__org.setData([{ id: 'x', title: 'Один', children: [{ id: 'y', title: 'Два' }] }], []));

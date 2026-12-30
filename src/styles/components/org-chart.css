@@ -43,14 +43,16 @@
 .b24-org__canvas { position: relative; overflow: auto; min-height: 240px; max-height: var(--b24-org-canvas-max, calc(100dvh - 220px)); padding: 0; border-radius: var(--b24-radius-xl); cursor: grab; scrollbar-width: thin; overscroll-behavior: contain; }
 .b24-org__canvas.is-panning { cursor: grabbing; user-select: none; }
 .b24-org__stage { position: relative; min-width: 100%; }
-.b24-org__scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: inline-block; padding: 14px 22px 48px; min-width: 100%; }
+.b24-org__scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: inline-block; padding: 14px 22px 48px; width: max-content; min-width: 100%; box-sizing: border-box; }
 .b24-org__stage:has(> .b24-org__scene) { display: flex; }
 
 /* дерево */
-.b24-org__tree, .b24-org__group { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-start; position: relative; }
+/* ряды и элементы — всегда по содержимому: дерево не сжимается в узком окне, а прокручивается/панорамируется
+ * (flex: none у li и width: max-content у рядов — иначе при нехватке места карточки налезали друг на друга) */
+.b24-org__tree, .b24-org__group { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-start; position: relative; width: max-content; min-width: 100%; box-sizing: border-box; }
 .b24-org__group { padding-top: var(--b24-org-gap-y); }
 .b24-org__group::before { content: ""; position: absolute; top: 0; left: 50%; width: 0; height: var(--b24-org-gap-y); border-left: 2px solid var(--b24-org-line); }
-.b24-org__item { position: relative; padding: var(--b24-org-gap-y) var(--b24-org-gap-x) 0; display: flex; flex-direction: column; align-items: center; }
+.b24-org__item { position: relative; flex: none; min-width: max-content; padding: var(--b24-org-gap-y) var(--b24-org-gap-x) 0; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; }
 .b24-org__item::before, .b24-org__item::after { content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: var(--b24-org-gap-y); border-top: 2px solid var(--b24-org-line); }
 .b24-org__item::after { right: auto; left: 50%; border-left: 2px solid var(--b24-org-line); }
 .b24-org__item:only-child { padding-top: 0; }
