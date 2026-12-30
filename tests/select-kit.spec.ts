@@ -128,3 +128,48 @@ test('React <Select> — поле кита поверх нативного selec
   await expect(combo.locator('.b24-combobox__value')).toHaveText('Розница');
   if (!isMobile(page)) await page.keyboard.press('Escape');
 });
+
+test('select кита внутри обёртки <label class="b24-field">: клик не активирует скрытый системный select (Safari открывал два списка)', async ({ page }) => {
+  await open(page, '/index.html');
+  await page.evaluate(() => {
+    const B = (window as any).B24UI;
+    const host = document.createElement('div');
+    host.id = 'wl';
+    host.style.cssText = 'padding:12px;max-width:360px';
+    host.innerHTML = `<label class="b24-field"><span class="b24-field__label">Статус</span><select class="b24-select" id="wl-status"><option value="">Не выбрано</option><option value="new">Новый</option><option value="work">В работе</option></select></label>
+      <label class="b24-field"><span class="b24-field__label">Город</span><select class="b24-select" id="wl-city">${Array.from({ length: 10 }, (_, i) => `<option value="c${i}">Город ${i}</option>`).join('')}</select></label>`;
+    document.body.prepend(host);
+    (window as any).__prevented = [] as boolean[];
+    // активация label выполняется после диспетчеризации и только если клик не отменён — фиксируем defaultPrevented
+    // (клик по интерактивному потомку — <input> подсказки — label не пересылает, его отменять не нужно)
+    document.addEventListener('click', (e) => { const el = e.target as Element; if (el.closest('#wl label')) (window as any).__prevented.push(e.defaultPrevented || el.tagName === 'INPUT'); });
+    host.querySelectorAll('select').forEach((s) => B.enhanceSelect(s));
+  });
+  const select = page.locator('#wl-status');
+  const combo = page.locator('#wl-status + .b24-combobox');
+  await expect(combo).toHaveAttribute('aria-labelledby', 'wl-status-label');
+  await combo.click();
+  const dialog = page.locator('.b24-dialog');
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toBeVisible();
+  // клик отменён — браузер не перешлёт его системному select; фокус не на нём
+  expect(await page.evaluate(() => (window as any).__prevented)).toEqual([true]);
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('wl-status');
+  await dialog.locator('.b24-dialog__item', { hasText: 'В работе' }).click();
+  await expect(select).toHaveValue('work');
+  await expect(dialog).toHaveCount(0);
+  // клик по подписи: фокус в поле кита, системный select не трогаем
+  await page.locator('#wl label').first().locator('.b24-field__label').click();
+  expect(await page.evaluate(() => (window as any).__prevented.at(-1))).toBe(true);
+  await expect(combo).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  // длинный список (подсказка при вводе): клик по подписи ставит фокус в поле ввода, клик по полю открывает один список
+  const city = page.locator('#wl-city + .b24-combobox');
+  await expect(city.locator('input')).toHaveAttribute('aria-labelledby', 'wl-city-label');
+  await page.locator('#wl label').nth(1).locator('.b24-field__label').click();
+  await expect(city.locator('input')).toBeFocused();
+  await city.click();
+  await expect(dialog).toHaveCount(1);
+  expect(await page.evaluate(() => (window as any).__prevented.every(Boolean))).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('wl-city');
+});

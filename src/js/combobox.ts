@@ -77,6 +77,25 @@ export function enhanceSelect(select: HTMLSelectElement, options: ComboboxOption
     input.setAttribute('aria-labelledby', label.id);
     label.addEventListener('click', (e) => { e.preventDefault(); (typeahead() ? input : trigger).focus(); });
   }
+  // select внутри обёртки <label class="b24-field">…</label>: клик по полю кита или подписи — это активация label,
+  // браузер пересылает его первому labelable-потомку, то есть скрытому системному select (Safari при этом открывает
+  // системный список поверх списка кита). Отменяем действие по умолчанию; клик по подписи ставит фокус в поле кита.
+  const wrap = select.closest('label');
+  if (wrap && wrap !== label) {
+    const caption = wrap.querySelector<HTMLElement>('.b24-field__label');
+    if (caption) {
+      caption.id ||= `${select.id || `b24-select-${Math.random().toString(36).slice(2, 8)}`}-label`;
+      trigger.setAttribute('aria-labelledby', caption.id);
+      input.setAttribute('aria-labelledby', caption.id);
+    }
+    wrap.addEventListener('click', (e) => {
+      const target = e.target as Element;
+      // ссылки и кнопки внутри обёртки label сам не активирует — их не трогаем
+      if (target.closest('a[href],button,input,textarea')) return;
+      e.preventDefault();
+      if (!trigger.contains(target)) (typeahead() ? input : trigger).focus();
+    });
+  }
   // уже обёрнутый select init() второй раз не трогает
   select.dataset.b24Ready = '1';
   // не hidden: скрытый required-select блокирует отправку формы без подсказки («not focusable»)
