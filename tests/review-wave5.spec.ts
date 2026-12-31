@@ -268,7 +268,7 @@ test('отказ промиса: загрузчик помечает файл о
     void B.quickTaskForm({ requireAssignee: false, onSubmit: () => Promise.reject(new Error('боевой сбой')) });
   });
   const dlg = page.locator('.b24-quicktask');
-  await dlg.locator('.b24-quicktask__head input').fill('Проверить холодильник');
+  await dlg.locator('.b24-quicktask__head .b24-quicktask__title').fill('Проверить холодильник');
   const create = dlg.getByRole('button', { name: 'Создать' });
   await create.click();
   await expect(dlg.getByText('Не удалось сохранить')).toBeVisible();

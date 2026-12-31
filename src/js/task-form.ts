@@ -97,6 +97,28 @@ const sw = (label: string, on = false) => {
   return { input, el: h('label', { class: 'b24-switch b24-task-form__switch' }, input, h('span', {}, label)) };
 };
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+/** Название задачи: по смыслу одна строка (Enter не вставляет перенос, переносы из буфера — пробелы),
+ * но длинное не обрезается — textarea в одну строку, высота по содержимому (и при изменении ширины). */
+export type TitleArea = HTMLTextAreaElement & { fit: () => void };
+function titleArea(attrs: Record<string, string | undefined>, value: string): TitleArea {
+  const el = h('textarea', { rows: '1', maxlength: '255', autocomplete: 'off', ...attrs }) as TitleArea;
+  el.value = value;
+  // box-sizing: border-box — к высоте содержимого добавляем рамку (offsetHeight − clientHeight)
+  const fit = () => { if (!el.isConnected) return; el.style.height = 'auto'; el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; };
+  el.fit = fit;
+  el.addEventListener('input', () => {
+    if (/[\r\n]/.test(el.value)) { const p = el.selectionStart; el.value = el.value.replace(/\s*[\r\n]+\s*/g, ' '); el.setSelectionRange(p, p); }
+    fit();
+  });
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) e.preventDefault(); });
+  // первая отрисовка и смена ширины (слайдер, поворот телефона) — пересчитать высоту
+  if (typeof ResizeObserver !== 'undefined') {
+    let w = -1;
+    new ResizeObserver((en) => { const cw = en[0]?.contentRect.width ?? 0; if (cw !== w) { w = cw; fit(); } }).observe(el);
+  }
+  return el;
+}
 const num = (v: string): number | null => { const s = v.replace(/\s/g, '').replace(',', '.'); if (!s) return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 
 /** Вкладки исполнителя + выбор */
@@ -328,7 +350,7 @@ function stepsEditor(initial: TaskTemplateStep[], mode: boolean | 'fields', onCh
 
 /** Общая часть формы: заголовок, описание, исполнитель, переключатели, оплата, пункты */
 function baseForm(o: CommonFormOptions, v: Partial<TaskFormData>, withFields: boolean, steps: TaskTemplateStep[], onStepsChange?: () => void) {
-  const titleIn = h('input', { type: 'text', class: 'b24-input', id: `b24-tf-title-${uid()}`, maxlength: '255', placeholder: t('Что нужно сделать'), value: v.title ?? '' }) as HTMLInputElement;
+  const titleIn = titleArea({ class: 'b24-input b24-taskform__title-in', id: `b24-tf-title-${uid()}`, placeholder: t('Что нужно сделать') }, v.title ?? '');
   const descIn = h('textarea', { class: 'b24-textarea', rows: '3', placeholder: t('Подробности, ссылки, адрес') }) as HTMLTextAreaElement;
   descIn.value = v.description ?? '';
   const who = assigneePicker(o, v.assignee ?? null);
@@ -338,7 +360,7 @@ function baseForm(o: CommonFormOptions, v: Partial<TaskFormData>, withFields: bo
   const payIn = h('input', { type: 'text', inputmode: 'decimal', class: 'b24-input', placeholder: '0', value: v.pay != null ? String(v.pay) : '' }) as HTMLInputElement;
   const list = stepsEditor(steps, withFields, onStepsChange);
   const fill = (d: Partial<TaskFormData>) => {
-    if (d.title != null) titleIn.value = d.title;
+    if (d.title != null) { titleIn.value = d.title; titleIn.fit(); }
     if (d.description != null) descIn.value = d.description;
     if (d.assignee !== undefined) who.set(d.assignee);
     if (d.urgent != null) urgent.input.checked = d.urgent;
@@ -773,7 +795,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
     linksRow.hidden = !box;
   };
   paintMeta();
-  const titleIn = h('input', { type: 'text', class: 'b24-quicktask__title', placeholder: t('Название задачи'), 'aria-label': t('Название задачи'), maxlength: '255', value: v.title ?? '' }) as HTMLInputElement;
+  const titleIn = titleArea({ class: 'b24-quicktask__title', placeholder: t('Название задачи'), 'aria-label': t('Название задачи') }, v.title ?? '');
   const descIn = h('textarea', { class: 'b24-quicktask__desc', rows: '1', placeholder: t('Описание'), 'aria-label': t('Описание') }) as HTMLTextAreaElement;
   descIn.value = v.description ?? '';
   const fitDesc = (max = 200) => { descIn.style.height = 'auto'; descIn.style.height = `${Math.min(max, descIn.scrollHeight)}px`; };
@@ -901,7 +923,7 @@ function taskDraft(options: TaskFormOptions, v: Partial<TaskFormData>) {
   };
   /** заполнить из шаблона */
   const fill = (d: Partial<TaskFormData>) => {
-    if (d.title != null) titleIn.value = d.title;
+    if (d.title != null) { titleIn.value = d.title; titleIn.fit(); }
     if (d.description != null) { descIn.value = d.description; fitDesc(); }
     if (d.assignee !== undefined) { assignee = d.assignee; paintWho(); }
     if (d.deadline !== undefined) { deadline = d.deadline; paintDl(); }
@@ -988,7 +1010,7 @@ export function quickTaskForm(options: QuickTaskFormOptions = {}): Promise<TaskF
     // клик по окну мимо всплывающего выбора — закрыть его
     const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; const p = d.hasPop(); if (p && m.element.contains(tg) && !p.anchor.contains(tg)) d.closePop(); };
     document.addEventListener('mousedown', onDown, true);
-    queueMicrotask(() => { d.titleIn.focus(); d.fitDesc(); });
+    queueMicrotask(() => { d.titleIn.focus(); d.titleIn.fit(); d.fitDesc(); });
     void m.result.then((res) => {
       document.removeEventListener('mousedown', onDown, true);
       d.destroy();
@@ -1078,6 +1100,6 @@ export function openTaskForm(options: OpenTaskFormOptions = {}): Promise<TaskFor
     d.titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); d.descIn.focus(); } });
     const onDown = (e: MouseEvent) => { const tg = e.target as HTMLElement; const p = d.hasPop(); if (p && panel.element.contains(tg) && !p.anchor.contains(tg)) d.closePop(); };
     document.addEventListener('mousedown', onDown, true);
-    queueMicrotask(() => { if (!editing) d.titleIn.focus(); d.fitDesc(400); });
+    queueMicrotask(() => { if (!editing) d.titleIn.focus(); d.titleIn.fit(); d.fitDesc(400); });
   });
 }
